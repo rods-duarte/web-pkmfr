@@ -1,0 +1,5 @@
+output/
+node_modules/
+data/
+pokefirered.gba
+teste.js

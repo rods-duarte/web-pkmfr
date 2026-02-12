@@ -1,0 +1,71 @@
+import { MetatileDef, GameMap } from "../types";
+
+export class MapDrawer {
+    static drawMetatile(canvasCtx: CanvasRenderingContext2D, map: GameMap, globalMetatileID: number, x: number, y: number) {
+        let definition: MetatileDef;
+    
+        // Selecao do conjunto metatile assets.primary.metatiles.length
+        if (globalMetatileID < map.assets.primary.metatiles.length) {
+            definition = map.assets.primary.metatiles[globalMetatileID];
+        } else {
+            definition = map.assets.secondary.metatiles[globalMetatileID - map.assets.primary.metatiles.length];
+        }
+    
+        if (!definition) return;
+    
+        this.drawLayer(canvasCtx, map, definition.layers.bottom, x, y);
+        this.drawLayer(canvasCtx, map, definition.layers.top, x, y);
+    }
+    
+    private static drawLayer(canvasCtx: CanvasRenderingContext2D, map: GameMap, tiles: number[], x: number, y: number) {
+        this.drawSubTile(canvasCtx, map, tiles[0], x, y);
+        this.drawSubTile(canvasCtx, map, tiles[1], x + 8, y);
+        this.drawSubTile(canvasCtx, map, tiles[2], x, y + 8);
+        this.drawSubTile(canvasCtx, map, tiles[3], x + 8, y + 8);
+    }
+    
+    private static drawSubTile(canvasCtx: CanvasRenderingContext2D, map: GameMap, tileValue: number, destX: number, destY: number) {
+    
+        const rawTileId = tileValue & 0x3FF; // Bits 0-9 para o ID do tile (0-1023)
+        const hFlip = !!(tileValue & 0x400); // Bit 10
+        const vFlip = !!(tileValue & 0x800); // Bit 11
+        const paletteId = (tileValue >> 12) & 0xF; // Bits 12-15 para a paleta (0-15)
+    
+        if (rawTileId === 0) return; // Tile vazio, nada para desenhar
+    
+        let img: HTMLImageElement | HTMLCanvasElement;
+        let localX = 0;
+        let localY = 0;
+        const tilesPerRow = 16;
+    
+        if (rawTileId < map.assets.primary.totalTiles) {
+            img = map.assets.primary.coloredTiles[paletteId];
+            // img = map.assets.primary.img;
+            localX = (rawTileId % tilesPerRow) * 8;
+            localY = Math.floor(rawTileId / tilesPerRow) * 8;
+    
+        } else {
+            img = map.assets.secondary.coloredTiles[paletteId];
+            // img = map.assets.secondary.img;
+            if (!img) {
+                console.log(`Paleta ${paletteId} não encontrada para tile ${rawTileId}, usando fallback`);
+                img = map.assets.secondary.coloredTiles.find(canvas => canvas !== undefined)!;
+            }
+            const normalizedId = rawTileId - map.assets.primary.totalTiles;
+            localX = (normalizedId % tilesPerRow) * 8;
+            localY = Math.floor(normalizedId / tilesPerRow) * 8;
+        }
+    
+        canvasCtx.save();
+        canvasCtx.translate(destX + 4, destY + 4); // centro da tile = 4,4
+        canvasCtx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
+    
+        canvasCtx.drawImage(
+            img,
+            localX, localY, 8, 8,
+            -4, -4, 8, 8
+        );
+    
+        canvasCtx.restore();
+    }
+}

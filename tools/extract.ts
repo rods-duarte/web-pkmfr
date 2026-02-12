@@ -1,0 +1,125 @@
+
+import * as fs from 'fs';
+import { ensureDirAndSaveFile } from './helper';
+import { MapDefinition, MapDefinitionRaw, MapLayoutsTable } from '../types';
+
+export async function extractMapData(mapPath: string): Promise<MapDefinition> {
+    const gameMap = JSON.parse(fs.readFileSync(mapPath, 'utf-8')) as MapDefinitionRaw;
+    const layouts = JSON.parse(fs.readFileSync(`./data/layouts/layouts.json`, 'utf-8')) as MapLayoutsTable;
+    const currentLayout = layouts.layouts.find(l => l.id === gameMap.layout);
+    
+    const mapName = gameMap.name;
+    
+    if (!currentLayout) {
+        throw new Error(`Layout com id ${gameMap.layout} não encontrado para o mapa ${mapName}`);
+    }
+    
+    const currentLayoutName = currentLayout.name.replace(/_Layout/, "");
+    const primaryMetatilesPath = `./data/tilesets/primary/${tilesetIdToFolderName(currentLayout.primary_tileset)}`;
+    const secondaryMetatilesPath = `./data/tilesets/secondary/${tilesetIdToFolderName(currentLayout.secondary_tileset)}`;
+
+    const outputPrimaryMetatilesPath = `output/tilesets/primary/${tilesetIdToFolderName(currentLayout.primary_tileset)}_metatiles.json`;
+    if (!fs.existsSync(outputPrimaryMetatilesPath)) {
+        console.log(`Extraindo metatiles para o tileset primário: ${currentLayout.primary_tileset}`);
+        extractMetatiles(primaryMetatilesPath, outputPrimaryMetatilesPath);
+    } else {
+        console.log(`Metatiles para o tileset primário ${currentLayout.primary_tileset} já extraídos. Pulando...`);
+    }
+
+    const outputSecondaryMetatilesPath = `output/tilesets/secondary/${tilesetIdToFolderName(currentLayout.secondary_tileset)}_metatiles.json`;
+    if (!fs.existsSync(outputSecondaryMetatilesPath)) {
+        console.log(`Extraindo metatiles para o tileset secundário: ${currentLayout.secondary_tileset}`);
+        extractMetatiles(secondaryMetatilesPath, outputSecondaryMetatilesPath);
+    } else {
+        console.log(`Metatiles para o tileset secundário ${currentLayout.secondary_tileset} já extraídos. Pulando...`);
+    }
+
+    
+    const outputMapPath = `output/layouts/${currentLayoutName}_map.json`;
+    
+    if(!fs.existsSync(outputMapPath)) {
+        console.log(`Extraindo mapa para ${mapName} usando layout ${currentLayout.name}`);
+        extractMap(`./data/layouts/${currentLayoutName}/map.bin`, currentLayout.width, currentLayout.height, outputMapPath);
+    } else {
+        console.log(`Mapa para ${mapName} usando layout ${currentLayout.name} já extraído. Pulando...`);
+    }
+
+
+    const data = { ...gameMap, primaryMetatilesPath, secondaryMetatilesPath, mapPath: outputMapPath };
+    ensureDirAndSaveFile(`output/maps/${mapName}.json`, JSON.stringify(data, null, 2));
+    return data;
+}
+
+export function extractMetatiles(path: string, outputPath: string) {
+    const metaBuffer = fs.readFileSync(`${path}/metatiles.bin`);
+    const attrBuffer = fs.readFileSync(`${path}/metatile_attributes.bin`);
+
+    const metatiles = [];
+    const totalMetatiles = metaBuffer.length / 16;
+
+    for (let i = 0; i < totalMetatiles; i++) {
+        const offset = i * 16;
+
+        const layers = {
+            bottom: [
+                metaBuffer.readUInt16LE(offset),
+                metaBuffer.readUInt16LE(offset + 2),
+                metaBuffer.readUInt16LE(offset + 4),
+                metaBuffer.readUInt16LE(offset + 6)
+            ],
+            top: [
+                metaBuffer.readUInt16LE(offset + 8),
+                metaBuffer.readUInt16LE(offset + 10),
+                metaBuffer.readUInt16LE(offset + 12),
+                metaBuffer.readUInt16LE(offset + 14)
+            ]
+        }
+
+        const attrOffset = i * 2;
+        const attribute = attrBuffer.readUInt16LE(attrOffset);
+
+        metatiles.push({
+            id: i,
+            layers: layers,
+            behavior: attribute,
+        })
+    }
+
+    ensureDirAndSaveFile(outputPath, JSON.stringify(metatiles, null, 2));
+}
+
+export function extractMap(path: string, width: number, height: number, outputPath: string) {
+    const buffer = fs.readFileSync(path);
+
+    const size = width * height * 2; // 2 bytes por metatile
+
+    if (buffer.length < size) {
+        throw new Error(`Arquivo de mapa muito pequeno. Esperado pelo menos ${size} bytes, mas recebeu ${buffer.length} bytes.`);
+    };
+
+    const mapMatrix = [];
+
+    for (let y = 0; y < height; y++) {
+        const row = [];
+        for (let x = 0; x < width; x++) {
+            const offset = (y * width + x) * 2;
+            const rawValue = buffer.readUInt16LE(offset);
+            const metaTileId = rawValue & 0x3FF; // Os primeiros 10 bits representam o ID do metatile (0-1023)
+            row.push(metaTileId);
+        }
+        mapMatrix.push(row);
+    }
+
+    ensureDirAndSaveFile(outputPath, JSON.stringify(mapMatrix, null, 2));
+}
+
+function tilesetIdToFolderName(id: string): string { // eg: MAP_ROUTE1
+  return id
+    .replace(/^gTileset_/, "")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([a-zA-Z])([0-9])/g, "$1_$2")
+    .toLowerCase();
+}
+
+

@@ -1,0 +1,25 @@
+{
+  "name": "web_pokemon_fire_red",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "esbuild src/index.ts --bundle --format=esm --target=es2020 --outfile=out.js --platform=node",
+    "extract": "esbuild tools/index.ts --bundle --format=esm --target=es2020 --outfile=extract.js --platform=node && node extract.js",
+    "start": "node out.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "devDependencies": {
+    "@types/node": "^25.2.3",
+    "esbuild": "^0.27.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "sharp": "^0.34.5"
+  }
+}
