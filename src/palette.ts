@@ -34,13 +34,12 @@ export function createColoredTileset(baseImage: HTMLImageElement, palette: Palet
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const data = imgData.data;
 
-    // 1. Encontrar valores únicos
+    // 1. Encontrar valores únicos de cinza
     const uniqueGrays = new Set<number>();
     for (let i = 0; i < data.length; i += 4) {
         uniqueGrays.add(data[i]); 
     }
 
-    // Ordena do Maior (255) para o Menor (0)
     const sortedGrays = Array.from(uniqueGrays).sort((a, b) => b - a);
 
     // Agrupamento (Clustering)
@@ -52,7 +51,7 @@ export function createColoredTileset(baseImage: HTMLImageElement, palette: Palet
 
     for (let i = 1; i < sortedGrays.length; i++) {
         const currentVal = sortedGrays[i];
-        // Corrige ruido gerado quando o tileset foi ripado, onde existem valores muito próximos (ex: 248 e 255) que deveriam ser o mesmo índice de paleta
+        // Corrige ruido gerado quando o tileset foi ripado, onde existem valores muito próximos (ex: 248 e 249) que deveriam ser o mesmo índice de paleta
         if (Math.abs(currentVal - previousVal) > 8) {
             currentIndex++;
         }
@@ -75,20 +74,34 @@ export function createColoredTileset(baseImage: HTMLImageElement, palette: Palet
         else if (paletteIndex < palette.length) {
             const color = palette[paletteIndex];
             if (color) {
-                const matches = color.match(/\d+/g);
-                if (matches) {
-                    const [r, g, b] = matches.map(Number);
+                const { r, g, b } = parseColor(color);
                     data[i] = r;
                     data[i + 1] = g;
                     data[i + 2] = b;
                     data[i + 3] = 255;
-                }
             }
         }
     }
 
     ctx.putImageData(imgData, 0, 0);
     return canvas;
+}
+
+export function parseColor(color: string): RBG {
+    if (color.startsWith('rgb')) {
+        const match = color.match(/\d+/g);
+        if (match && match.length >= 3) {
+            return { r: parseInt(match[0], 10), g: parseInt(match[1], 10), b: parseInt(match[2], 10) };
+        }
+    }
+
+    if (color.startsWith('#')) {
+        const hex = color.replace(/^#?([a-f\d])([a-f\d])([a-f\d])$/i, (m, r, g, b) => r + r + g + g + b + b);
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : { r: 0, g: 0, b: 0 };
+    }
+
+    return { r: 0, g: 0, b: 0 };
 }
 
 // Para debug
@@ -109,3 +122,4 @@ export function analyzeTileImage(img: HTMLCanvasElement | HTMLImageElement) {
     const sorted = Array.from(uniqueValues).sort((a,b) => a-b);
     console.log("Valores de Cinza encontrados no PNG:", sorted);
 }
+

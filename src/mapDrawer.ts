@@ -4,7 +4,6 @@ export class MapDrawer {
     static drawMetatile(canvasCtx: CanvasRenderingContext2D, map: GameMap, globalMetatileID: number, x: number, y: number) {
         let definition: MetatileDef;
     
-        // Selecao do conjunto metatile assets.primary.metatiles.length
         if (globalMetatileID < map.assets.primary.metatiles.length) {
             definition = map.assets.primary.metatiles[globalMetatileID];
         } else {
@@ -39,14 +38,14 @@ export class MapDrawer {
         const tilesPerRow = 16;
     
         if (rawTileId < map.assets.primary.totalTiles) {
-            img = map.assets.primary.coloredTiles[paletteId];
-            // img = map.assets.primary.img;
+            img = map.assets.primary.coloredTiles[paletteId]!;
+            
             localX = (rawTileId % tilesPerRow) * 8;
             localY = Math.floor(rawTileId / tilesPerRow) * 8;
     
         } else {
-            img = map.assets.secondary.coloredTiles[paletteId];
-            // img = map.assets.secondary.img;
+            img = map.assets.secondary.coloredTiles[paletteId]!;
+            
             if (!img) {
                 console.log(`Paleta ${paletteId} não encontrada para tile ${rawTileId}, usando fallback`);
                 img = map.assets.secondary.coloredTiles.find(canvas => canvas !== undefined)!;

@@ -19,51 +19,64 @@ function parseJascPal(fileContent) {
   }
   return palette;
 }
-function createColoredTileset(sourceImage, palette) {
+function createColoredTileset(baseImage, palette) {
   const canvas = document.createElement("canvas");
-  canvas.width = sourceImage.width;
-  canvas.height = sourceImage.height;
+  canvas.width = baseImage.width;
+  canvas.height = baseImage.height;
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(sourceImage, 0, 0);
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const data = imageData.data;
-  const outputData = ctx.createImageData(canvas.width, canvas.height);
-  const out = outputData.data;
-  let needsNormalization = false;
+  ctx.drawImage(baseImage, 0, 0);
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imgData.data;
+  const uniqueGrays = /* @__PURE__ */ new Set();
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i] > 15 || data[i + 1] > 15 || data[i + 2] > 15) {
-      needsNormalization = true;
-      break;
+    uniqueGrays.add(data[i]);
+  }
+  const sortedGrays = Array.from(uniqueGrays).sort((a, b) => b - a);
+  const grayToIndex = /* @__PURE__ */ new Map();
+  let currentIndex = 0;
+  let previousVal = sortedGrays[0];
+  grayToIndex.set(previousVal, 0);
+  for (let i = 1; i < sortedGrays.length; i++) {
+    const currentVal = sortedGrays[i];
+    if (Math.abs(currentVal - previousVal) > 8) {
+      currentIndex++;
     }
+    grayToIndex.set(currentVal, currentIndex);
+    previousVal = currentVal;
   }
   for (let i = 0; i < data.length; i += 4) {
-    const r = data[i];
-    const a = data[i + 3];
-    if (a === 0) continue;
-    let colorIndex = 0;
-    if (needsNormalization) {
-      colorIndex = Math.floor(r / 16);
-      if (colorIndex > 15) colorIndex = 15;
-    } else {
-      colorIndex = r;
-    }
-    const color = palette[colorIndex];
-    const matches = color.match(/\d+/g);
-    if (matches) {
-      const [or, og, ob] = matches.map(Number);
-      out[i] = or;
-      out[i + 1] = og;
-      out[i + 2] = ob;
-      out[i + 3] = 255;
-    } else {
-      out[i] = 255;
-      out[i + 1] = 0;
-      out[i + 2] = 255;
-      out[i + 3] = 255;
+    const grayValue = data[i];
+    let paletteIndex = grayToIndex.get(grayValue) ?? 0;
+    if (paletteIndex > 15) paletteIndex = 15;
+    if (paletteIndex === 0) {
+      data[i + 3] = 0;
+    } else if (paletteIndex < palette.length) {
+      const color = palette[paletteIndex];
+      if (color) {
+        const { r, g, b } = parseColor(color);
+        data[i] = r;
+        data[i + 1] = g;
+        data[i + 2] = b;
+        data[i + 3] = 255;
+      }
     }
   }
-  ctx.putImageData(outputData, 0, 0);
+  ctx.putImageData(imgData, 0, 0);
   return canvas;
+}
+function parseColor(color) {
+  if (color.startsWith("rgb")) {
+    const match = color.match(/\d+/g);
+    if (match && match.length >= 3) {
+      return { r: parseInt(match[0], 10), g: parseInt(match[1], 10), b: parseInt(match[2], 10) };
+    }
+  }
+  if (color.startsWith("#")) {
+    const hex = color.replace(/^#?([a-f\d])([a-f\d])([a-f\d])$/i, (m, r, g, b) => r + r + g + g + b + b);
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : { r: 0, g: 0, b: 0 };
+  }
+  return { r: 0, g: 0, b: 0 };
 }
 
 // src/mapDrawer.ts
@@ -136,13 +149,11 @@ var CONNECTION_DIRECTIONS = {
 };
 var AssetLoader = class {
   constructor() {
-    __publicField(this, "tilesetCache", /* @__PURE__ */ new Map());
+    // Cache agora armazena o par de assets carregados para um mapa
+    __publicField(this, "mapAssetsCache", /* @__PURE__ */ new Map());
     __publicField(this, "mapCache", /* @__PURE__ */ new Map());
     __publicField(this, "idToNameMap", null);
   }
-  /**
-   * Carrega um cluster de mapas (Centro + Vizinhos) calculando posições e offsets.
-   */
   async loadWorldCluster(centerMapId, maxDepth = 1) {
     await this.ensureIdMapLoaded();
     const centerName = this.idToNameMap[centerMapId];
@@ -175,9 +186,6 @@ var AssetLoader = class {
       globalOffsetY
     };
   }
-  /**
-   * Carrega um mapa individual com cache e pré-renderização.
-   */
   loadMap(mapJsonPath) {
     if (this.mapCache.has(mapJsonPath)) {
       return this.mapCache.get(mapJsonPath);
@@ -186,7 +194,7 @@ var AssetLoader = class {
       const mapDef = await this.loadJSON(mapJsonPath);
       const [layout, assets] = await Promise.all([
         this.loadJSON(mapDef.mapPath),
-        this.loadTilesets(mapDef.primaryMetatilesPath, mapDef.secondaryMetatilesPath)
+        this.loadMapAssets(mapDef.primaryMetatilesPath, mapDef.secondaryMetatilesPath)
       ]);
       const map = {
         definition: mapDef,
@@ -194,6 +202,7 @@ var AssetLoader = class {
         width: layout[0].length,
         height: layout.length,
         assets
+        // assets já vem com { primary, secondary }
       };
       map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
       return map;
@@ -202,62 +211,14 @@ var AssetLoader = class {
     return loadPromise;
   }
   /**
-   * Pré-carrega vizinhos silenciosamente (sem await no retorno).
+   * Carrega os tilesets Primário e Secundário e unifica as paletas.
    */
-  async preloadNeighbors(centerMap) {
-    if (!centerMap.definition.connections) return;
-    await this.ensureIdMapLoaded();
-    centerMap.definition.connections.forEach((conn) => {
-      const neighborName = this.idToNameMap[conn.map];
-      if (!neighborName) return;
-      const neighborMapPath = `output/maps/${neighborName}.json`;
-      this.loadMap(neighborMapPath).catch((error) => {
-        console.error(`[Loader] Failed to preload neighbor: ${conn.map}`, error);
-      });
-    });
-  }
-  /**
-   * Carrega um Tileset completo.
-   */
-  async loadTileset(folderPath) {
-    if (this.tilesetCache.has(folderPath)) {
-      return this.tilesetCache.get(folderPath);
+  async loadMapAssets(primaryPath, secondaryPath) {
+    const cacheKey = `${primaryPath}|${secondaryPath}`;
+    if (this.mapAssetsCache.has(cacheKey)) {
+      return this.mapAssetsCache.get(cacheKey);
     }
-    console.log(`[Loader] Loading tileset: ${folderPath}`);
-    const imgPath = `${folderPath}/tiles.png`;
-    const outputPath = folderPath.replace("./data", "./output");
-    const metatilesPath = outputPath + "_metatiles.json";
-    const [img, metatiles] = await Promise.all([
-      this.loadImage(imgPath),
-      this.loadJSON(metatilesPath)
-    ]);
-    const palettePromises = [];
-    for (let i = 0; i < 16; i++) {
-      const fileName = `${i.toString().padStart(2, "0")}.pal`;
-      const palPath = `${folderPath}/palettes/${fileName}`;
-      palettePromises.push(
-        fetch(palPath).then((res) => res.ok ? res.text() : null).then((content) => content ? parseJascPal(content) : [])
-      );
-    }
-    const palettes = await Promise.all(palettePromises);
-    const coloredTiles = [];
-    palettes.forEach((palette, i) => {
-      if (palette && palette.length > 0) {
-        coloredTiles[i] = createColoredTileset(img, palette);
-      }
-    });
-    const assetData = {
-      path: folderPath,
-      img,
-      metatiles,
-      palettes,
-      coloredTiles,
-      totalTiles: img.width / 8 * (img.height / 8)
-    };
-    this.tilesetCache.set(folderPath, assetData);
-    return assetData;
-  }
-  async loadTilesets(primaryPath, secondaryPath) {
+    console.log(`[Loader] Loading assets for map: P=${primaryPath}, S=${secondaryPath}`);
     const primaryImgPath = `${primaryPath}/tiles.png`;
     const secondaryImgPath = `${secondaryPath}/tiles.png`;
     const primaryOutputPath = primaryPath.replace("./data", "./output");
@@ -270,48 +231,89 @@ var AssetLoader = class {
       this.loadJSON(primaryMetatilesPath),
       this.loadJSON(secondaryMetatilesPath)
     ]);
-    const palettePromises = [];
+    const fetchPalettes = async (basePath) => {
+      const promises = [];
+      for (let i = 0; i < 16; i++) {
+        const fileName = `${i.toString().padStart(2, "0")}.pal`;
+        const palFileUrl = `${basePath}/palettes/${fileName}`;
+        promises.push(
+          fetch(palFileUrl).then((res) => res.ok ? res.text() : null).then((content) => content ? parseJascPal(content) : [])
+        );
+      }
+      return Promise.all(promises);
+    };
+    const [primaryPalettesRaw, secondaryPalettesRaw] = await Promise.all([
+      fetchPalettes(primaryPath),
+      fetchPalettes(secondaryPath)
+    ]);
+    const mapPalettes = [];
     for (let i = 0; i < 16; i++) {
-      let palette;
-      if (i < 7) palette = `${primaryPath}/palettes/${i.toString().padStart(2, "0")}.pal`;
-      else palette = `${secondaryPath}/palettes/${i.toString().padStart(2, "0")}.pal`;
-      palettePromises.push(
-        fetch(palette).then((res) => res.ok ? res.text() : null).then((content) => content ? parseJascPal(content) : [])
-      );
+      if (i < 6) {
+        mapPalettes[i] = primaryPalettesRaw[i];
+      } else {
+        const secPal = secondaryPalettesRaw[i];
+        if (this.isValidPalette(secPal)) {
+          mapPalettes[i] = secPal;
+        } else {
+          const primPal = primaryPalettesRaw[i];
+          if (this.isValidPalette(primPal)) {
+            mapPalettes[i] = primPal;
+          } else {
+            mapPalettes[i] = secPal;
+          }
+        }
+      }
     }
-    const palettes = await Promise.all(palettePromises);
-    const coloredTiles = palettes.map((palette, i) => {
+    const primaryColoredTiles = [];
+    const secondaryColoredTiles = [];
+    mapPalettes.forEach((palette, i) => {
       if (palette && palette.length > 0) {
-        const baseImg = i < 7 ? pImg : sImg;
-        return createColoredTileset(baseImg, palette);
+        primaryColoredTiles[i] = createColoredTileset(pImg, palette);
+        secondaryColoredTiles[i] = createColoredTileset(sImg, palette);
       }
     });
-    return {
+    const result = {
       primary: {
+        path: primaryPath,
         img: pImg,
         metatiles: pMetatiles,
-        palettes,
-        coloredTiles,
-        totalTiles: pImg.width / 8 * (pImg.height / 8),
-        path: primaryPath
+        palettes: mapPalettes,
+        // Compartilha o mesmo array de paletas
+        coloredTiles: primaryColoredTiles,
+        totalTiles: pImg.width / 8 * (pImg.height / 8)
+        // Se precisar de hard limit 640, coloque aqui
       },
       secondary: {
+        path: secondaryPath,
         img: sImg,
         metatiles: sMetatiles,
-        palettes,
-        coloredTiles,
-        totalTiles: sImg.width / 8 * (sImg.height / 8),
-        path: secondaryPath
+        palettes: mapPalettes,
+        // Compartilha o mesmo array de paletas
+        coloredTiles: secondaryColoredTiles,
+        totalTiles: sImg.width / 8 * (sImg.height / 8)
       }
     };
+    this.mapAssetsCache.set(cacheKey, result);
+    return result;
   }
-  /**
-   * Limpa toda a memória cacheada. Útil ao trocar de região.
-   */
+  preloadNeighbors(centerMap) {
+    if (!centerMap.definition.connections) return;
+  }
   clearCache() {
     this.mapCache.clear();
-    this.tilesetCache.clear();
+    this.mapAssetsCache.clear();
     console.log("[Loader] Cache cleared.");
+  }
+  isValidPalette(palette) {
+    if (!palette || palette.length === 0) return false;
+    const visibleColors = palette.slice(1).map((color) => parseColor(color));
+    const isAllBlack = visibleColors.every((color) => color.r === 0 && color.g === 0 && color.b === 0);
+    if (isAllBlack) return false;
+    const isAllDebugBlue = visibleColors.every((color) => color.r === 0 && color.g === 0 && color.b === 255);
+    if (isAllDebugBlue) return false;
+    const isAllDebugPink = visibleColors.every((color) => color.r === 255 && color.g === 0 && color.b === 255);
+    if (isAllDebugPink) return false;
+    return true;
   }
   async ensureIdMapLoaded() {
     if (!this.idToNameMap) {
@@ -584,14 +586,14 @@ var Game = class {
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "currentCenterId", "");
     __publicField(this, "isTransitioning", false);
-    this.renderer = new Renderer("gameCanvas", 900, 500);
+    this.renderer = new Renderer("gameCanvas", 240, 160);
     this.input = new InputHandler();
-    this.camera = new Camera(900, 500);
+    this.camera = new Camera(240, 160);
     this.player = new Player(this.input);
   }
   async start() {
     try {
-      this.currentCenterId = "MAP_VIRIDIAN_CITY";
+      this.currentCenterId = "MAP_PALLET_TOWN";
       this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId);
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;

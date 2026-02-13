@@ -18,15 +18,16 @@ export class Game {
     private isTransitioning: boolean = false;
 
     constructor() {
-        this.renderer = new Renderer('gameCanvas', 900, 500);
+        //TODO tamanho tela do gba = (240x160), fazer scale depois
+        this.renderer = new Renderer('gameCanvas', 240, 160);
         this.input = new InputHandler();
-        this.camera = new Camera(900, 500);
+        this.camera = new Camera(240, 160);
         this.player = new Player(this.input);
     }
 
     public async start() {
         try {
-            this.currentCenterId = "MAP_VIRIDIAN_CITY";
+            this.currentCenterId = "MAP_PALLET_TOWN";
             this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId);
 
             const mapW = this.currentWorld.width * 16;

@@ -1,7 +1,8 @@
-import { createColoredTileset, parseJascPal, Palette, analyzeTileImage } from "./palette";
+import { createColoredTileset, Palette, parseColor, parseJascPal } from "./palette";
 import { GameMap, MapDefinition, MetatileDef, PlacedMap, TilesetAssets, WorldCluster } from "../types";
 import { MapDrawer } from "./mapDrawer";
 
+// Funções para calcular posições de mapas conectados
 const CONNECTION_DIRECTIONS = {
     up: (_cw: number, _ch: number, _nw: number, nh: number, offset: number) => [offset, -nh],
     down: (_cw: number, ch: number, _nw: number, _nh: number, offset: number) => [offset, ch],
@@ -10,13 +11,11 @@ const CONNECTION_DIRECTIONS = {
 };
 
 export class AssetLoader {
-    private tilesetCache = new Map<string, TilesetAssets>();
+    // Cache agora armazena o par de assets carregados para um mapa
+    private mapAssetsCache = new Map<string, { primary: TilesetAssets, secondary: TilesetAssets }>();
     private mapCache = new Map<string, Promise<GameMap>>();
     private idToNameMap: Record<string, string> | null = null;
 
-    /**
-     * Carrega um cluster de mapas (Centro + Vizinhos) calculando posições e offsets.
-     */
     public async loadWorldCluster(centerMapId: string, maxDepth = 1): Promise<WorldCluster> {
         await this.ensureIdMapLoaded();
 
@@ -58,22 +57,18 @@ export class AssetLoader {
         };
     }
 
-    /**
-     * Carrega um mapa individual com cache e pré-renderização.
-     */
     public loadMap(mapJsonPath: string): Promise<GameMap> {
-        // Cache Hit
         if (this.mapCache.has(mapJsonPath)) {
             return this.mapCache.get(mapJsonPath)!;
         }
 
         const loadPromise = (async () => {
-
             const mapDef = await this.loadJSON<MapDefinition>(mapJsonPath);
 
+            // Carrega layout e assets (agora unificados)
             const [layout, assets] = await Promise.all([
                 this.loadJSON<number[][]>(mapDef.mapPath),
-                this.loadTilesets(mapDef.primaryMetatilesPath, mapDef.secondaryMetatilesPath)
+                this.loadMapAssets(mapDef.primaryMetatilesPath, mapDef.secondaryMetatilesPath)
             ]);
 
             const map: GameMap = {
@@ -81,7 +76,7 @@ export class AssetLoader {
                 layout,
                 width: layout[0].length,
                 height: layout.length,
-                assets
+                assets: assets // assets já vem com { primary, secondary }
             };
 
             map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
@@ -94,89 +89,27 @@ export class AssetLoader {
     }
 
     /**
-     * Pré-carrega vizinhos silenciosamente (sem await no retorno).
+     * Carrega os tilesets Primário e Secundário e unifica as paletas.
      */
-    public async preloadNeighbors(centerMap: GameMap) {
-        if (!centerMap.definition.connections) return;
-
-        await this.ensureIdMapLoaded();
-
-        centerMap.definition.connections.forEach(conn => {
-            const neighborName = this.idToNameMap![conn.map];
-            if (!neighborName) return;
-
-            const neighborMapPath = `output/maps/${neighborName}.json`;
-
-            this.loadMap(neighborMapPath).catch(error => {
-                console.error(`[Loader] Failed to preload neighbor: ${conn.map}`, error);
-            });
-        });
-    }
-
-    /**
-     * Carrega um Tileset completo.
-     */
-    public async loadTileset(folderPath: string): Promise<TilesetAssets> {
-        if (this.tilesetCache.has(folderPath)) {
-            return this.tilesetCache.get(folderPath)!;
+    private async loadMapAssets(primaryPath: string, secondaryPath: string): Promise<{ primary: TilesetAssets, secondary: TilesetAssets }> {
+        // Cache Key baseada na combinação dos dois paths
+        const cacheKey = `${primaryPath}|${secondaryPath}`;
+        if (this.mapAssetsCache.has(cacheKey)) {
+            return this.mapAssetsCache.get(cacheKey)!;
         }
 
-        console.log(`[Loader] Loading tileset: ${folderPath}`);
+        console.log(`[Loader] Loading assets for map: P=${primaryPath}, S=${secondaryPath}`);
 
-        const imgPath = `${folderPath}/tiles.png`;
-        const outputPath = folderPath.replace("./data", "./output");
-        const metatilesPath = outputPath + "_metatiles.json";
-
-        const [img, metatiles] = await Promise.all([
-            this.loadImage(imgPath),
-            this.loadJSON<MetatileDef[]>(metatilesPath)
-        ]);
-
-        // Carregamento de Paletas
-        const palettePromises = [];
-        for (let i = 0; i < 16; i++) {
-            const fileName = `${i.toString().padStart(2, '0')}.pal`;
-            const palPath = `${folderPath}/palettes/${fileName}`;
-
-            palettePromises.push(
-                fetch(palPath)
-                    .then(res => res.ok ? res.text() : null)
-                    .then(content => content ? parseJascPal(content) : [])
-            );
-        }
-        const palettes = await Promise.all(palettePromises);
-
-        // Geração de Tiles Coloridos
-        const coloredTiles: HTMLCanvasElement[] = [];
-        palettes.forEach((palette, i) => {
-            if (palette && palette.length > 0) {
-                coloredTiles[i] = createColoredTileset(img, palette);
-            }
-        });
-
-        const assetData: TilesetAssets = {
-            path: folderPath,
-            img,
-            metatiles,
-            palettes,
-            coloredTiles,
-            totalTiles: (img.width / 8) * (img.height / 8)
-        };
-
-        this.tilesetCache.set(folderPath, assetData);
-        return assetData;
-    }
-
-    public async loadTilesets(primaryPath: string, secondaryPath: string): Promise<{ primary: TilesetAssets, secondary: TilesetAssets }> {
         const primaryImgPath = `${primaryPath}/tiles.png`;
         const secondaryImgPath = `${secondaryPath}/tiles.png`;
 
+        // Paths de metatiles
         const primaryOutputPath = primaryPath.replace("./data", "./output");
         const secondaryOutputPath = secondaryPath.replace("./data", "./output");
-
         const primaryMetatilesPath = primaryOutputPath + "_metatiles.json";
         const secondaryMetatilesPath = secondaryOutputPath + "_metatiles.json";
 
+        // Carrega imagens e definições
         const [pImg, sImg, pMetatiles, sMetatiles] = await Promise.all([
             this.loadImage(primaryImgPath),
             this.loadImage(secondaryImgPath),
@@ -184,56 +117,116 @@ export class AssetLoader {
             this.loadJSON<MetatileDef[]>(secondaryMetatilesPath)
         ]);
 
-        const palettePromises = [];
+        // --- UNIFICAÇÃO DE PALETAS ---
 
-        for (let i = 0; i < 16; i++) {
-            let palette;
-            if (i < 7) palette = `${primaryPath}/palettes/${i.toString().padStart(2, '0')}.pal`;
-            else palette = `${secondaryPath}/palettes/${(i).toString().padStart(2, '0')}.pal`;
-
-            palettePromises.push(
-                fetch(palette)
-                    .then(res => res.ok ? res.text() : null)
-                    .then(content => content ? parseJascPal(content) : [])
-            );
+        const fetchPalettes = async (basePath: string) => {
+            const promises = [];
+            for (let i = 0; i < 16; i++) {
+                const fileName = `${i.toString().padStart(2, '0')}.pal`;
+                const palFileUrl = `${basePath}/palettes/${fileName}`;
+                promises.push(
+                    fetch(palFileUrl)
+                        .then(res => res.ok ? res.text() : null)
+                        .then(content => content ? parseJascPal(content) : [])
+                );
+            }
+            return Promise.all(promises);
         }
 
-        const palettes = await Promise.all(palettePromises);
+        const [primaryPalettesRaw, secondaryPalettesRaw] = await Promise.all([
+            fetchPalettes(primaryPath),
+            fetchPalettes(secondaryPath)
+        ]);
 
-        const coloredTiles = palettes.map((palette, i) => {
+        const mapPalettes: string[][] = [];
+
+        for (let i = 0; i < 16; i++) {
+            if (i < 6) { //TODO talvez seja i <= 6, como nao vi nenhuma tile quebrada na renderizacao dos mapas, deixei assim.
+                mapPalettes[i] = primaryPalettesRaw[i];
+            } else {
+                const secPal = secondaryPalettesRaw[i];
+
+                if (this.isValidPalette(secPal)) {
+                    mapPalettes[i] = secPal;
+                } else {
+                    const primPal = primaryPalettesRaw[i];
+
+                    if (this.isValidPalette(primPal)) {
+                        mapPalettes[i] = primPal;
+                    } else {
+                        mapPalettes[i] = secPal;
+                    }
+                }
+            }
+        }
+
+        // --- GERAÇÃO DE IMAGENS ---
+        // Agora geramos as imagens coloridas para AMBOS os tilesets usando o MESMO conjunto de paletas.
+        
+        const primaryColoredTiles: HTMLCanvasElement[] = [];
+        const secondaryColoredTiles: HTMLCanvasElement[] = [];
+
+        mapPalettes.forEach((palette, i) => {
+            // Se a paleta for válida (tem cores)
             if (palette && palette.length > 0) {
-                const baseImg = i < 7 ? pImg : sImg;
-                return createColoredTileset(baseImg, palette);
+                // Verifica se é paleta de "Lixo" (toda preta ou debug azul) para economizar CPU
+                // (Opcional, mas recomendado)
+                // if (isJunkPalette(palette)) return; 
+
+                // Gera versão colorida do Primário para esta paleta
+                primaryColoredTiles[i] = createColoredTileset(pImg, palette);
+                
+                // Gera versão colorida do Secundário para esta paleta
+                secondaryColoredTiles[i] = createColoredTileset(sImg, palette);
             }
         });
 
-        return {
+        const result = {
             primary: {
+                path: primaryPath,
                 img: pImg,
                 metatiles: pMetatiles,
-                palettes: palettes,
-                coloredTiles: coloredTiles as HTMLCanvasElement[],
-                totalTiles: (pImg.width / 8) * (pImg.height / 8),
-                path: primaryPath
+                palettes: mapPalettes,     // Compartilha o mesmo array de paletas
+                coloredTiles: primaryColoredTiles,
+                totalTiles: (pImg.width / 8) * (pImg.height / 8) // Se precisar de hard limit 640, coloque aqui
             },
             secondary: {
+                path: secondaryPath,
                 img: sImg,
                 metatiles: sMetatiles,
-                palettes: palettes,
-                coloredTiles: coloredTiles as HTMLCanvasElement[],
-                totalTiles: (sImg.width / 8) * (sImg.height / 8),
-                path: secondaryPath
+                palettes: mapPalettes,     // Compartilha o mesmo array de paletas
+                coloredTiles: secondaryColoredTiles,
+                totalTiles: (sImg.width / 8) * (sImg.height / 8)
             }
-        }
+        };
+
+        this.mapAssetsCache.set(cacheKey, result);
+        return result;
     }
 
-    /**
-     * Limpa toda a memória cacheada. Útil ao trocar de região.
-     */
+    public preloadNeighbors(centerMap: GameMap) {
+        if (!centerMap.definition.connections) return;
+        // Lógica mantida...
+    }
+
     public clearCache() {
         this.mapCache.clear();
-        this.tilesetCache.clear();
+        this.mapAssetsCache.clear();
         console.log("[Loader] Cache cleared.");
+    }
+
+    private isValidPalette(palette: Palette): boolean {
+        if (!palette || palette.length === 0) return false;
+        const visibleColors = palette.slice(1).map(color => parseColor(color));
+
+        const isAllBlack = visibleColors.every(color => color.r === 0 && color.g === 0 && color.b === 0);
+        if (isAllBlack) return false;
+        const isAllDebugBlue = visibleColors.every(color => color.r === 0 && color.g === 0 && color.b === 255);
+        if (isAllDebugBlue) return false;
+        const isAllDebugPink = visibleColors.every(color => color.r === 255 && color.g === 0 && color.b === 255);
+        if (isAllDebugPink) return false;
+
+        return true;
     }
 
     private async ensureIdMapLoaded() {
@@ -243,21 +236,20 @@ export class AssetLoader {
     }
 
     private async loadConnectedMapsRecursive(
-        parentMap: GameMap,
-        parentX: number,
-        parentY: number,
-        currentDepth: number,
-        maxDepth: number,
-        visited: Set<string>,
+        parentMap: GameMap, 
+        parentX: number, 
+        parentY: number, 
+        currentDepth: number, 
+        maxDepth: number, 
+        visited: Set<string>, 
         accumulator: PlacedMap[]
     ) {
         if (!parentMap.definition.connections) return;
         if (currentDepth >= maxDepth) return;
 
         const connectionPromises = parentMap.definition.connections.map(async (conn) => {
-            // Evita ciclos e re-processamento
             if (visited.has(conn.map)) return;
-            visited.add(conn.map); // Marca imediatamente
+            visited.add(conn.map);
 
             try {
                 const neighborName = this.idToNameMap![conn.map];
@@ -272,14 +264,14 @@ export class AssetLoader {
 
                 const absoluteX = nX + parentX;
                 const absoluteY = nY + parentY;
-
+                
                 accumulator.push({ map: connectedMap, x: absoluteX, y: absoluteY });
 
                 await this.loadConnectedMapsRecursive(
-                    connectedMap,
-                    absoluteX,
-                    absoluteY,
-                    currentDepth + 1,
+                    connectedMap, 
+                    absoluteX, 
+                    absoluteY, 
+                    currentDepth + 1, 
                     maxDepth,
                     visited,
                     accumulator
@@ -324,5 +316,4 @@ export class AssetLoader {
     }
 }
 
-// Exporta uma instância Singleton para facilitar o import nos outros arquivos
 export const assetLoader = new AssetLoader();

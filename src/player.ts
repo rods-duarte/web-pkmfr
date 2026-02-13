@@ -29,7 +29,6 @@ export class Player {
     private startMove(dir: typeof this.moveDir) {
         if (!dir) return;
 
-        // checa colisão aqui 👇
         // if (!this.canMove(dir)) return;
 
         this.isMoving = true;
