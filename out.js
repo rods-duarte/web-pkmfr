@@ -79,7 +79,7 @@ function parseColor(color) {
   return { r: 0, g: 0, b: 0 };
 }
 
-// src/mapDrawer.ts
+// src/map-drawer.ts
 var MapDrawer = class {
   static drawMetatile(canvasCtx, map, globalMetatileID, x, y) {
     let definition;
@@ -304,6 +304,9 @@ var AssetLoader = class {
     this.mapAssetsCache.clear();
     console.log("[Loader] Cache cleared.");
   }
+  loadSpriteSheet(path) {
+    return this.loadImage(path);
+  }
   isValidPalette(palette) {
     if (!palette || palette.length === 0) return false;
     const visibleColors = palette.slice(1).map((color) => parseColor(color));
@@ -425,6 +428,77 @@ var InputHandler = class {
   }
 };
 
+// src/animator.ts
+var CharAnimator = class {
+  constructor() {
+    __publicField(this, "currentFrame", 0);
+    __publicField(this, "frameTimer", 0);
+    __publicField(this, "isMoving", false);
+    __publicField(this, "direction", "down");
+    __publicField(this, "stepAlternate", false);
+    __publicField(this, "FRAMES_PER_ANIMATION", 4);
+    __publicField(this, "FRAME_DELAY_WAK", 8);
+    __publicField(this, "FRAME_DELAY_RUN", 4);
+  }
+  update(dt, isMoving, direction, movementType) {
+    this.isMoving = isMoving;
+    this.direction = direction;
+    if (!this.isMoving) {
+      this.currentFrame = 0;
+      this.frameTimer = 0;
+      return;
+    }
+    const delay = movementType === "run" ? this.FRAME_DELAY_RUN : this.FRAME_DELAY_WAK;
+    this.frameTimer++;
+    if (this.frameTimer >= delay) {
+      this.frameTimer = 0;
+      this.currentFrame = (this.currentFrame + 1) % this.FRAMES_PER_ANIMATION;
+    }
+  }
+  getFrame(spritesheet) {
+    const w = 16;
+    const h = 32;
+    let spriteIndex = 0;
+    let flip = false;
+    if (this.direction === "down") {
+      if (!this.isMoving) {
+        spriteIndex = 0;
+      } else {
+        const walkCycle = [0, 3, 0, 4];
+        spriteIndex = walkCycle[this.currentFrame];
+      }
+    } else if (this.direction === "up") {
+      if (!this.isMoving) {
+        spriteIndex = 1;
+      } else {
+        const walkCycle = [1, 5, 1, 6];
+        spriteIndex = walkCycle[this.currentFrame];
+      }
+    } else if (this.direction === "left") {
+      flip = false;
+      if (!this.isMoving) {
+        spriteIndex = 2;
+      } else {
+        const walkCycle = [2, 7, 2, 8];
+        spriteIndex = walkCycle[this.currentFrame];
+      }
+    } else if (this.direction === "right") {
+      flip = true;
+      if (!this.isMoving) {
+        spriteIndex = 2;
+      } else {
+        const walkCycle = [2, 7, 2, 8];
+        spriteIndex = walkCycle[this.currentFrame];
+      }
+    }
+    return {
+      sx: spriteIndex * w,
+      sy: 0,
+      flip
+    };
+  }
+};
+
 // src/player.ts
 var TILE_SIZE = 16;
 var WALK_SPEED = 2;
@@ -436,10 +510,16 @@ var Player = class {
     __publicField(this, "width", 16);
     __publicField(this, "height", 16);
     __publicField(this, "isMoving", false);
+    __publicField(this, "animator");
     __publicField(this, "moveDir", null);
     __publicField(this, "moveProgress", 0);
     __publicField(this, "input");
+    __publicField(this, "defaultSpritesheet", null);
+    __publicField(this, "runningSpritesheet", null);
+    __publicField(this, "defaultSpritesheetPath", "./graphics/object_events/pics/people/red_normal.png");
+    __publicField(this, "runningSpritesheetPath", "./graphics/object_events/pics/people/red_surf_run.png");
     this.input = input;
+    this.animator = new CharAnimator();
   }
   tryStartMove() {
     if (this.input.isKeyPressed("ArrowUp")) this.startMove("up");
@@ -453,8 +533,9 @@ var Player = class {
     this.moveDir = dir;
     this.moveProgress = 0;
   }
-  continueMove() {
-    const speed = this.input.isKeyPressed("Shift") ? RUN_SPEED : WALK_SPEED;
+  continueMove(dt) {
+    const isRunning = this.input.isKeyPressed("Shift");
+    const speed = isRunning ? RUN_SPEED : WALK_SPEED;
     switch (this.moveDir) {
       case "up":
         this.y -= speed;
@@ -470,11 +551,33 @@ var Player = class {
         break;
     }
     this.moveProgress += speed;
+    this.animator.update(dt, this.isMoving, this.moveDir || "down", isRunning ? "run" : "walk");
     if (this.moveProgress >= TILE_SIZE) {
       this.isMoving = false;
       this.moveDir = null;
       this.snapToGrid();
     }
+  }
+  async loadSpritesheets(assetLoader2) {
+    this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(this.defaultSpritesheetPath);
+    this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
+  }
+  render(ctx) {
+    const isRunning = this.input.isKeyPressed("Shift");
+    const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
+    if (!spriteSheet) return;
+    const { sx, sy, flip } = this.animator.getFrame(spriteSheet);
+    ctx.save();
+    const destX = this.x;
+    const destY = this.y - 16;
+    if (flip) {
+      ctx.translate(destX + 16, destY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(spriteSheet, sx, sy, 16, 32, 0, 0, 16, 32);
+    } else {
+      ctx.drawImage(spriteSheet, sx, sy, 16, 32, destX, destY, 16, 32);
+    }
+    ctx.restore();
   }
   snapToGrid() {
     this.x = Math.round(this.x / TILE_SIZE) * TILE_SIZE;
@@ -554,10 +657,10 @@ var Renderer = class {
       this.ctx.canvas.width,
       this.ctx.canvas.height
     );
-    const screenX = player.x - camera.x;
-    const screenY = player.y - camera.y;
-    this.ctx.fillStyle = "red";
-    this.ctx.fillRect(screenX, screenY, player.width, player.height);
+    this.ctx.save();
+    this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+    player.render(this.ctx);
+    this.ctx.restore();
   }
   renderCanvas(canvas) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
@@ -595,6 +698,7 @@ var Game = class {
     try {
       this.currentCenterId = "MAP_PALLET_TOWN";
       this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId);
+      await this.player.loadSpritesheets(assetLoader);
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;
       this.camera.setMapSize(mapW, mapH);
@@ -633,7 +737,7 @@ var Game = class {
     if (!this.player.isMoving) {
       this.player.tryStartMove();
     } else {
-      this.player.continueMove();
+      this.player.continueMove(delta);
     }
     this.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);

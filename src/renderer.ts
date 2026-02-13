@@ -1,6 +1,6 @@
 import { GameMap, WorldCluster } from "../types";
 import { Camera } from "./camera";
-import { MapDrawer } from "./mapDrawer";
+import { MapDrawer } from "./map-drawer";
 import { Player } from "./player";
 
 export class Renderer {
@@ -86,10 +86,13 @@ export class Renderer {
             this.ctx.canvas.width, this.ctx.canvas.height
         );
 
-        const screenX = player.x - camera.x;
-        const screenY = player.y - camera.y;
-        this.ctx.fillStyle = 'red';
-        this.ctx.fillRect(screenX, screenY, player.width, player.height);
+        this.ctx.save();
+
+        this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+
+        player.render(this.ctx);
+
+        this.ctx.restore();
     }
 
     public renderCanvas(canvas: HTMLCanvasElement | HTMLCanvasElement[]) {

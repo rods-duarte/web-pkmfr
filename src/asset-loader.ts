@@ -1,6 +1,6 @@
 import { createColoredTileset, Palette, parseColor, parseJascPal } from "./palette";
 import { GameMap, MapDefinition, MetatileDef, PlacedMap, TilesetAssets, WorldCluster } from "../types";
-import { MapDrawer } from "./mapDrawer";
+import { MapDrawer } from "./map-drawer";
 
 // Funções para calcular posições de mapas conectados
 const CONNECTION_DIRECTIONS = {
@@ -213,6 +213,10 @@ export class AssetLoader {
         this.mapCache.clear();
         this.mapAssetsCache.clear();
         console.log("[Loader] Cache cleared.");
+    }
+
+    public loadSpriteSheet(path: string): Promise<HTMLImageElement> {
+        return this.loadImage(path);
     }
 
     private isValidPalette(palette: Palette): boolean {

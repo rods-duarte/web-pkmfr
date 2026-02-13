@@ -29,6 +29,7 @@ export class Game {
         try {
             this.currentCenterId = "MAP_PALLET_TOWN";
             this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId);
+            await this.player.loadSpritesheets(assetLoader);
 
             const mapW = this.currentWorld.width * 16;
             const mapH = this.currentWorld.height * 16;
@@ -79,7 +80,7 @@ export class Game {
         if (!this.player.isMoving) {
             this.player.tryStartMove();
         } else {
-            this.player.continueMove();
+            this.player.continueMove(delta);
         }
 
         this.checkMapTransition().catch(console.error);
