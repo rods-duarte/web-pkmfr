@@ -1,22 +1,32 @@
 import { MetatileDef, GameMap } from "../types";
 
+const PRIMARY_LIMIT = 640; // Número de metatiles no tileset primário, usado para determinar a origem do metatile
+
 export class MapDrawer {
     static drawMetatile(canvasCtx: CanvasRenderingContext2D, map: GameMap, globalMetatileID: number, x: number, y: number) {
         let definition: MetatileDef;
     
-        if (globalMetatileID < map.assets.primary.metatiles.length) {
+        if (globalMetatileID < PRIMARY_LIMIT) {
             definition = map.assets.primary.metatiles[globalMetatileID];
         } else {
-            definition = map.assets.secondary.metatiles[globalMetatileID - map.assets.primary.metatiles.length];
+            definition = map.assets.secondary.metatiles[globalMetatileID - PRIMARY_LIMIT];
         }
     
         if (!definition) return;
     
         this.drawLayer(canvasCtx, map, definition.layers.bottom, x, y);
         this.drawLayer(canvasCtx, map, definition.layers.top, x, y);
+
+        // desenha o ID da metatile em cima 
+        canvasCtx.fillStyle = 'black';
+        canvasCtx.font = '8px Arial';
+        canvasCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
+        // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
+        canvasCtx.strokeStyle = 'red';
+        canvasCtx.strokeRect(x, y, 16, 16);
     }
     
-    private static drawLayer(canvasCtx: CanvasRenderingContext2D, map: GameMap, tiles: number[], x: number, y: number) {
+    public static drawLayer(canvasCtx: CanvasRenderingContext2D, map: GameMap, tiles: number[], x: number, y: number) {
         this.drawSubTile(canvasCtx, map, tiles[0], x, y);
         this.drawSubTile(canvasCtx, map, tiles[1], x + 8, y);
         this.drawSubTile(canvasCtx, map, tiles[2], x, y + 8);

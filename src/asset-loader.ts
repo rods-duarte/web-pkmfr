@@ -79,7 +79,7 @@ export class AssetLoader {
                 assets: assets // assets já vem com { primary, secondary }
             };
 
-            map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
+            // map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
 
             return map;
         })();

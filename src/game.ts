@@ -1,4 +1,4 @@
-import { GameMap, PlacedMap, PreloadedWorld, WorldCluster } from "../types";
+import { GameMap, PlacedMap, PreloadedWorld, WorldCanvas, WorldCluster } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { InputHandler } from "./input";
@@ -36,6 +36,8 @@ export class Game {
             
             this.camera.setMapSize(mapW, mapH);
             this.renderer.setWorld(this.currentWorld);
+            // const { bg, fg } = this.renderer.prepareWorldCanvas(this.currentWorld);
+            // this.renderer.renderCanvas([bg, fg]);
 
             const centerMapPixelX = this.currentWorld.globalOffsetX * 16;
             const centerMapPixelY = this.currentWorld.globalOffsetY * 16;
@@ -45,7 +47,7 @@ export class Game {
             this.player.y = centerMapPixelY + playerLocalY;
             this.camera.follow(this.player.x + 8, this.player.y + 8);
 
-            this.updateNeighborCache();
+            // this.updateNeighborCache();
 
             console.log("Game initialized successfully");
             requestAnimationFrame((timestamp) => this.loop(timestamp));
@@ -127,7 +129,7 @@ export class Game {
             const oldMapOriginY = newMapPlaced.y * 16;
             
             let nextWorld: WorldCluster;
-            let nextOffscreenCanvas: HTMLCanvasElement;
+            let nextOffscreenCanvas: WorldCanvas;
             
             if (this.worldCache.has(newCenterId)) {
                 console.log(`[Game] Using cached world cluster for ${newCenterId}`);

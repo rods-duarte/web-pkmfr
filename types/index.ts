@@ -97,6 +97,7 @@ export interface MetatileDef {
     top:  number[];
   },
   behavior: number;
+  layerType: number; 
 }
 
 // Game interface
@@ -119,7 +120,7 @@ export interface GameMap {
     primary: TilesetAssets;
     secondary: TilesetAssets;
   };
-  prerenderedCanvas?: HTMLCanvasElement; 
+  prerenderedCanvas?: WorldCanvas; 
 }
 
 export interface PlacedMap {
@@ -137,9 +138,14 @@ export interface WorldCluster {
   globalOffsetY: number;
 }
 
+export interface WorldCanvas {
+  bg: HTMLCanvasElement;
+  fg: HTMLCanvasElement;
+}
+
 export interface PreloadedWorld {
     cluster: WorldCluster;
-    canvas: HTMLCanvasElement;
+    canvas: WorldCanvas;
 }
 
 // Layouts JSON

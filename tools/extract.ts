@@ -7,13 +7,13 @@ export async function extractMapData(mapPath: string): Promise<MapDefinition> {
     const gameMap = JSON.parse(fs.readFileSync(mapPath, 'utf-8')) as MapDefinitionRaw;
     const layouts = JSON.parse(fs.readFileSync(`./data/layouts/layouts.json`, 'utf-8')) as MapLayoutsTable;
     const currentLayout = layouts.layouts.find(l => l.id === gameMap.layout);
-    
+
     const mapName = gameMap.name;
-    
+
     if (!currentLayout) {
         throw new Error(`Layout com id ${gameMap.layout} não encontrado para o mapa ${mapName}`);
     }
-    
+
     const currentLayoutName = currentLayout.name.replace(/_Layout/, "");
     const primaryMetatilesPath = `./data/tilesets/primary/${tilesetIdToFolderName(currentLayout.primary_tileset)}`;
     const secondaryMetatilesPath = `./data/tilesets/secondary/${tilesetIdToFolderName(currentLayout.secondary_tileset)}`;
@@ -34,10 +34,10 @@ export async function extractMapData(mapPath: string): Promise<MapDefinition> {
         console.log(`Metatiles para o tileset secundário ${currentLayout.secondary_tileset} já extraídos. Pulando...`);
     }
 
-    
+
     const outputMapPath = `output/layouts/${currentLayoutName}_map.json`;
-    
-    if(!fs.existsSync(outputMapPath)) {
+
+    if (!fs.existsSync(outputMapPath)) {
         console.log(`Extraindo mapa para ${mapName} usando layout ${currentLayout.name}`);
         extractMap(`./data/layouts/${currentLayoutName}/map.bin`, currentLayout.width, currentLayout.height, outputMapPath);
     } else {
@@ -58,6 +58,13 @@ export function extractMetatiles(path: string, outputPath: string) {
     const totalMetatiles = metaBuffer.length / 16;
 
     for (let i = 0; i < totalMetatiles; i++) {
+
+        const attribute = attrBuffer.readUInt32LE(i * 4); // 4 bytes por atributo
+
+        // Extrai o Layer Type (Bits 29-30, conforme o código C)
+        const layerType = (attribute & 0x60000000) >>> 29;
+        const behavior = attribute & 0x1FF;
+
         const offset = i * 16;
 
         const layers = {
@@ -75,13 +82,12 @@ export function extractMetatiles(path: string, outputPath: string) {
             ]
         }
 
-        const attrOffset = i * 2;
-        const attribute = attrBuffer.readUInt16LE(attrOffset);
 
         metatiles.push({
             id: i,
             layers: layers,
-            behavior: attribute,
+            behavior: behavior,
+            layerType: layerType
         })
     }
 
@@ -114,12 +120,12 @@ export function extractMap(path: string, width: number, height: number, outputPa
 }
 
 function tilesetIdToFolderName(id: string): string { // eg: MAP_ROUTE1
-  return id
-    .replace(/^gTileset_/, "")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .replace(/([a-zA-Z])([0-9])/g, "$1_$2")
-    .toLowerCase();
+    return id
+        .replace(/^gTileset_/, "")
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+        .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+        .replace(/([a-zA-Z])([0-9])/g, "$1_$2")
+        .toLowerCase();
 }
 
 

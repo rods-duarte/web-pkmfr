@@ -80,17 +80,23 @@ function parseColor(color) {
 }
 
 // src/map-drawer.ts
+var PRIMARY_LIMIT = 640;
 var MapDrawer = class {
   static drawMetatile(canvasCtx, map, globalMetatileID, x, y) {
     let definition;
-    if (globalMetatileID < map.assets.primary.metatiles.length) {
+    if (globalMetatileID < PRIMARY_LIMIT) {
       definition = map.assets.primary.metatiles[globalMetatileID];
     } else {
-      definition = map.assets.secondary.metatiles[globalMetatileID - map.assets.primary.metatiles.length];
+      definition = map.assets.secondary.metatiles[globalMetatileID - PRIMARY_LIMIT];
     }
     if (!definition) return;
     this.drawLayer(canvasCtx, map, definition.layers.bottom, x, y);
     this.drawLayer(canvasCtx, map, definition.layers.top, x, y);
+    canvasCtx.fillStyle = "black";
+    canvasCtx.font = "8px Arial";
+    canvasCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
+    canvasCtx.strokeStyle = "red";
+    canvasCtx.strokeRect(x, y, 16, 16);
   }
   static drawLayer(canvasCtx, map, tiles, x, y) {
     this.drawSubTile(canvasCtx, map, tiles[0], x, y);
@@ -204,7 +210,6 @@ var AssetLoader = class {
         assets
         // assets já vem com { primary, secondary }
       };
-      map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
       return map;
     })();
     this.mapCache.set(mapJsonPath, loadPromise);
@@ -589,17 +594,20 @@ var Player = class {
 var Renderer = class {
   constructor(canvasId, width, height) {
     __publicField(this, "ctx");
-    __publicField(this, "activeOffscreenCanvas");
+    __publicField(this, "offscreenBackground");
+    __publicField(this, "offscreenForeground");
     const canvas = document.getElementById(canvasId);
     canvas.width = width;
     canvas.height = height;
     this.ctx = canvas.getContext("2d");
-    this.activeOffscreenCanvas = document.createElement("canvas");
+    this.offscreenBackground = document.createElement("canvas");
+    this.offscreenForeground = document.createElement("canvas");
   }
   setWorld(cluster) {
     console.log("[Renderer] Setting world cluster...");
-    const newCanvas = this.prepareWorldCanvas(cluster);
-    this.activeOffscreenCanvas = newCanvas;
+    const { bg, fg } = this.prepareWorldCanvas(cluster);
+    this.offscreenBackground = bg;
+    this.offscreenForeground = fg;
   }
   setMap(map) {
     for (let y = 0; y < map.height; y++) {
@@ -613,19 +621,26 @@ var Renderer = class {
   prepareWorldCanvas(cluster) {
     const widthPixels = cluster.width * 16;
     const heightPixels = cluster.height * 16;
-    const bufferCanvas = document.createElement("canvas");
-    bufferCanvas.width = widthPixels;
-    bufferCanvas.height = heightPixels;
-    const bufferCtx = bufferCanvas.getContext("2d");
+    const bgCanvas = document.createElement("canvas");
+    const fgCanvas = document.createElement("canvas");
+    bgCanvas.width = widthPixels;
+    bgCanvas.height = heightPixels;
+    fgCanvas.width = widthPixels;
+    fgCanvas.height = heightPixels;
+    const bgContext = bgCanvas.getContext("2d");
+    const fgContext = fgCanvas.getContext("2d");
     console.log("[Renderer] Preparing world canvas...");
-    bufferCtx.fillStyle = "black";
-    bufferCtx.fillRect(0, 0, widthPixels, heightPixels);
+    bgContext.fillStyle = "black";
+    bgContext.fillRect(0, 0, widthPixels, heightPixels);
     cluster.maps.forEach((placedMap) => {
       const { map, x, y } = placedMap;
+      const destX = x * 16;
+      const destY = y * 16;
       if (map.prerenderedCanvas) {
+        console.log("\u{1F680} ~ Renderer ~ prepareWorldCanvas ~ map:", map);
         console.log(`[Renderer] Drawing prerendered canvas for map ${map.definition.id} at (${x}, ${y})`);
-        bufferCtx.drawImage(
-          map.prerenderedCanvas,
+        bgContext.drawImage(
+          map.prerenderedCanvas.bg,
           x * 16,
           y * 16
         );
@@ -634,20 +649,30 @@ var Renderer = class {
         for (let my = 0; my < map.height; my++) {
           for (let mx = 0; mx < map.width; mx++) {
             const metatileId = map.layout[my][mx];
-            MapDrawer.drawMetatile(bufferCtx, map, metatileId, (x + mx) * 16, (y + my) * 16);
+            const metatileDef = this.getMetatileDef(map, metatileId);
+            if (!metatileDef) continue;
+            const px = destX + mx * 16;
+            const py = destY + my * 16;
+            MapDrawer.drawLayer(bgContext, map, metatileDef.layers.bottom, px, py);
+            if (metatileDef.layerType === 0) {
+              MapDrawer.drawLayer(fgContext, map, metatileDef.layers.top, px, py);
+            } else {
+              MapDrawer.drawLayer(bgContext, map, metatileDef.layers.top, px, py);
+            }
           }
         }
       }
     });
-    return bufferCanvas;
+    return { bg: bgCanvas, fg: fgCanvas };
   }
-  useWorldCanvas(newCanvas) {
-    this.activeOffscreenCanvas = newCanvas;
+  useWorldCanvas({ bg, fg }) {
+    this.offscreenBackground = bg;
+    this.offscreenForeground = fg;
   }
   render(camera, player) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
     this.ctx.drawImage(
-      this.activeOffscreenCanvas,
+      this.offscreenBackground,
       camera.x,
       camera.y,
       camera.width,
@@ -661,6 +686,17 @@ var Renderer = class {
     this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
     player.render(this.ctx);
     this.ctx.restore();
+    this.ctx.drawImage(
+      this.offscreenForeground,
+      camera.x,
+      camera.y,
+      camera.width,
+      camera.height,
+      0,
+      0,
+      this.ctx.canvas.width,
+      this.ctx.canvas.height
+    );
   }
   renderCanvas(canvas) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
@@ -673,6 +709,11 @@ var Renderer = class {
     } else {
       this.ctx.drawImage(canvas, 0, 0);
     }
+  }
+  getMetatileDef(map, metatileId) {
+    const PRIMARY_LIMIT2 = 640;
+    if (metatileId < PRIMARY_LIMIT2) return map.assets.primary.metatiles[metatileId];
+    return map.assets.secondary.metatiles[metatileId - PRIMARY_LIMIT2];
   }
 };
 
@@ -710,7 +751,6 @@ var Game = class {
       this.player.x = centerMapPixelX + playerLocalX;
       this.player.y = centerMapPixelY + playerLocalY;
       this.camera.follow(this.player.x + 8, this.player.y + 8);
-      this.updateNeighborCache();
       console.log("Game initialized successfully");
       requestAnimationFrame((timestamp) => this.loop(timestamp));
     } catch (error) {
