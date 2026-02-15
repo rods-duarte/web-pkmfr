@@ -4,13 +4,13 @@ import { Camera } from "./camera";
 import { InputHandler } from "./input";
 import { Player } from "./player";
 import { Renderer } from "./renderer";
+import { SCREEN_WIDTH, SCREEN_HEIGHT, NUM_TILES_IN_PRIMARY } from "./constants";
 
 export class Game {
     private renderer: Renderer;
     private input: InputHandler;
     private camera: Camera;
     private player: Player;
-    private currentMap: GameMap | null = null;
     private currentWorld: WorldCluster | null = null;
     private worldCache = new Map<string, PreloadedWorld>();
     private lastUpdateTime = 0;
@@ -19,9 +19,9 @@ export class Game {
 
     constructor() {
         //TODO tamanho tela do gba = (240x160), fazer scale depois
-        this.renderer = new Renderer('gameCanvas', 240, 160);
+        this.renderer = new Renderer('gameCanvas', SCREEN_WIDTH, SCREEN_HEIGHT);
         this.input = new InputHandler();
-        this.camera = new Camera(240, 160);
+        this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
         this.player = new Player(this.input);
     }
 
@@ -33,7 +33,7 @@ export class Game {
 
             const mapW = this.currentWorld.width * 16;
             const mapH = this.currentWorld.height * 16;
-            
+
             this.camera.setMapSize(mapW, mapH);
             this.renderer.setWorld(this.currentWorld);
             // const { bg, fg } = this.renderer.prepareWorldCanvas(this.currentWorld);
@@ -54,18 +54,6 @@ export class Game {
         } catch (error) {
             console.error("Game failed to start:", error);
         }
-    }
-
-    public async startWithMap() {
-        const mapData = await assetLoader.loadMap("./output/maps/ViridianCity.json", this.renderer);
-        this.currentMap = mapData;
-        // this.renderer.setMap(mapData);
-        
-        this.player.x = 10 * 16;
-        this.player.y = 10 * 16;
-        this.camera.setMapSize(mapData.width * 16, mapData.height * 16);
-        this.camera.follow(this.player.x + 8, this.player.y + 8);
-
     }
 
     private loop(timestamp: number) {
@@ -114,7 +102,7 @@ export class Game {
                 playerCenterY < mapPixelY + mapPixelH
             );
         });
-        
+
         if (activeMap && activeMap.map.definition.id !== this.currentCenterId) {
             console.log(`[Game] Transitioning to map ${activeMap.map.definition.id}`);
             await this.handleMapSwitch(activeMap.map.definition.id, activeMap);
@@ -127,10 +115,10 @@ export class Game {
         try {
             const oldMapOriginX = newMapPlaced.x * 16;
             const oldMapOriginY = newMapPlaced.y * 16;
-            
+
             let nextWorld: WorldCluster;
             let nextOffscreenCanvas: WorldCanvas;
-            
+
             if (this.worldCache.has(newCenterId)) {
                 console.log(`[Game] Using cached world cluster for ${newCenterId}`);
                 const cached = this.worldCache.get(newCenterId)!;
@@ -144,7 +132,7 @@ export class Game {
             }
 
             const nextMapEntry = nextWorld.maps.find(pm => pm.map.definition.id === newCenterId);
-            
+
             if (!nextMapEntry) {
                 console.error(`New center map ${newCenterId} not found in loaded world cluster`);
                 this.isTransitioning = false;
@@ -182,7 +170,7 @@ export class Game {
         this.worldCache.clear();
 
         const centerPlacedMap = this.currentWorld.maps.find(pm => pm.map.definition.id === this.currentCenterId);
-        
+
         if (!centerPlacedMap || !centerPlacedMap.map.definition.connections) return;
 
         console.log(`[Cache] Updating neighbor cache for center map ${this.currentCenterId}...`);
@@ -198,7 +186,7 @@ export class Game {
                     cluster: nextCluster,
                     canvas: nextCanvas
                 });
-                
+
                 console.log(`[Cache] Cached neighbor ${neighborId} successfully.`);
             } catch (error) {
                 console.error(`[Cache] Failed to cache neighbor ${neighborId}:`, error);

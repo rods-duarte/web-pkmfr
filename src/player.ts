@@ -1,10 +1,8 @@
-import { CharAnimator } from "./animator";
+import { EntityState } from "../types";
+import { CharAnimator, Direction } from "./animator";
 import { AssetLoader } from "./asset-loader";
 import { InputHandler } from "./input";
-
-const TILE_SIZE = 16;
-const WALK_SPEED = 2; // pixels por frame (FireRed é ~2)
-const RUN_SPEED = 4; // pixels por frame (FireRed é ~4)
+import { TILE_SIZE, WALK_SPEED, RUN_SPEED } from "./constants";
 
 export class Player {
     x = 0;
@@ -14,14 +12,15 @@ export class Player {
     isMoving = false;
     animator: CharAnimator;
 
-    private moveDir: "up" | "down" | "left" | "right" | null = null;
+    private moveDir: Direction | null = null;
+    private facingDir: Direction = "down";
     private moveProgress = 0;
     private input: InputHandler;
     private defaultSpritesheet: HTMLImageElement | null = null;
     private runningSpritesheet: HTMLImageElement | null = null;
     private defaultSpritesheetPath = "./graphics/object_events/pics/people/red_normal.png";
     private runningSpritesheetPath = "./graphics/object_events/pics/people/red_surf_run.png";
-    
+
 
     constructor(input: InputHandler) {
         this.input = input;
@@ -42,11 +41,14 @@ export class Player {
 
         this.isMoving = true;
         this.moveDir = dir;
+        this.facingDir = dir;
         this.moveProgress = 0;
+
+        this.animator.onNewTile();
     }
 
     public continueMove(dt: number) {
-        const isRunning = this.input.isKeyPressed("Shift");
+        const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
         const speed = isRunning ? RUN_SPEED : WALK_SPEED;
 
         switch (this.moveDir) {
@@ -57,41 +59,38 @@ export class Player {
         }
         this.moveProgress += speed;
 
-        this.animator.update(dt, this.isMoving, this.moveDir || "down", isRunning ? "run" : "walk");
+        this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
 
         if (this.moveProgress >= TILE_SIZE) {
             this.isMoving = false;
             this.moveDir = null;
             this.snapToGrid();
+            this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
         }
     }
-    
+
     public async loadSpritesheets(assetLoader: AssetLoader) {
         this.defaultSpritesheet = await assetLoader.loadSpriteSheet(this.defaultSpritesheetPath);
         this.runningSpritesheet = await assetLoader.loadSpriteSheet(this.runningSpritesheetPath);
     }
 
-    public render(ctx: CanvasRenderingContext2D) {
-        const isRunning = this.input.isKeyPressed("Shift");
+    public getState(): EntityState | null {
+        const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
         const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
-        if (!spriteSheet) return;
+        const { sx, sy, flip } = this.animator.getFrame();
 
-        const { sx, sy, flip } = this.animator.getFrame(spriteSheet);
+        if (!spriteSheet) return null;
 
-        ctx.save();
-
-        const destX = this.x;
-        const destY = this.y - 16; // Ajuste para alinhar os pés do personagem com a posição x,y
-
-        if (flip) {
-            ctx.translate(destX + 16, destY); // Translada para o lado direito do sprite
-            ctx.scale(-1, 1); // Inverte horizontalmente
-            ctx.drawImage(spriteSheet, sx, sy, 16, 32, 0, 0, 16, 32);
-        } else {
-            ctx.drawImage(spriteSheet, sx, sy, 16, 32, destX, destY, 16, 32);
+        return {
+            image: spriteSheet,
+            sx,
+            sy,
+            x: this.x,
+            y: this.y,
+            width: 16,
+            height: 32,
+            flip
         }
-
-        ctx.restore();
     }
 
     private snapToGrid() {

@@ -1,8 +1,11 @@
 import { GameMap, WorldCanvas, WorldCluster } from "../types";
 import { Camera } from "./camera";
-import { MapDrawer } from "./map-drawer";
+import { Drawer } from "./drawer";
 import { Player } from "./player";
 
+/**
+ * Responsavel por gerenciar o canvas principal, renderizar o mundo e as entidades. Ele recebe um cluster do mundo, prepara os canvases offscreen para background e foreground, e depois os desenha no canvas principal durante a renderização.
+ */
 export class Renderer {
     private ctx: CanvasRenderingContext2D;
     private offscreenBackground: HTMLCanvasElement;
@@ -72,7 +75,7 @@ export class Renderer {
                         const px = destX + mx * 16;
                         const py = destY + my * 16;
 
-                        MapDrawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
+                        Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
                     }
                 }
             }
@@ -99,11 +102,21 @@ export class Renderer {
             0, 0,
             this.ctx.canvas.width, this.ctx.canvas.height
         );
+
         this.ctx.save();
+        
 
         // draw player
-        this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-        player.render(this.ctx);
+        const pState = player.getState();
+
+        if (pState) {
+            this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y)); 
+            Drawer.drawSprite(
+                this.ctx,
+                pState
+            )
+        }
+
         this.ctx.restore();
 
         // draw foreground
@@ -132,13 +145,4 @@ export class Renderer {
             this.ctx.drawImage(canvas, 0, 0);
         }
     }
-
-    private getMetatileDef(map: GameMap, metatileId: number) {
-        const PRIMARY_LIMIT = 640;
-        if (metatileId < PRIMARY_LIMIT) return map.assets.primary.metatiles[metatileId];
-
-        return map.assets.secondary.metatiles[metatileId - PRIMARY_LIMIT];
-    }
-
-
 }

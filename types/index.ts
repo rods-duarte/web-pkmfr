@@ -148,6 +148,17 @@ export interface PreloadedWorld {
     canvas: WorldCanvas;
 }
 
+export interface EntityState {
+    sx: number;
+    sy: number;
+    x: number;
+    y: number;
+    flip: boolean;
+    width: number;
+    height: number;
+    image: HTMLImageElement;
+}
+
 // Layouts JSON
 
 export interface MapLayoutsTable {

@@ -1,15 +1,17 @@
-import { MetatileDef, GameMap } from "../types";
+import { MetatileDef, GameMap, EntityState } from "../types";
+import { NUM_TILES_IN_PRIMARY } from "./constants";
 
-const PRIMARY_LIMIT = 640; // Número de metatiles no tileset primário, usado para determinar a origem do metatile
-
-export class MapDrawer {
+/**
+ * Classe auxiliar responsavel pela logica de desenho mais complexa (metatiles, sprites, etc).
+ */
+export class Drawer {
     static drawMetatile(fgCtx: CanvasRenderingContext2D, bgCtx: CanvasRenderingContext2D, map: GameMap, globalMetatileID: number, x: number, y: number) {
         let definition: MetatileDef;
 
-        if (globalMetatileID < PRIMARY_LIMIT) {
+        if (globalMetatileID < NUM_TILES_IN_PRIMARY) {
             definition = map.assets.primary.metatiles[globalMetatileID];
         } else {
-            definition = map.assets.secondary.metatiles[globalMetatileID - PRIMARY_LIMIT];
+            definition = map.assets.secondary.metatiles[globalMetatileID - NUM_TILES_IN_PRIMARY];
         }
 
         if (!definition) return;
@@ -44,7 +46,6 @@ export class MapDrawer {
     }
 
     private static drawSubTile(canvasCtx: CanvasRenderingContext2D, map: GameMap, tileValue: number, destX: number, destY: number) {
-
         const rawTileId = tileValue & 0x3FF; // Bits 0-9 para o ID do tile (0-1023)
         const hFlip = !!(tileValue & 0x400); // Bit 10
         const vFlip = !!(tileValue & 0x800); // Bit 11
@@ -57,7 +58,7 @@ export class MapDrawer {
         let localY = 0;
         const tilesPerRow = 16;
 
-        if (rawTileId < map.assets.primary.totalTiles) {
+        if (rawTileId < NUM_TILES_IN_PRIMARY) {
             img = map.assets.primary.coloredTiles[paletteId]!;
 
             localX = (rawTileId % tilesPerRow) * 8;
@@ -70,7 +71,7 @@ export class MapDrawer {
                 console.log(`Paleta ${paletteId} não encontrada para tile ${rawTileId}, usando fallback`);
                 img = map.assets.secondary.coloredTiles.find(canvas => canvas !== undefined)!;
             }
-            const normalizedId = rawTileId - map.assets.primary.totalTiles;
+            const normalizedId = rawTileId - NUM_TILES_IN_PRIMARY;
             localX = (normalizedId % tilesPerRow) * 8;
             localY = Math.floor(normalizedId / tilesPerRow) * 8;
         }
@@ -86,5 +87,22 @@ export class MapDrawer {
         );
 
         canvasCtx.restore();
+    }
+
+    static drawSprite(ctx: CanvasRenderingContext2D, entity: EntityState) {
+        const { image, sx, sy, width, height, x, y, flip } = entity;
+        if (!image) return;
+
+        ctx.save();
+
+        if (flip) {
+            ctx.translate(x + width, y);
+            ctx.scale(-1, 1);
+            ctx.drawImage(image, sx, sy, width, height, 0, 0, width, height);
+        } else {
+            ctx.drawImage(image, sx, sy, width, height, x, y, width, height);
+        }
+
+        ctx.restore();
     }
 }

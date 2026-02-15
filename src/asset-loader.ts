@@ -1,6 +1,6 @@
 import { createColoredTileset, Palette, parseColor, parseJascPal } from "./palette";
 import { GameMap, MapDefinition, MetatileDef, PlacedMap, TilesetAssets, WorldCanvas, WorldCluster } from "../types";
-import { MapDrawer } from "./map-drawer";
+import { Drawer } from "./drawer";
 import { Renderer } from "./renderer";
 
 // Funções para calcular posições de mapas conectados
@@ -80,7 +80,7 @@ export class AssetLoader {
                 assets: assets // assets já vem com { primary, secondary }
             };
 
-            map.prerenderedCanvas = this.prerenderMapStaticLayer(map, render);
+            map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
 
             return map;
         })();
@@ -289,7 +289,7 @@ export class AssetLoader {
         await Promise.all(connectionPromises);
     }
 
-    private prerenderMapStaticLayer(map: GameMap, render: Renderer): WorldCanvas {
+    private prerenderMapStaticLayer(map: GameMap): WorldCanvas {
         const bgCanvas = document.createElement('canvas');
         const fgCanvas = document.createElement('canvas');
         bgCanvas.width = map.width * 16;
@@ -300,12 +300,10 @@ export class AssetLoader {
         const bgCtx = bgCanvas.getContext('2d')!;
         const fgCtx = fgCanvas.getContext('2d')!;
 
-        
-
         for (let y = 0; y < map.height; y++) {
             for (let x = 0; x < map.width; x++) {
                 const metatileId = map.layout[y][x];
-                MapDrawer.drawMetatile(fgCtx, bgCtx, map, metatileId, x * 16, y * 16);
+                Drawer.drawMetatile(fgCtx, bgCtx, map, metatileId, x * 16, y * 16);
             }
         }
 
