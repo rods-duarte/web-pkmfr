@@ -82,7 +82,7 @@ function parseColor(color) {
 // src/map-drawer.ts
 var PRIMARY_LIMIT = 640;
 var MapDrawer = class {
-  static drawMetatile(canvasCtx, map, globalMetatileID, x, y) {
+  static drawMetatile(fgCtx, bgCtx, map, globalMetatileID, x, y) {
     let definition;
     if (globalMetatileID < PRIMARY_LIMIT) {
       definition = map.assets.primary.metatiles[globalMetatileID];
@@ -90,13 +90,12 @@ var MapDrawer = class {
       definition = map.assets.secondary.metatiles[globalMetatileID - PRIMARY_LIMIT];
     }
     if (!definition) return;
-    this.drawLayer(canvasCtx, map, definition.layers.bottom, x, y);
-    this.drawLayer(canvasCtx, map, definition.layers.top, x, y);
-    canvasCtx.fillStyle = "black";
-    canvasCtx.font = "8px Arial";
-    canvasCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
-    canvasCtx.strokeStyle = "red";
-    canvasCtx.strokeRect(x, y, 16, 16);
+    this.drawLayer(bgCtx, map, definition.layers.bottom, x, y);
+    if (definition.layerType === 0) {
+      this.drawLayer(fgCtx, map, definition.layers.top, x, y);
+    } else {
+      this.drawLayer(bgCtx, map, definition.layers.top, x, y);
+    }
   }
   static drawLayer(canvasCtx, map, tiles, x, y) {
     this.drawSubTile(canvasCtx, map, tiles[0], x, y);
@@ -160,16 +159,16 @@ var AssetLoader = class {
     __publicField(this, "mapCache", /* @__PURE__ */ new Map());
     __publicField(this, "idToNameMap", null);
   }
-  async loadWorldCluster(centerMapId, maxDepth = 1) {
+  async loadWorldCluster(centerMapId, render, maxDepth = 1) {
     await this.ensureIdMapLoaded();
     const centerName = this.idToNameMap[centerMapId];
     if (!centerName) throw new Error(`Map ID not found: ${centerMapId}`);
     const centerMapPath = `output/maps/${centerName}.json`;
-    const centerMap = await this.loadMap(centerMapPath);
+    const centerMap = await this.loadMap(centerMapPath, render);
     const allPlacedMaps = [{ map: centerMap, x: 0, y: 0 }];
     const visited = /* @__PURE__ */ new Set();
     visited.add(centerMapId);
-    await this.loadConnectedMapsRecursive(centerMap, 0, 0, 0, maxDepth, visited, allPlacedMaps);
+    await this.loadConnectedMapsRecursive(centerMap, 0, 0, 0, maxDepth, visited, allPlacedMaps, render);
     let minX = 0, minY = 0, maxX = 0, maxY = 0;
     allPlacedMaps.forEach((pm) => {
       minX = Math.min(minX, pm.x);
@@ -192,7 +191,7 @@ var AssetLoader = class {
       globalOffsetY
     };
   }
-  loadMap(mapJsonPath) {
+  loadMap(mapJsonPath, render) {
     if (this.mapCache.has(mapJsonPath)) {
       return this.mapCache.get(mapJsonPath);
     }
@@ -210,6 +209,7 @@ var AssetLoader = class {
         assets
         // assets já vem com { primary, secondary }
       };
+      map.prerenderedCanvas = this.prerenderMapStaticLayer(map, render);
       return map;
     })();
     this.mapCache.set(mapJsonPath, loadPromise);
@@ -286,7 +286,6 @@ var AssetLoader = class {
         // Compartilha o mesmo array de paletas
         coloredTiles: primaryColoredTiles,
         totalTiles: pImg.width / 8 * (pImg.height / 8)
-        // Se precisar de hard limit 640, coloque aqui
       },
       secondary: {
         path: secondaryPath,
@@ -328,7 +327,7 @@ var AssetLoader = class {
       this.idToNameMap = await this.loadJSON("output/map_id_to_name.json");
     }
   }
-  async loadConnectedMapsRecursive(parentMap, parentX, parentY, currentDepth, maxDepth, visited, accumulator) {
+  async loadConnectedMapsRecursive(parentMap, parentX, parentY, currentDepth, maxDepth, visited, accumulator, render) {
     if (!parentMap.definition.connections) return;
     if (currentDepth >= maxDepth) return;
     const connectionPromises = parentMap.definition.connections.map(async (conn) => {
@@ -337,7 +336,7 @@ var AssetLoader = class {
       try {
         const neighborName = this.idToNameMap[conn.map];
         const connectedMapPath = `output/maps/${neighborName}.json`;
-        const connectedMap = await this.loadMap(connectedMapPath);
+        const connectedMap = await this.loadMap(connectedMapPath, render);
         const [nX, nY] = CONNECTION_DIRECTIONS[conn.direction](
           parentMap.width,
           parentMap.height,
@@ -355,7 +354,8 @@ var AssetLoader = class {
           currentDepth + 1,
           maxDepth,
           visited,
-          accumulator
+          accumulator,
+          render
         );
       } catch (error) {
         console.error(`Failed to load connection ${conn.map}`, error);
@@ -363,18 +363,22 @@ var AssetLoader = class {
     });
     await Promise.all(connectionPromises);
   }
-  prerenderMapStaticLayer(map) {
-    const canvas = document.createElement("canvas");
-    canvas.width = map.width * 16;
-    canvas.height = map.height * 16;
-    const ctx = canvas.getContext("2d");
+  prerenderMapStaticLayer(map, render) {
+    const bgCanvas = document.createElement("canvas");
+    const fgCanvas = document.createElement("canvas");
+    bgCanvas.width = map.width * 16;
+    bgCanvas.height = map.height * 16;
+    fgCanvas.width = map.width * 16;
+    fgCanvas.height = map.height * 16;
+    const bgCtx = bgCanvas.getContext("2d");
+    const fgCtx = fgCanvas.getContext("2d");
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         const metatileId = map.layout[y][x];
-        MapDrawer.drawMetatile(ctx, map, metatileId, x * 16, y * 16);
+        MapDrawer.drawMetatile(fgCtx, bgCtx, map, metatileId, x * 16, y * 16);
       }
     }
-    return canvas;
+    return { bg: bgCanvas, fg: fgCanvas };
   }
   loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -609,14 +613,6 @@ var Renderer = class {
     this.offscreenBackground = bg;
     this.offscreenForeground = fg;
   }
-  setMap(map) {
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        const metatileId = map.layout[y][x];
-        MapDrawer.drawMetatile(this.ctx, map, metatileId, x * 16, y * 16);
-      }
-    }
-  }
   // Prepara um novo canvas com o mundo carregado, mas não o desenha ainda. Chamado durante transições para evitar glitches.
   prepareWorldCanvas(cluster) {
     const widthPixels = cluster.width * 16;
@@ -637,10 +633,14 @@ var Renderer = class {
       const destX = x * 16;
       const destY = y * 16;
       if (map.prerenderedCanvas) {
-        console.log("\u{1F680} ~ Renderer ~ prepareWorldCanvas ~ map:", map);
         console.log(`[Renderer] Drawing prerendered canvas for map ${map.definition.id} at (${x}, ${y})`);
         bgContext.drawImage(
           map.prerenderedCanvas.bg,
+          x * 16,
+          y * 16
+        );
+        fgContext.drawImage(
+          map.prerenderedCanvas.fg,
           x * 16,
           y * 16
         );
@@ -649,16 +649,9 @@ var Renderer = class {
         for (let my = 0; my < map.height; my++) {
           for (let mx = 0; mx < map.width; mx++) {
             const metatileId = map.layout[my][mx];
-            const metatileDef = this.getMetatileDef(map, metatileId);
-            if (!metatileDef) continue;
             const px = destX + mx * 16;
             const py = destY + my * 16;
-            MapDrawer.drawLayer(bgContext, map, metatileDef.layers.bottom, px, py);
-            if (metatileDef.layerType === 0) {
-              MapDrawer.drawLayer(fgContext, map, metatileDef.layers.top, px, py);
-            } else {
-              MapDrawer.drawLayer(bgContext, map, metatileDef.layers.top, px, py);
-            }
+            MapDrawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
           }
         }
       }
@@ -738,7 +731,7 @@ var Game = class {
   async start() {
     try {
       this.currentCenterId = "MAP_PALLET_TOWN";
-      this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId);
+      this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
       await this.player.loadSpritesheets(assetLoader);
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;
@@ -758,9 +751,8 @@ var Game = class {
     }
   }
   async startWithMap() {
-    const mapData = await assetLoader.loadMap("./output/maps/ViridianCity.json");
+    const mapData = await assetLoader.loadMap("./output/maps/ViridianCity.json", this.renderer);
     this.currentMap = mapData;
-    this.renderer.setMap(mapData);
     this.player.x = 10 * 16;
     this.player.y = 10 * 16;
     this.camera.setMapSize(mapData.width * 16, mapData.height * 16);
@@ -815,7 +807,7 @@ var Game = class {
         nextWorld = cached.cluster;
         nextOffscreenCanvas = cached.canvas;
       } else {
-        nextWorld = await assetLoader.loadWorldCluster(newCenterId);
+        nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
         nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld);
       }
       const nextMapEntry = nextWorld.maps.find((pm) => pm.map.definition.id === newCenterId);
@@ -851,7 +843,7 @@ var Game = class {
     for (const conn of centerPlacedMap.map.definition.connections) {
       const neighborId = conn.map;
       try {
-        const nextCluster = await assetLoader.loadWorldCluster(neighborId);
+        const nextCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
         const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster);
         this.worldCache.set(neighborId, {
           cluster: nextCluster,

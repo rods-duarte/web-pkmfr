@@ -3,59 +3,69 @@ import { MetatileDef, GameMap } from "../types";
 const PRIMARY_LIMIT = 640; // Número de metatiles no tileset primário, usado para determinar a origem do metatile
 
 export class MapDrawer {
-    static drawMetatile(canvasCtx: CanvasRenderingContext2D, map: GameMap, globalMetatileID: number, x: number, y: number) {
+    static drawMetatile(fgCtx: CanvasRenderingContext2D, bgCtx: CanvasRenderingContext2D, map: GameMap, globalMetatileID: number, x: number, y: number) {
         let definition: MetatileDef;
-    
+
         if (globalMetatileID < PRIMARY_LIMIT) {
             definition = map.assets.primary.metatiles[globalMetatileID];
         } else {
             definition = map.assets.secondary.metatiles[globalMetatileID - PRIMARY_LIMIT];
         }
-    
-        if (!definition) return;
-    
-        this.drawLayer(canvasCtx, map, definition.layers.bottom, x, y);
-        this.drawLayer(canvasCtx, map, definition.layers.top, x, y);
 
-        // desenha o ID da metatile em cima 
-        canvasCtx.fillStyle = 'black';
-        canvasCtx.font = '8px Arial';
-        canvasCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
-        // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
-        canvasCtx.strokeStyle = 'red';
-        canvasCtx.strokeRect(x, y, 16, 16);
+        if (!definition) return;
+
+        this.drawLayer(bgCtx, map, definition.layers.bottom, x, y);
+
+        /**
+        * Logica para determinar em qual camada (background e foreground) desenhar a camada de cima da metatile, baseada no Layer Type definido nos atributos da metatile.
+        * Nao sei dizer se essa eh a forma correta de interpretar o Layer Type. Cheguei nesse resultado por tentativa e erro.
+        */
+        if (definition.layerType === 0) {
+            this.drawLayer(fgCtx, map, definition.layers.top, x, y);
+        } else {
+            this.drawLayer(bgCtx, map, definition.layers.top, x, y);
+        }
+
+
+        // // desenha o ID da metatile em cima 
+        // bgCtx.fillStyle = 'black';
+        // bgCtx.font = '8px Arial';
+        // bgCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
+        // // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
+        // bgCtx.strokeStyle = 'red';
+        // bgCtx.strokeRect(x, y, 16, 16);
     }
-    
+
     public static drawLayer(canvasCtx: CanvasRenderingContext2D, map: GameMap, tiles: number[], x: number, y: number) {
         this.drawSubTile(canvasCtx, map, tiles[0], x, y);
         this.drawSubTile(canvasCtx, map, tiles[1], x + 8, y);
         this.drawSubTile(canvasCtx, map, tiles[2], x, y + 8);
         this.drawSubTile(canvasCtx, map, tiles[3], x + 8, y + 8);
     }
-    
+
     private static drawSubTile(canvasCtx: CanvasRenderingContext2D, map: GameMap, tileValue: number, destX: number, destY: number) {
-    
+
         const rawTileId = tileValue & 0x3FF; // Bits 0-9 para o ID do tile (0-1023)
         const hFlip = !!(tileValue & 0x400); // Bit 10
         const vFlip = !!(tileValue & 0x800); // Bit 11
         const paletteId = (tileValue >> 12) & 0xF; // Bits 12-15 para a paleta (0-15)
-    
+
         if (rawTileId === 0) return; // Tile vazio, nada para desenhar
-    
+
         let img: HTMLImageElement | HTMLCanvasElement;
         let localX = 0;
         let localY = 0;
         const tilesPerRow = 16;
-    
+
         if (rawTileId < map.assets.primary.totalTiles) {
             img = map.assets.primary.coloredTiles[paletteId]!;
-            
+
             localX = (rawTileId % tilesPerRow) * 8;
             localY = Math.floor(rawTileId / tilesPerRow) * 8;
-    
+
         } else {
             img = map.assets.secondary.coloredTiles[paletteId]!;
-            
+
             if (!img) {
                 console.log(`Paleta ${paletteId} não encontrada para tile ${rawTileId}, usando fallback`);
                 img = map.assets.secondary.coloredTiles.find(canvas => canvas !== undefined)!;
@@ -64,17 +74,17 @@ export class MapDrawer {
             localX = (normalizedId % tilesPerRow) * 8;
             localY = Math.floor(normalizedId / tilesPerRow) * 8;
         }
-    
+
         canvasCtx.save();
         canvasCtx.translate(destX + 4, destY + 4); // centro da tile = 4,4
         canvasCtx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
-    
+
         canvasCtx.drawImage(
             img,
             localX, localY, 8, 8,
             -4, -4, 8, 8
         );
-    
+
         canvasCtx.restore();
     }
 }

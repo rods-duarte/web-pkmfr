@@ -1,6 +1,7 @@
 import { createColoredTileset, Palette, parseColor, parseJascPal } from "./palette";
-import { GameMap, MapDefinition, MetatileDef, PlacedMap, TilesetAssets, WorldCluster } from "../types";
+import { GameMap, MapDefinition, MetatileDef, PlacedMap, TilesetAssets, WorldCanvas, WorldCluster } from "../types";
 import { MapDrawer } from "./map-drawer";
+import { Renderer } from "./renderer";
 
 // Funções para calcular posições de mapas conectados
 const CONNECTION_DIRECTIONS = {
@@ -16,20 +17,20 @@ export class AssetLoader {
     private mapCache = new Map<string, Promise<GameMap>>();
     private idToNameMap: Record<string, string> | null = null;
 
-    public async loadWorldCluster(centerMapId: string, maxDepth = 1): Promise<WorldCluster> {
+    public async loadWorldCluster(centerMapId: string, render: Renderer, maxDepth = 1): Promise<WorldCluster> {
         await this.ensureIdMapLoaded();
 
         const centerName = this.idToNameMap![centerMapId];
         if (!centerName) throw new Error(`Map ID not found: ${centerMapId}`);
 
         const centerMapPath = `output/maps/${centerName}.json`;
-        const centerMap = await this.loadMap(centerMapPath);
+        const centerMap = await this.loadMap(centerMapPath, render);
 
         const allPlacedMaps: PlacedMap[] = [{ map: centerMap, x: 0, y: 0 }];
         const visited = new Set<string>();
         visited.add(centerMapId);
 
-        await this.loadConnectedMapsRecursive(centerMap, 0, 0, 0, maxDepth, visited, allPlacedMaps);
+        await this.loadConnectedMapsRecursive(centerMap, 0, 0, 0, maxDepth, visited, allPlacedMaps, render);
 
         let minX = 0, minY = 0, maxX = 0, maxY = 0;
         allPlacedMaps.forEach(pm => {
@@ -57,7 +58,7 @@ export class AssetLoader {
         };
     }
 
-    public loadMap(mapJsonPath: string): Promise<GameMap> {
+    public loadMap(mapJsonPath: string, render: Renderer): Promise<GameMap> {
         if (this.mapCache.has(mapJsonPath)) {
             return this.mapCache.get(mapJsonPath)!;
         }
@@ -79,7 +80,7 @@ export class AssetLoader {
                 assets: assets // assets já vem com { primary, secondary }
             };
 
-            // map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
+            map.prerenderedCanvas = this.prerenderMapStaticLayer(map, render);
 
             return map;
         })();
@@ -162,20 +163,17 @@ export class AssetLoader {
 
         // --- GERAÇÃO DE IMAGENS ---
         // Agora geramos as imagens coloridas para AMBOS os tilesets usando o MESMO conjunto de paletas.
-        
+
         const primaryColoredTiles: HTMLCanvasElement[] = [];
         const secondaryColoredTiles: HTMLCanvasElement[] = [];
 
         mapPalettes.forEach((palette, i) => {
             // Se a paleta for válida (tem cores)
             if (palette && palette.length > 0) {
-                // Verifica se é paleta de "Lixo" (toda preta ou debug azul) para economizar CPU
-                // (Opcional, mas recomendado)
-                // if (isJunkPalette(palette)) return; 
 
                 // Gera versão colorida do Primário para esta paleta
                 primaryColoredTiles[i] = createColoredTileset(pImg, palette);
-                
+
                 // Gera versão colorida do Secundário para esta paleta
                 secondaryColoredTiles[i] = createColoredTileset(sImg, palette);
             }
@@ -188,7 +186,7 @@ export class AssetLoader {
                 metatiles: pMetatiles,
                 palettes: mapPalettes,     // Compartilha o mesmo array de paletas
                 coloredTiles: primaryColoredTiles,
-                totalTiles: (pImg.width / 8) * (pImg.height / 8) // Se precisar de hard limit 640, coloque aqui
+                totalTiles: (pImg.width / 8) * (pImg.height / 8)
             },
             secondary: {
                 path: secondaryPath,
@@ -240,13 +238,14 @@ export class AssetLoader {
     }
 
     private async loadConnectedMapsRecursive(
-        parentMap: GameMap, 
-        parentX: number, 
-        parentY: number, 
-        currentDepth: number, 
-        maxDepth: number, 
-        visited: Set<string>, 
-        accumulator: PlacedMap[]
+        parentMap: GameMap,
+        parentX: number,
+        parentY: number,
+        currentDepth: number,
+        maxDepth: number,
+        visited: Set<string>,
+        accumulator: PlacedMap[],
+        render: Renderer
     ) {
         if (!parentMap.definition.connections) return;
         if (currentDepth >= maxDepth) return;
@@ -258,7 +257,7 @@ export class AssetLoader {
             try {
                 const neighborName = this.idToNameMap![conn.map];
                 const connectedMapPath = `output/maps/${neighborName}.json`;
-                const connectedMap = await this.loadMap(connectedMapPath);
+                const connectedMap = await this.loadMap(connectedMapPath, render);
 
                 const [nX, nY] = CONNECTION_DIRECTIONS[conn.direction](
                     parentMap.width, parentMap.height,
@@ -268,17 +267,18 @@ export class AssetLoader {
 
                 const absoluteX = nX + parentX;
                 const absoluteY = nY + parentY;
-                
+
                 accumulator.push({ map: connectedMap, x: absoluteX, y: absoluteY });
 
                 await this.loadConnectedMapsRecursive(
-                    connectedMap, 
-                    absoluteX, 
-                    absoluteY, 
-                    currentDepth + 1, 
+                    connectedMap,
+                    absoluteX,
+                    absoluteY,
+                    currentDepth + 1,
                     maxDepth,
                     visited,
-                    accumulator
+                    accumulator,
+                    render
                 );
 
             } catch (error) {
@@ -289,19 +289,27 @@ export class AssetLoader {
         await Promise.all(connectionPromises);
     }
 
-    private prerenderMapStaticLayer(map: GameMap): HTMLCanvasElement {
-        const canvas = document.createElement('canvas');
-        canvas.width = map.width * 16;
-        canvas.height = map.height * 16;
-        const ctx = canvas.getContext('2d')!;
+    private prerenderMapStaticLayer(map: GameMap, render: Renderer): WorldCanvas {
+        const bgCanvas = document.createElement('canvas');
+        const fgCanvas = document.createElement('canvas');
+        bgCanvas.width = map.width * 16;
+        bgCanvas.height = map.height * 16;
+        fgCanvas.width = map.width * 16;
+        fgCanvas.height = map.height * 16;
+
+        const bgCtx = bgCanvas.getContext('2d')!;
+        const fgCtx = fgCanvas.getContext('2d')!;
+
+        
 
         for (let y = 0; y < map.height; y++) {
             for (let x = 0; x < map.width; x++) {
                 const metatileId = map.layout[y][x];
-                MapDrawer.drawMetatile(ctx, map, metatileId, x * 16, y * 16);
+                MapDrawer.drawMetatile(fgCtx, bgCtx, map, metatileId, x * 16, y * 16);
             }
         }
-        return canvas;
+
+        return { bg: bgCanvas, fg: fgCanvas };
     }
 
     private loadImage(src: string): Promise<HTMLImageElement> {

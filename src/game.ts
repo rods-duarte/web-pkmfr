@@ -28,7 +28,7 @@ export class Game {
     public async start() {
         try {
             this.currentCenterId = "MAP_PALLET_TOWN";
-            this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId);
+            this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
             await this.player.loadSpritesheets(assetLoader);
 
             const mapW = this.currentWorld.width * 16;
@@ -57,9 +57,9 @@ export class Game {
     }
 
     public async startWithMap() {
-        const mapData = await assetLoader.loadMap("./output/maps/ViridianCity.json");
+        const mapData = await assetLoader.loadMap("./output/maps/ViridianCity.json", this.renderer);
         this.currentMap = mapData;
-        this.renderer.setMap(mapData);
+        // this.renderer.setMap(mapData);
         
         this.player.x = 10 * 16;
         this.player.y = 10 * 16;
@@ -139,7 +139,7 @@ export class Game {
                 nextOffscreenCanvas = cached.canvas;
 
             } else {
-                nextWorld = await assetLoader.loadWorldCluster(newCenterId);
+                nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
                 nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld);
             }
 
@@ -191,7 +191,7 @@ export class Game {
             const neighborId = conn.map;
 
             try {
-                const nextCluster = await assetLoader.loadWorldCluster(neighborId);
+                const nextCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
                 const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster);
 
                 this.worldCache.set(neighborId, {
