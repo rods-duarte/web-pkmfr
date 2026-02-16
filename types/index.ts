@@ -111,6 +111,12 @@ export interface TilesetAssets {
   totalTiles: number;
 }
 
+export interface AnimatedTileInstance {
+  globalX: number;
+  globalY: number;
+  metatileId: number;
+}
+
 export interface LayoutItem {
   id: number;
   collision: number;

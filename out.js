@@ -103,12 +103,6 @@ var Drawer = class {
     } else {
       this.drawLayer(bgCtx, map, definition.layers.top, x, y);
     }
-    const currentLayoutItem = map.layout[Math.floor(y / 16)][Math.floor(x / 16)];
-    fgCtx.fillStyle = "black";
-    fgCtx.font = "8px Arial";
-    fgCtx.fillText(currentLayoutItem.collision.toString(), x + 2, y + 10);
-    fgCtx.strokeStyle = "red";
-    fgCtx.strokeRect(x, y, 16, 16);
   }
   static drawLayer(canvasCtx, map, tiles, x, y) {
     this.drawSubTile(canvasCtx, map, tiles[0], x, y);
@@ -168,6 +162,16 @@ var Drawer = class {
       ctx.drawImage(image, sx, sy, width, height, x, y, width, height);
     }
     ctx.restore();
+  }
+  /**
+   * Responsavel por desenhar frames animados de tiles animadas. A logica muda pois cada frame da animacao tem um png proprio.
+   * @param ctx - canvas onde desenhar
+   * @param image - imagem da tile animada (cada frame da animacao tem um png proprio)
+   * @param x - coordenada x onde desenhar a tile animada
+   * @param y - coordenada y onde desenhar a tile animada
+   */
+  static drawAnimatedFrame(ctx, image, x, y) {
+    ctx.drawImage(image, x, y);
   }
 };
 
@@ -489,7 +493,7 @@ var InputHandler = class {
   }
 };
 
-// src/animator.ts
+// src/sprite-animator.ts
 var CharAnimator = class {
   constructor() {
     __publicField(this, "isMoving", false);
@@ -566,27 +570,92 @@ var CharAnimator = class {
   }
 };
 
+// src/config/animations.ts
+var ANIMATIONS = [
+  {
+    name: "flower_red",
+    tileId: 4,
+    folderPath: "./data/tilesets/primary/general/anim/flower",
+    frameCount: 5,
+    interval: 150,
+    underlayTileId: 17
+  }
+];
+
+// src/tile-animator.ts
+var TileAnimator = class {
+  constructor() {
+    __publicField(this, "anims", /* @__PURE__ */ new Map());
+  }
+  async loadAnimations(loader) {
+    for (const config of ANIMATIONS) {
+      const frames = [];
+      for (let i = 0; i < config.frameCount; i++) {
+        const framePath = `${config.folderPath}/no_bg_${i}.png`;
+        const img = await loader.loadImage(framePath);
+        frames.push(img);
+      }
+      this.anims.set(config.tileId, {
+        frames,
+        interval: config.interval,
+        timer: 0,
+        currentFrame: 0,
+        underlayTileId: config.underlayTileId
+      });
+      console.log(`Loaded animation "${config.name}" with ${frames.length} frames for tile ID ${config.tileId}`);
+    }
+  }
+  update(delta) {
+    this.anims.forEach((anim, tileId) => {
+      anim.timer += delta;
+      if (anim.timer >= anim.interval) {
+        anim.timer = 0;
+        anim.currentFrame = (anim.currentFrame + 1) % anim.frames.length;
+      }
+    });
+  }
+  getFrame(tileId) {
+    const anim = this.anims.get(tileId);
+    if (!anim) return null;
+    return anim.frames[anim.currentFrame];
+  }
+  getUnderlayTileId(tileId) {
+    const anim = this.anims.get(tileId);
+    return anim?.underlayTileId;
+  }
+};
+
 // src/renderer.ts
 var Renderer = class {
   constructor(canvasId, width, height) {
+    __publicField(this, "tileAnimator");
     __publicField(this, "ctx");
     __publicField(this, "offscreenBackground");
     __publicField(this, "offscreenForeground");
+    __publicField(this, "activeAnimations", []);
     const canvas = document.getElementById(canvasId);
     canvas.width = width;
     canvas.height = height;
     this.ctx = canvas.getContext("2d");
+    this.tileAnimator = new TileAnimator();
     this.offscreenBackground = document.createElement("canvas");
     this.offscreenForeground = document.createElement("canvas");
   }
-  setWorld(cluster) {
+  setWorld(cluster, delta) {
     console.log("[Renderer] Setting world cluster...");
-    const { bg, fg } = this.prepareWorldCanvas(cluster);
+    const { bg, fg } = this.prepareWorldCanvas(cluster, delta);
     this.offscreenBackground = bg;
     this.offscreenForeground = fg;
   }
+  async loadAnimations(loader) {
+    await this.tileAnimator.loadAnimations(loader);
+  }
+  updateAnimations(delta) {
+    this.tileAnimator.update(delta);
+  }
   // Prepara um novo canvas com o mundo carregado, mas não o desenha ainda. Chamado durante transições para evitar glitches.
-  prepareWorldCanvas(cluster) {
+  prepareWorldCanvas(cluster, delta) {
+    this.tileAnimator.update(delta);
     const widthPixels = cluster.width * 16;
     const heightPixels = cluster.height * 16;
     const bgCanvas = document.createElement("canvas");
@@ -604,7 +673,7 @@ var Renderer = class {
       const { map, x, y } = placedMap;
       const destX = x * 16;
       const destY = y * 16;
-      if (map.prerenderedCanvas) {
+      if (map.prerenderedCanvas && false) {
         console.log(`[Renderer] Drawing prerendered canvas for map ${map.definition.id} at (${x}, ${y})`);
         bgContext.drawImage(
           map.prerenderedCanvas.bg,
@@ -623,7 +692,24 @@ var Renderer = class {
             const metatileId = map.layout[my][mx].id;
             const px = destX + mx * 16;
             const py = destY + my * 16;
-            Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
+            const animFrame = this.tileAnimator.getFrame(metatileId);
+            if (animFrame) {
+              const underlayTileId = this.tileAnimator.getUnderlayTileId(metatileId);
+              if (underlayTileId !== void 0) {
+                console.log(`[Renderer] Drawing underlay tile ${underlayTileId} for animated metatile ${metatileId} at (${px}, ${py})`);
+                Drawer.drawMetatile(bgContext, bgContext, map, underlayTileId, px, py);
+              } else {
+                console.log(`[Renderer] No underlay tile for animated metatile ${metatileId} at (${px}, ${py}), drawing base metatile`);
+                Drawer.drawMetatile(bgContext, bgContext, map, metatileId, px, py);
+              }
+              this.activeAnimations.push({
+                globalX: px,
+                globalY: py,
+                metatileId
+              });
+            } else {
+              Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
+            }
           }
         }
       }
@@ -648,6 +734,7 @@ var Renderer = class {
       this.ctx.canvas.height
     );
     this.ctx.save();
+    this.renderActiveAnimations(camera);
     const pState = player.getState();
     if (pState) {
       this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
@@ -679,6 +766,23 @@ var Renderer = class {
       });
     } else {
       this.ctx.drawImage(canvas, 0, 0);
+    }
+  }
+  renderActiveAnimations(camera) {
+    const camLeft = camera.x;
+    const camRight = camera.x + camera.width;
+    const camTop = camera.y;
+    const camBottom = camera.y + camera.height;
+    for (const anim of this.activeAnimations) {
+      if (anim.globalX + 16 < camLeft || anim.globalX > camRight || anim.globalY + 16 < camTop || anim.globalY > camBottom) {
+        continue;
+      }
+      const frame = this.tileAnimator.getFrame(anim.metatileId);
+      if (frame) {
+        const screenX = Math.floor(anim.globalX - camera.x);
+        const screenY = Math.floor(anim.globalY - camera.y);
+        Drawer.drawAnimatedFrame(this.ctx, frame, screenX, screenY);
+      }
     }
   }
   static getMetatileDef(map, metatileId) {
@@ -867,12 +971,13 @@ var Game = class {
   async start() {
     try {
       this.currentCenterId = "MAP_PALLET_TOWN";
+      await this.renderer.loadAnimations(assetLoader);
       this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
       await this.player.loadSpritesheets(assetLoader);
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;
       this.camera.setMapSize(mapW, mapH);
-      this.renderer.setWorld(this.currentWorld);
+      this.renderer.setWorld(this.currentWorld, 0);
       const centerMapPixelX = Math.round(this.currentWorld.globalOffsetX * 16);
       const centerMapPixelY = Math.round(this.currentWorld.globalOffsetY * 16);
       const playerLocalX = 10 * 16;
@@ -894,12 +999,12 @@ var Game = class {
     requestAnimationFrame((ts) => this.loop(ts));
   }
   update(delta) {
+    this.renderer.updateAnimations(delta);
     if (!this.player.isMoving) {
       if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
     } else {
       this.player.continueMove(delta);
     }
-    console.log(`[Game] Player position: (${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)})`);
     this.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
   }
@@ -931,7 +1036,7 @@ var Game = class {
         nextOffscreenCanvas = cached.canvas;
       } else {
         nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
-        nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld);
+        nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
       }
       const nextMapEntry = nextWorld.maps.find((pm) => pm.map.definition.id === newCenterId);
       if (!nextMapEntry) {
@@ -967,7 +1072,7 @@ var Game = class {
       const neighborId = conn.map;
       try {
         const nextCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
-        const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster);
+        const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster, 0);
         this.worldCache.set(neighborId, {
           cluster: nextCluster,
           canvas: nextCanvas

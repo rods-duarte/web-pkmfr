@@ -28,6 +28,7 @@ export class Game {
     public async start() {
         try {
             this.currentCenterId = "MAP_PALLET_TOWN";
+            await this.renderer.loadAnimations(assetLoader);
             this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
             await this.player.loadSpritesheets(assetLoader);
 
@@ -35,7 +36,7 @@ export class Game {
             const mapH = this.currentWorld.height * 16;
 
             this.camera.setMapSize(mapW, mapH);
-            this.renderer.setWorld(this.currentWorld);
+            this.renderer.setWorld(this.currentWorld, 0);
             // const { bg, fg } = this.renderer.prepareWorldCanvas(this.currentWorld);
             // this.renderer.renderCanvas([bg, fg]);
 
@@ -67,12 +68,13 @@ export class Game {
     }
 
     private update(delta: number) {
+        this.renderer.updateAnimations(delta);
+
         if (!this.player.isMoving) {
             if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
         } else {
             this.player.continueMove(delta);
         }
-        console.log(`[Game] Player position: (${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)})`);
         this.checkMapTransition().catch(console.error);
 
         // console.log(`[Player] Position: (${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)})`);
@@ -116,7 +118,7 @@ export class Game {
 
             } else {
                 nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
-                nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld);
+                nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
             }
 
             const nextMapEntry = nextWorld.maps.find(pm => pm.map.definition.id === newCenterId);
@@ -168,7 +170,7 @@ export class Game {
 
             try {
                 const nextCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
-                const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster);
+                const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster, 0);
 
                 this.worldCache.set(neighborId, {
                     cluster: nextCluster,

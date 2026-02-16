@@ -28,14 +28,19 @@ export class Drawer {
             this.drawLayer(bgCtx, map, definition.layers.top, x, y);
         }
 
-        const currentLayoutItem = map.layout[Math.floor(y / 16)][Math.floor(x / 16)];
+        // const currentLayoutItem = map.layout[Math.floor(y / 16)][Math.floor(x / 16)];
         // desenha o ID da metatile em cima 
-        fgCtx.fillStyle = 'black';
-        fgCtx.font = '8px Arial';
-        fgCtx.fillText(currentLayoutItem.collision.toString(), x + 2, y + 10);
-        // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
-        fgCtx.strokeStyle = 'red';
-        fgCtx.strokeRect(x, y, 16, 16);
+        // add um fundo branco transparente para o texto para melhorar a legibilidade
+        // fgCtx.fillStyle = 'white';
+        // fgCtx.globalAlpha = 0.5;
+        // fgCtx.fillRect(x, y, 16, 16);
+        // fgCtx.globalAlpha = 1.0;
+        // fgCtx.font = '8px Arial';
+        // fgCtx.fillStyle = 'black';
+        // fgCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
+        // // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
+        // fgCtx.strokeStyle = 'red';
+        // fgCtx.strokeRect(x, y, 16, 16);
     }
 
     public static drawLayer(canvasCtx: CanvasRenderingContext2D, map: GameMap, tiles: number[], x: number, y: number) {
@@ -104,5 +109,16 @@ export class Drawer {
         }
 
         ctx.restore();
+    }
+
+    /**
+     * Responsavel por desenhar frames animados de tiles animadas. A logica muda pois cada frame da animacao tem um png proprio.
+     * @param ctx - canvas onde desenhar
+     * @param image - imagem da tile animada (cada frame da animacao tem um png proprio)
+     * @param x - coordenada x onde desenhar a tile animada
+     * @param y - coordenada y onde desenhar a tile animada
+     */
+    static drawAnimatedFrame(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number) {
+        ctx.drawImage(image, x, y);
     }
 }

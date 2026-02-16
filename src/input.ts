@@ -1,4 +1,4 @@
-import { Direction } from "./animator";
+import { Direction } from "./sprite-animator";
 
 export class InputHandler {
     private heldDirections: Direction[] = [];

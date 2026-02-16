@@ -310,7 +310,7 @@ export class AssetLoader {
         return { bg: bgCanvas, fg: fgCanvas };
     }
 
-    private loadImage(src: string): Promise<HTMLImageElement> {
+    public loadImage(src: string): Promise<HTMLImageElement> {
         return new Promise((resolve, reject) => {
             const img = new Image();
             img.onload = () => resolve(img);
@@ -319,7 +319,7 @@ export class AssetLoader {
         });
     }
 
-    private async loadJSON<T>(src: string): Promise<T> {
+    public async loadJSON<T>(src: string): Promise<T> {
         const response = await fetch(src);
         if (!response.ok) throw new Error(`Failed to load JSON from ${src}: ${response.status} ${response.statusText}`);
         return response.json();

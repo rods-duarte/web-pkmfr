@@ -1,5 +1,5 @@
 import { EntityState, PlacedMap, WorldCluster } from "../types";
-import { CharAnimator, Direction } from "./animator";
+import { CharAnimator, Direction } from "./sprite-animator";
 import { AssetLoader } from "./asset-loader";
 import { InputHandler } from "./input";
 import { TILE_SIZE, WALK_SPEED, RUN_SPEED } from "./constants";
