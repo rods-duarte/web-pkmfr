@@ -1,0 +1,55 @@
+import os
+from PIL import Image
+
+ROOT_DIR = "../data/tilesets"
+PREFIX="no_bg_"
+
+TARGET_COLOR = (0, 0, 0, 255)  # RGBA for pure black
+TOLERENCE = 0
+
+def remove_background(image_path, output_path):
+    try:
+        img = Image.open(image_path).convert("RGBA")
+        datas = img.getdata()
+
+        new_data = []
+        for item in datas:
+            if(abs(item[0] - TARGET_COLOR[0]) <= TOLERENCE and
+               abs(item[1] - TARGET_COLOR[1]) <= TOLERENCE and
+               abs(item[2] - TARGET_COLOR[2]) <= TOLERENCE):
+                new_data.append((0, 0, 0, 0))
+            else:
+                new_data.append(item)
+
+        img.putdata(new_data)
+        img.save(output_path, "PNG")
+        print(f"Processed: {image_path}")
+    except Exception as e:
+        print(f"Error processing {image_path}: {e}")
+
+def process_directory(dir):
+    print(f"Processing directory: {dir}")
+    count = 0
+
+    for root, dirs, files in os.walk(dir):
+        for file in files:
+            if not file.endswith(".png"):
+                continue
+            if file == "tiles.png":
+                continue
+            if file.startswith(PREFIX):
+                continue
+
+            input_path = os.path.join(root, file)
+            new_file_name = PREFIX + file
+            output_path = os.path.join(root, new_file_name)
+            remove_background(input_path, output_path)
+            count += 1
+
+    print(f"Total processed images: {count}")
+
+if __name__ == "__main__":
+    if(os.path.exists(ROOT_DIR)):
+        process_directory(ROOT_DIR)
+    else:
+        print(f"Directory {ROOT_DIR} does not exist.")
