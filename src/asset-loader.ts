@@ -1,5 +1,5 @@
 import { createColoredTileset, Palette, parseColor, parseJascPal } from "./palette";
-import { GameMap, MapDefinition, MetatileDef, PlacedMap, TilesetAssets, WorldCanvas, WorldCluster } from "../types";
+import { GameMap, LayoutItem, MapDefinition, MetatileDef, PlacedMap, TilesetAssets, WorldCanvas, WorldCluster } from "../types";
 import { Drawer } from "./drawer";
 import { Renderer } from "./renderer";
 
@@ -68,7 +68,7 @@ export class AssetLoader {
 
             // Carrega layout e assets (agora unificados)
             const [layout, assets] = await Promise.all([
-                this.loadJSON<number[][]>(mapDef.mapPath),
+                this.loadJSON<LayoutItem[][]>(mapDef.mapPath),
                 this.loadMapAssets(mapDef.primaryMetatilesPath, mapDef.secondaryMetatilesPath)
             ]);
 
@@ -302,7 +302,7 @@ export class AssetLoader {
 
         for (let y = 0; y < map.height; y++) {
             for (let x = 0; x < map.width; x++) {
-                const metatileId = map.layout[y][x];
+                const metatileId = map.layout[y][x].id;
                 Drawer.drawMetatile(fgCtx, bgCtx, map, metatileId, x * 16, y * 16);
             }
         }

@@ -1,8 +1,10 @@
-import { EntityState } from "../types";
+import { EntityState, PlacedMap, WorldCluster } from "../types";
 import { CharAnimator, Direction } from "./animator";
 import { AssetLoader } from "./asset-loader";
 import { InputHandler } from "./input";
 import { TILE_SIZE, WALK_SPEED, RUN_SPEED } from "./constants";
+import { Renderer } from "./renderer";
+import { Physics } from "./physics";
 
 export class Player {
     x = 0;
@@ -27,11 +29,80 @@ export class Player {
         this.animator = new CharAnimator();
     }
 
-    public tryStartMove() {
-        if (this.input.isKeyPressed("ArrowUp")) this.startMove("up");
-        else if (this.input.isKeyPressed("ArrowDown")) this.startMove("down");
-        else if (this.input.isKeyPressed("ArrowLeft")) this.startMove("left");
-        else if (this.input.isKeyPressed("ArrowRight")) this.startMove("right");
+    public tryStartMove(worldCluster: WorldCluster) {
+        if (this.isMoving) return;
+
+        let nextX = this.x;
+        let nextY = this.y;
+        let dir: Direction | null = null;
+
+        if (this.input.isKeyPressed("ArrowUp")) { dir = "up"; nextY -= TILE_SIZE; }
+        else if (this.input.isKeyPressed("ArrowDown")) { dir = "down"; nextY += TILE_SIZE; }
+        else if (this.input.isKeyPressed("ArrowLeft")) { dir = "left"; nextX -= TILE_SIZE; }
+        else if (this.input.isKeyPressed("ArrowRight")) { dir = "right"; nextX += TILE_SIZE; }
+
+        if (dir) {
+            this.facingDir = dir;
+
+            if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
+                this.startMove(dir);
+            } else {
+                //TODO tocar som de batida
+                //TODO animação de batida 
+            }
+        }
+    }
+
+    private canMoveInWorld(worldCluster: WorldCluster, targetGlobalX: number, targetGlobalY: number): boolean {
+        const targetMap = this.getMapForPosition(worldCluster, targetGlobalX, targetGlobalY);
+
+        if (!targetMap) {
+            return false;
+        }
+
+        return this.checkCollision(targetMap, targetGlobalX, targetGlobalY);
+    }
+
+    private getMapForPosition(worldCluster: WorldCluster, x: number, y: number): PlacedMap | undefined {
+        return worldCluster.maps.find((placedMap) => {
+            const mapPixelX = placedMap.x * 16;
+            const mapPixelY = placedMap.y * 16;
+            const mapPixelWidth = placedMap.map.width * 16;
+            const mapPixelHeight = placedMap.map.height * 16;
+
+            return (
+                x >= mapPixelX &&
+                x < mapPixelX + mapPixelWidth &&
+                y >= mapPixelY &&
+                y < mapPixelY + mapPixelHeight
+            );
+        });
+    }
+
+    private checkCollision(placedMap: PlacedMap, globalX: number, globalY: number): boolean {
+        const map = placedMap.map;
+        const mapOriginX = placedMap.x * 16;
+        const mapOriginY = placedMap.y * 16;
+
+        const localX = Math.round(globalX - mapOriginX);
+        const localY = Math.round(globalY - mapOriginY);
+        const tileX = Math.floor(localX / TILE_SIZE);
+        const tileY = Math.floor(localY / TILE_SIZE);
+
+        if (tileX < 0 || tileY < 0 || tileX >= map.width || tileY >= map.height) {
+            return false;
+        }
+
+        const { id: metatileId, collision } = map.layout[tileY][tileX];
+        
+        if (collision > 0) return false;
+
+        const def = Renderer.getMetatileDef(map, metatileId);
+        if (def && Physics.isTileSolid(def.behavior)) {
+            return false;
+        }
+
+        return true;
     }
 
     private startMove(dir: typeof this.moveDir) {
@@ -86,7 +157,7 @@ export class Player {
             sx,
             sy,
             x: this.x,
-            y: this.y,
+            y: this.y - 16, // ajuste para alinhar os pés do personagem com o chão
             width: 16,
             height: 32,
             flip

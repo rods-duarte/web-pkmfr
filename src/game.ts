@@ -39,8 +39,8 @@ export class Game {
             // const { bg, fg } = this.renderer.prepareWorldCanvas(this.currentWorld);
             // this.renderer.renderCanvas([bg, fg]);
 
-            const centerMapPixelX = this.currentWorld.globalOffsetX * 16;
-            const centerMapPixelY = this.currentWorld.globalOffsetY * 16;
+            const centerMapPixelX = Math.round(this.currentWorld.globalOffsetX * 16);
+            const centerMapPixelY = Math.round(this.currentWorld.globalOffsetY * 16);
             const playerLocalX = 10 * 16;
             const playerLocalY = 10 * 16;
             this.player.x = centerMapPixelX + playerLocalX;
@@ -68,11 +68,11 @@ export class Game {
 
     private update(delta: number) {
         if (!this.player.isMoving) {
-            this.player.tryStartMove();
+            if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
         } else {
             this.player.continueMove(delta);
         }
-
+        console.log(`[Game] Player position: (${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)})`);
         this.checkMapTransition().catch(console.error);
 
         // console.log(`[Player] Position: (${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)})`);
@@ -89,19 +89,7 @@ export class Game {
         const playerCenterX = this.player.x + this.player.width / 2;
         const playerCenterY = this.player.y + this.player.height / 2;
 
-        const activeMap = this.currentWorld.maps.find(pm => {
-            const mapPixelX = pm.x * 16;
-            const mapPixelY = pm.y * 16;
-            const mapPixelW = pm.map.width * 16;
-            const mapPixelH = pm.map.height * 16;
-
-            return (
-                playerCenterX >= mapPixelX &&
-                playerCenterX < mapPixelX + mapPixelW &&
-                playerCenterY >= mapPixelY &&
-                playerCenterY < mapPixelY + mapPixelH
-            );
-        });
+        const activeMap = this.getCurrentPlayerMap();
 
         if (activeMap && activeMap.map.definition.id !== this.currentCenterId) {
             console.log(`[Game] Transitioning to map ${activeMap.map.definition.id}`);
@@ -192,5 +180,26 @@ export class Game {
                 console.error(`[Cache] Failed to cache neighbor ${neighborId}:`, error);
             }
         }
+    }
+
+    private getCurrentPlayerMap(): PlacedMap | undefined {
+        if (!this.currentWorld) return undefined;
+        
+        const playerX = this.player.x + 8;
+        const playerY = this.player.y + 8; 
+
+        return this.currentWorld.maps.find(pm => {
+            const mapPixelX = pm.x * 16;
+            const mapPixelY = pm.y * 16;
+            const mapPixelW = pm.map.width * 16;
+            const mapPixelH = pm.map.height * 16;
+
+            return (
+                playerX >= mapPixelX &&
+                playerX < mapPixelX + mapPixelW &&
+                playerY >= mapPixelY &&
+                playerY < mapPixelY + mapPixelH
+            );
+        });
     }
 }

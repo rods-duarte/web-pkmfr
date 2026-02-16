@@ -63,7 +63,7 @@ export function extractMetatiles(path: string, outputPath: string) {
 
         // Extrai o Layer Type (Bits 29-30, conforme o código C)
         const layerType = (attribute & 0x60000000) >>> 29;
-        const behavior = attribute & 0x1FF;
+        const behavior = attribute & 0x1FF; // bits 0-8
 
         const offset = i * 16;
 
@@ -110,8 +110,14 @@ export function extractMap(path: string, width: number, height: number, outputPa
         for (let x = 0; x < width; x++) {
             const offset = (y * width + x) * 2;
             const rawValue = buffer.readUInt16LE(offset);
-            const metaTileId = rawValue & 0x3FF; // Os primeiros 10 bits representam o ID do metatile (0-1023)
-            row.push(metaTileId);
+            const metatileId = rawValue & 0x3FF; // Os primeiros 10 bits representam o ID do metatile (0-1023)
+            const collisionFlag = (rawValue & 0xC00) >>> 10; // Bits 10-11 representam o flag de colisão
+            const elevationFlag = (rawValue & 0xF000) >>> 12; // Bits 12-15 representam o flag de elevação
+            row.push({
+                id: metatileId,
+                collision: collisionFlag,
+                elevation: elevationFlag
+            });
         }
         mapMatrix.push(row);
     }

@@ -100,8 +100,14 @@ function extractMap(path2, width, height, outputPath) {
     for (let x = 0; x < width; x++) {
       const offset = (y * width + x) * 2;
       const rawValue = buffer.readUInt16LE(offset);
-      const metaTileId = rawValue & 1023;
-      row.push(metaTileId);
+      const metatileId = rawValue & 1023;
+      const collisionFlag = (rawValue & 3072) >>> 10;
+      const elevationFlag = (rawValue & 61440) >>> 12;
+      row.push({
+        id: metatileId,
+        collision: collisionFlag,
+        elevation: elevationFlag
+      });
     }
     mapMatrix.push(row);
   }

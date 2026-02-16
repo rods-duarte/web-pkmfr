@@ -28,14 +28,14 @@ export class Drawer {
             this.drawLayer(bgCtx, map, definition.layers.top, x, y);
         }
 
-
-        // // desenha o ID da metatile em cima 
-        // bgCtx.fillStyle = 'black';
-        // bgCtx.font = '8px Arial';
-        // bgCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
-        // // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
-        // bgCtx.strokeStyle = 'red';
-        // bgCtx.strokeRect(x, y, 16, 16);
+        const currentLayoutItem = map.layout[Math.floor(y / 16)][Math.floor(x / 16)];
+        // desenha o ID da metatile em cima 
+        fgCtx.fillStyle = 'black';
+        fgCtx.font = '8px Arial';
+        fgCtx.fillText(currentLayoutItem.collision.toString(), x + 2, y + 10);
+        // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
+        fgCtx.strokeStyle = 'red';
+        fgCtx.strokeRect(x, y, 16, 16);
     }
 
     public static drawLayer(canvasCtx: CanvasRenderingContext2D, map: GameMap, tiles: number[], x: number, y: number) {

@@ -56,21 +56,21 @@ export class Renderer {
 
             if (map.prerenderedCanvas) {
                 console.log(`[Renderer] Drawing prerendered canvas for map ${map.definition.id} at (${x}, ${y})`);
-                    bgContext.drawImage(
-                        map.prerenderedCanvas.bg,
-                        x * 16,
-                        y * 16
-                    );
-                    fgContext.drawImage(
-                        map.prerenderedCanvas.fg,
-                        x * 16,
-                        y * 16
-                    );
+                bgContext.drawImage(
+                    map.prerenderedCanvas.bg,
+                    x * 16,
+                    y * 16
+                );
+                fgContext.drawImage(
+                    map.prerenderedCanvas.fg,
+                    x * 16,
+                    y * 16
+                );
             } else {
                 console.log(`[Renderer] No prerendered canvas for map ${map.definition.id}, drawing metatiles directly.`);
                 for (let my = 0; my < map.height; my++) {
                     for (let mx = 0; mx < map.width; mx++) {
-                        const metatileId = map.layout[my][mx];
+                        const metatileId = map.layout[my][mx].id;
 
                         const px = destX + mx * 16;
                         const py = destY + my * 16;
@@ -104,13 +104,13 @@ export class Renderer {
         );
 
         this.ctx.save();
-        
+
 
         // draw player
         const pState = player.getState();
 
         if (pState) {
-            this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y)); 
+            this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
             Drawer.drawSprite(
                 this.ctx,
                 pState
@@ -144,5 +144,12 @@ export class Renderer {
         } else {
             this.ctx.drawImage(canvas, 0, 0);
         }
+    }
+
+    static getMetatileDef(map: GameMap, metatileId: number) {
+        const PRIMARY_LIMIT = 640;
+        if (metatileId < PRIMARY_LIMIT) return map.assets.primary.metatiles[metatileId];
+
+        return map.assets.secondary.metatiles[metatileId - PRIMARY_LIMIT];
     }
 }

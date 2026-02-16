@@ -103,6 +103,12 @@ var Drawer = class {
     } else {
       this.drawLayer(bgCtx, map, definition.layers.top, x, y);
     }
+    const currentLayoutItem = map.layout[Math.floor(y / 16)][Math.floor(x / 16)];
+    fgCtx.fillStyle = "black";
+    fgCtx.font = "8px Arial";
+    fgCtx.fillText(currentLayoutItem.collision.toString(), x + 2, y + 10);
+    fgCtx.strokeStyle = "red";
+    fgCtx.strokeRect(x, y, 16, 16);
   }
   static drawLayer(canvasCtx, map, tiles, x, y) {
     this.drawSubTile(canvasCtx, map, tiles[0], x, y);
@@ -394,7 +400,7 @@ var AssetLoader = class {
     const fgCtx = fgCanvas.getContext("2d");
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
-        const metatileId = map.layout[y][x];
+        const metatileId = map.layout[y][x].id;
         Drawer.drawMetatile(fgCtx, bgCtx, map, metatileId, x * 16, y * 16);
       }
     }
@@ -534,92 +540,6 @@ var CharAnimator = class {
   }
 };
 
-// src/player.ts
-var Player = class {
-  constructor(input) {
-    __publicField(this, "x", 0);
-    __publicField(this, "y", 0);
-    __publicField(this, "width", 16);
-    __publicField(this, "height", 16);
-    __publicField(this, "isMoving", false);
-    __publicField(this, "animator");
-    __publicField(this, "moveDir", null);
-    __publicField(this, "facingDir", "down");
-    __publicField(this, "moveProgress", 0);
-    __publicField(this, "input");
-    __publicField(this, "defaultSpritesheet", null);
-    __publicField(this, "runningSpritesheet", null);
-    __publicField(this, "defaultSpritesheetPath", "./graphics/object_events/pics/people/red_normal.png");
-    __publicField(this, "runningSpritesheetPath", "./graphics/object_events/pics/people/red_surf_run.png");
-    this.input = input;
-    this.animator = new CharAnimator();
-  }
-  tryStartMove() {
-    if (this.input.isKeyPressed("ArrowUp")) this.startMove("up");
-    else if (this.input.isKeyPressed("ArrowDown")) this.startMove("down");
-    else if (this.input.isKeyPressed("ArrowLeft")) this.startMove("left");
-    else if (this.input.isKeyPressed("ArrowRight")) this.startMove("right");
-  }
-  startMove(dir) {
-    if (!dir) return;
-    this.isMoving = true;
-    this.moveDir = dir;
-    this.facingDir = dir;
-    this.moveProgress = 0;
-    this.animator.onNewTile();
-  }
-  continueMove(dt) {
-    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
-    const speed = isRunning ? RUN_SPEED : WALK_SPEED;
-    switch (this.moveDir) {
-      case "up":
-        this.y -= speed;
-        break;
-      case "down":
-        this.y += speed;
-        break;
-      case "left":
-        this.x -= speed;
-        break;
-      case "right":
-        this.x += speed;
-        break;
-    }
-    this.moveProgress += speed;
-    this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
-    if (this.moveProgress >= TILE_SIZE) {
-      this.isMoving = false;
-      this.moveDir = null;
-      this.snapToGrid();
-      this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
-    }
-  }
-  async loadSpritesheets(assetLoader2) {
-    this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(this.defaultSpritesheetPath);
-    this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
-  }
-  getState() {
-    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
-    const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
-    const { sx, sy, flip } = this.animator.getFrame();
-    if (!spriteSheet) return null;
-    return {
-      image: spriteSheet,
-      sx,
-      sy,
-      x: this.x,
-      y: this.y,
-      width: 16,
-      height: 32,
-      flip
-    };
-  }
-  snapToGrid() {
-    this.x = Math.round(this.x / TILE_SIZE) * TILE_SIZE;
-    this.y = Math.round(this.y / TILE_SIZE) * TILE_SIZE;
-  }
-};
-
 // src/renderer.ts
 var Renderer = class {
   constructor(canvasId, width, height) {
@@ -674,7 +594,7 @@ var Renderer = class {
         console.log(`[Renderer] No prerendered canvas for map ${map.definition.id}, drawing metatiles directly.`);
         for (let my = 0; my < map.height; my++) {
           for (let mx = 0; mx < map.width; mx++) {
-            const metatileId = map.layout[my][mx];
+            const metatileId = map.layout[my][mx].id;
             const px = destX + mx * 16;
             const py = destY + my * 16;
             Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
@@ -735,6 +655,175 @@ var Renderer = class {
       this.ctx.drawImage(canvas, 0, 0);
     }
   }
+  static getMetatileDef(map, metatileId) {
+    const PRIMARY_LIMIT = 640;
+    if (metatileId < PRIMARY_LIMIT) return map.assets.primary.metatiles[metatileId];
+    return map.assets.secondary.metatiles[metatileId - PRIMARY_LIMIT];
+  }
+};
+
+// src/physics.ts
+var Physics = class {
+  static isTileSolid(behavior) {
+    return this.BEHAVIORS.includes(behavior);
+  }
+};
+__publicField(Physics, "BEHAVIORS", [
+  1,
+  // parede generica
+  16,
+  // agua (surfável)
+  48,
+  49,
+  50,
+  51,
+  // bloqueios
+  88,
+  89
+  // bloqueios de pulo
+  //TODO ver o que mais tem
+]);
+
+// src/player.ts
+var Player = class {
+  constructor(input) {
+    __publicField(this, "x", 0);
+    __publicField(this, "y", 0);
+    __publicField(this, "width", 16);
+    __publicField(this, "height", 16);
+    __publicField(this, "isMoving", false);
+    __publicField(this, "animator");
+    __publicField(this, "moveDir", null);
+    __publicField(this, "facingDir", "down");
+    __publicField(this, "moveProgress", 0);
+    __publicField(this, "input");
+    __publicField(this, "defaultSpritesheet", null);
+    __publicField(this, "runningSpritesheet", null);
+    __publicField(this, "defaultSpritesheetPath", "./graphics/object_events/pics/people/red_normal.png");
+    __publicField(this, "runningSpritesheetPath", "./graphics/object_events/pics/people/red_surf_run.png");
+    this.input = input;
+    this.animator = new CharAnimator();
+  }
+  tryStartMove(worldCluster) {
+    if (this.isMoving) return;
+    let nextX = this.x;
+    let nextY = this.y;
+    let dir = null;
+    if (this.input.isKeyPressed("ArrowUp")) {
+      dir = "up";
+      nextY -= TILE_SIZE;
+    } else if (this.input.isKeyPressed("ArrowDown")) {
+      dir = "down";
+      nextY += TILE_SIZE;
+    } else if (this.input.isKeyPressed("ArrowLeft")) {
+      dir = "left";
+      nextX -= TILE_SIZE;
+    } else if (this.input.isKeyPressed("ArrowRight")) {
+      dir = "right";
+      nextX += TILE_SIZE;
+    }
+    if (dir) {
+      this.facingDir = dir;
+      if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
+        this.startMove(dir);
+      } else {
+      }
+    }
+  }
+  canMoveInWorld(worldCluster, targetGlobalX, targetGlobalY) {
+    const targetMap = this.getMapForPosition(worldCluster, targetGlobalX, targetGlobalY);
+    if (!targetMap) {
+      return false;
+    }
+    return this.checkCollision(targetMap, targetGlobalX, targetGlobalY);
+  }
+  getMapForPosition(worldCluster, x, y) {
+    return worldCluster.maps.find((placedMap) => {
+      const mapPixelX = placedMap.x * 16;
+      const mapPixelY = placedMap.y * 16;
+      const mapPixelWidth = placedMap.map.width * 16;
+      const mapPixelHeight = placedMap.map.height * 16;
+      return x >= mapPixelX && x < mapPixelX + mapPixelWidth && y >= mapPixelY && y < mapPixelY + mapPixelHeight;
+    });
+  }
+  checkCollision(placedMap, globalX, globalY) {
+    const map = placedMap.map;
+    const mapOriginX = placedMap.x * 16;
+    const mapOriginY = placedMap.y * 16;
+    const localX = Math.round(globalX - mapOriginX);
+    const localY = Math.round(globalY - mapOriginY);
+    const tileX = Math.floor(localX / TILE_SIZE);
+    const tileY = Math.floor(localY / TILE_SIZE);
+    if (tileX < 0 || tileY < 0 || tileX >= map.width || tileY >= map.height) {
+      return false;
+    }
+    const { id: metatileId, collision } = map.layout[tileY][tileX];
+    if (collision > 0) return false;
+    const def = Renderer.getMetatileDef(map, metatileId);
+    if (def && Physics.isTileSolid(def.behavior)) {
+      return false;
+    }
+    return true;
+  }
+  startMove(dir) {
+    if (!dir) return;
+    this.isMoving = true;
+    this.moveDir = dir;
+    this.facingDir = dir;
+    this.moveProgress = 0;
+    this.animator.onNewTile();
+  }
+  continueMove(dt) {
+    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+    const speed = isRunning ? RUN_SPEED : WALK_SPEED;
+    switch (this.moveDir) {
+      case "up":
+        this.y -= speed;
+        break;
+      case "down":
+        this.y += speed;
+        break;
+      case "left":
+        this.x -= speed;
+        break;
+      case "right":
+        this.x += speed;
+        break;
+    }
+    this.moveProgress += speed;
+    this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
+    if (this.moveProgress >= TILE_SIZE) {
+      this.isMoving = false;
+      this.moveDir = null;
+      this.snapToGrid();
+      this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+    }
+  }
+  async loadSpritesheets(assetLoader2) {
+    this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(this.defaultSpritesheetPath);
+    this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
+  }
+  getState() {
+    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+    const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
+    const { sx, sy, flip } = this.animator.getFrame();
+    if (!spriteSheet) return null;
+    return {
+      image: spriteSheet,
+      sx,
+      sy,
+      x: this.x,
+      y: this.y - 16,
+      // ajuste para alinhar os pés do personagem com o chão
+      width: 16,
+      height: 32,
+      flip
+    };
+  }
+  snapToGrid() {
+    this.x = Math.round(this.x / TILE_SIZE) * TILE_SIZE;
+    this.y = Math.round(this.y / TILE_SIZE) * TILE_SIZE;
+  }
 };
 
 // src/game.ts
@@ -763,8 +852,8 @@ var Game = class {
       const mapH = this.currentWorld.height * 16;
       this.camera.setMapSize(mapW, mapH);
       this.renderer.setWorld(this.currentWorld);
-      const centerMapPixelX = this.currentWorld.globalOffsetX * 16;
-      const centerMapPixelY = this.currentWorld.globalOffsetY * 16;
+      const centerMapPixelX = Math.round(this.currentWorld.globalOffsetX * 16);
+      const centerMapPixelY = Math.round(this.currentWorld.globalOffsetY * 16);
       const playerLocalX = 10 * 16;
       const playerLocalY = 10 * 16;
       this.player.x = centerMapPixelX + playerLocalX;
@@ -785,10 +874,11 @@ var Game = class {
   }
   update(delta) {
     if (!this.player.isMoving) {
-      this.player.tryStartMove();
+      if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
     } else {
       this.player.continueMove(delta);
     }
+    console.log(`[Game] Player position: (${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)})`);
     this.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
   }
@@ -799,13 +889,7 @@ var Game = class {
     if (this.isTransitioning || !this.currentWorld) return;
     const playerCenterX = this.player.x + this.player.width / 2;
     const playerCenterY = this.player.y + this.player.height / 2;
-    const activeMap = this.currentWorld.maps.find((pm) => {
-      const mapPixelX = pm.x * 16;
-      const mapPixelY = pm.y * 16;
-      const mapPixelW = pm.map.width * 16;
-      const mapPixelH = pm.map.height * 16;
-      return playerCenterX >= mapPixelX && playerCenterX < mapPixelX + mapPixelW && playerCenterY >= mapPixelY && playerCenterY < mapPixelY + mapPixelH;
-    });
+    const activeMap = this.getCurrentPlayerMap();
     if (activeMap && activeMap.map.definition.id !== this.currentCenterId) {
       console.log(`[Game] Transitioning to map ${activeMap.map.definition.id}`);
       await this.handleMapSwitch(activeMap.map.definition.id, activeMap);
@@ -872,6 +956,18 @@ var Game = class {
         console.error(`[Cache] Failed to cache neighbor ${neighborId}:`, error);
       }
     }
+  }
+  getCurrentPlayerMap() {
+    if (!this.currentWorld) return void 0;
+    const playerX = this.player.x + 8;
+    const playerY = this.player.y + 8;
+    return this.currentWorld.maps.find((pm) => {
+      const mapPixelX = pm.x * 16;
+      const mapPixelY = pm.y * 16;
+      const mapPixelW = pm.map.width * 16;
+      const mapPixelH = pm.map.height * 16;
+      return playerX >= mapPixelX && playerX < mapPixelX + mapPixelW && playerY >= mapPixelY && playerY < mapPixelY + mapPixelH;
+    });
   }
 };
 

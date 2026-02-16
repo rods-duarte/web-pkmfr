@@ -111,9 +111,15 @@ export interface TilesetAssets {
   totalTiles: number;
 }
 
+export interface LayoutItem {
+  id: number;
+  collision: number;
+  elevation: number;
+}
+
 export interface GameMap {
   definition: MapDefinition;
-  layout: number[][];
+  layout: LayoutItem[][];
   width: number;
   height: number;
   assets: {
