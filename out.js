@@ -454,12 +454,38 @@ var Camera = class {
 // src/input.ts
 var InputHandler = class {
   constructor() {
+    __publicField(this, "heldDirections", []);
     __publicField(this, "keys", /* @__PURE__ */ new Set());
-    window.addEventListener("keydown", (e) => this.keys.add(e.key));
-    window.addEventListener("keyup", (e) => this.keys.delete(e.key));
+    window.addEventListener("keydown", (e) => this.onKeyDown(e));
+    window.addEventListener("keyup", (e) => this.onKeyUp(e));
   }
   isKeyPressed(key) {
     return this.keys.has(key);
+  }
+  // Retorna a direção mais recentemente pressionada
+  getDirection() {
+    return this.heldDirections.length > 0 ? this.heldDirections[this.heldDirections.length - 1] : null;
+  }
+  onKeyDown(e) {
+    const dir = this.getDirectionFromKey(e.key);
+    this.keys.add(e.key);
+    if (dir && !this.heldDirections.includes(dir)) {
+      this.heldDirections.push(dir);
+    }
+  }
+  onKeyUp(e) {
+    const dir = this.getDirectionFromKey(e.key);
+    this.keys.delete(e.key);
+    if (dir) {
+      this.heldDirections = this.heldDirections.filter((d) => d !== dir);
+    }
+  }
+  getDirectionFromKey(key) {
+    if (key === "ArrowUp") return "up";
+    if (key === "ArrowDown") return "down";
+    if (key === "ArrowLeft") return "left";
+    if (key === "ArrowRight") return "right";
+    return null;
   }
 };
 
@@ -706,24 +732,19 @@ var Player = class {
   }
   tryStartMove(worldCluster) {
     if (this.isMoving) return;
-    let nextX = this.x;
-    let nextY = this.y;
-    let dir = null;
-    if (this.input.isKeyPressed("ArrowUp")) {
-      dir = "up";
-      nextY -= TILE_SIZE;
-    } else if (this.input.isKeyPressed("ArrowDown")) {
-      dir = "down";
-      nextY += TILE_SIZE;
-    } else if (this.input.isKeyPressed("ArrowLeft")) {
-      dir = "left";
-      nextX -= TILE_SIZE;
-    } else if (this.input.isKeyPressed("ArrowRight")) {
-      dir = "right";
-      nextX += TILE_SIZE;
-    }
+    const dir = this.input.getDirection();
     if (dir) {
-      this.facingDir = dir;
+      if (this.facingDir !== dir) {
+        this.facingDir = dir;
+        const isRunning = this.input.isKeyPressed("Shift");
+        this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+      }
+      let nextX = this.x;
+      let nextY = this.y;
+      if (dir === "up") nextY -= TILE_SIZE;
+      if (dir === "down") nextY += TILE_SIZE;
+      if (dir === "left") nextX -= TILE_SIZE;
+      if (dir === "right") nextX += TILE_SIZE;
       if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
         this.startMove(dir);
       } else {

@@ -32,17 +32,24 @@ export class Player {
     public tryStartMove(worldCluster: WorldCluster) {
         if (this.isMoving) return;
 
-        let nextX = this.x;
-        let nextY = this.y;
-        let dir: Direction | null = null;
-
-        if (this.input.isKeyPressed("ArrowUp")) { dir = "up"; nextY -= TILE_SIZE; }
-        else if (this.input.isKeyPressed("ArrowDown")) { dir = "down"; nextY += TILE_SIZE; }
-        else if (this.input.isKeyPressed("ArrowLeft")) { dir = "left"; nextX -= TILE_SIZE; }
-        else if (this.input.isKeyPressed("ArrowRight")) { dir = "right"; nextX += TILE_SIZE; }
+        const dir = this.input.getDirection();
 
         if (dir) {
-            this.facingDir = dir;
+
+            // Vira o personagem para a direção desejada, mesmo que ele não possa se mover nessa direção
+            if (this.facingDir !== dir) {
+                this.facingDir = dir;
+                const isRunning = this.input.isKeyPressed("Shift");
+                this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+            }
+
+            let nextX = this.x;
+            let nextY = this.y;
+
+            if (dir === "up") nextY -= TILE_SIZE;
+            if (dir === "down") nextY += TILE_SIZE;
+            if (dir === "left") nextX -= TILE_SIZE;
+            if (dir === "right") nextX += TILE_SIZE;
 
             if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
                 this.startMove(dir);
@@ -94,7 +101,7 @@ export class Player {
         }
 
         const { id: metatileId, collision } = map.layout[tileY][tileX];
-        
+
         if (collision > 0) return false;
 
         const def = Renderer.getMetatileDef(map, metatileId);
