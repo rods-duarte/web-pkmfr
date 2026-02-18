@@ -103,12 +103,24 @@ var Drawer = class {
     } else {
       this.drawLayer(bgCtx, map, definition.layers.top, x, y);
     }
+    this.drawMetatileInfo(fgCtx, x, y, globalMetatileID.toString());
   }
   static drawLayer(canvasCtx, map, tiles, x, y) {
     this.drawSubTile(canvasCtx, map, tiles[0], x, y);
     this.drawSubTile(canvasCtx, map, tiles[1], x + 8, y);
     this.drawSubTile(canvasCtx, map, tiles[2], x, y + 8);
     this.drawSubTile(canvasCtx, map, tiles[3], x + 8, y + 8);
+  }
+  static drawMetatileInfo(ctx, x, y, data) {
+    ctx.fillStyle = "white";
+    ctx.globalAlpha = 0.1;
+    ctx.fillRect(x, y, 16, 16);
+    ctx.globalAlpha = 1;
+    ctx.font = "8px Arial";
+    ctx.fillStyle = "black";
+    ctx.fillText(data, x + 2, y + 10);
+    ctx.strokeStyle = "red";
+    ctx.strokeRect(x, y, 16, 16);
   }
   static drawSubTile(canvasCtx, map, tileValue, destX, destY) {
     const rawTileId = tileValue & 1023;
@@ -170,8 +182,8 @@ var Drawer = class {
    * @param x - coordenada x onde desenhar a tile animada
    * @param y - coordenada y onde desenhar a tile animada
    */
-  static drawAnimatedFrame(ctx, image, x, y) {
-    ctx.drawImage(image, x, y);
+  static drawAnimatedFrame(ctx, image, x, y, srcY = 0) {
+    ctx.drawImage(image, 0, srcY, 16, 16, x, y, 16, 16);
   }
 };
 
@@ -573,56 +585,360 @@ var CharAnimator = class {
 // src/config/animations.ts
 var ANIMATIONS = [
   {
-    name: "flower_red",
-    tileId: 4,
-    folderPath: "./data/tilesets/primary/general/anim/flower",
-    frameCount: 5,
-    interval: 150,
-    underlayTileId: 17
+    metatileId: 4,
+    backgroundMetatileId: 17,
+    tl: [{ sourceId: "FLOWER_RED", srcY: 0, srcX: 0 }],
+    tr: [{ sourceId: "FLOWER_RED", srcY: 0, srcX: 8 }],
+    bl: [{ sourceId: "FLOWER_RED", srcY: 8, srcX: 0 }],
+    br: [{ sourceId: "FLOWER_RED", srcY: 8, srcX: 8 }]
+  },
+  {
+    metatileId: 264,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
+  },
+  {
+    metatileId: 265,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
+    bl: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 8 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 268,
+    tl: [
+      { sourceId: "LAND_WATER", srcY: 48, srcX: 0, vFlip: true, hFlip: true }
+    ],
+    tr: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
+    bl: [
+      { sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true, hFlip: true }
+    ],
+    br: void 0
+  },
+  {
+    metatileId: 269,
+    tl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
+    tr: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 0, vFlip: true }],
+    bl: void 0,
+    br: void 0
+  },
+  {
+    metatileId: 270,
+    tl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
+    tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0, vFlip: true }],
+    bl: void 0,
+    br: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true }]
+  },
+  {
+    metatileId: 272,
+    tl: [
+      { sourceId: "LAND_WATER", srcY: 0, srcX: 0 },
+      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }
+    ],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
+  },
+  {
+    metatileId: 273,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [
+      { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
+      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
+    ],
+    bl: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 8 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 276,
+    tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
+    tr: void 0,
+    bl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, hFlip: true }],
+    br: void 0
+  },
+  {
+    metatileId: 278,
+    tl: void 0,
+    tr: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0 }],
+    bl: void 0,
+    br: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 280,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "LAND_WATER", srcY: 24, srcX: 0 }],
+    bl: [
+      { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
+      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
+    ],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 281,
+    tl: [{ sourceId: "LAND_WATER", srcY: 24, srcX: 8 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [
+      { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
+      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
+    ]
+  },
+  {
+    metatileId: 284,
+    tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
+    tr: void 0,
+    bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0, hFlip: true }],
+    br: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }]
+  },
+  {
+    metatileId: 285,
+    tl: void 0,
+    tr: void 0,
+    bl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 0 }],
+    br: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }]
+  },
+  {
+    metatileId: 286,
+    tl: void 0,
+    tr: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true }],
+    bl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }],
+    br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0 }]
+  },
+  {
+    metatileId: 291,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 8 }]
+  },
+  {
+    metatileId: 294,
+    tl: void 0,
+    tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true }],
+    bl: void 0,
+    br: void 0
+  },
+  {
+    metatileId: 298,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 8 }]
+  },
+  {
+    metatileId: 299,
+    tl: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 0 }],
+    tr: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 8 }],
+    bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
+    br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
+  },
+  {
+    metatileId: 300,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+  },
+  {
+    metatileId: 301,
+    tl: void 0,
+    tr: void 0,
+    bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, hFlip: true }],
+    br: void 0
+  },
+  {
+    metatileId: 304,
+    tl: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 224, srcX: 8 }],
+    bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
+    br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
+  },
+  {
+    metatileId: 305,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 208, srcX: 0 }],
+    tr: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 8 }],
+    bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
+    br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
+  },
+  {
+    metatileId: 459,
+    tl: [
+      { sourceId: "LAND_WATER", srcY: 0, srcX: 0 },
+      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }
+    ],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: void 0
+  },
+  {
+    metatileId: 460,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [
+      { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
+      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
+    ],
+    bl: void 0,
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 466,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [
+      { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
+      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
+    ],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 467,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: void 0,
+    bl: [
+      { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
+      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
+    ],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 468,
+    tl: void 0,
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [
+      { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
+      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
+    ]
+  },
+  {
+    metatileId: 473,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 474,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 480,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [
+      { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
+      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
+    ],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 481,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 482,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [
+      { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
+      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
+    ]
+  },
+  {
+    metatileId: 721,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }]
+  },
+  {
+    metatileId: 722,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }]
   }
 ];
+var ANIMATION_SOURCES = {
+  FLOWER_RED: {
+    id: "FLOWER_RED",
+    path: "./data/tilesets/primary/general/anim/flower",
+    frames: 5,
+    interval: 150
+  },
+  LAND_WATER: {
+    id: "LAND_WATER",
+    path: "./data/tilesets/primary/general/anim/water_current_landwatersedge",
+    frames: 8,
+    interval: 300
+  },
+  SAND_WATER: {
+    id: "SAND_WATER",
+    path: "./data/tilesets/primary/general/anim/sandwatersedge",
+    frames: 8,
+    interval: 300
+  },
+  OCEAN_WATER: {
+    id: "OCEAN_WATER",
+    path: "./data/tilesets/primary/general/anim/water_ocean",
+    frames: 8,
+    interval: 300
+  }
+};
 
 // src/tile-animator.ts
 var TileAnimator = class {
   constructor() {
-    __publicField(this, "anims", /* @__PURE__ */ new Map());
+    __publicField(this, "sources", /* @__PURE__ */ new Map());
+    __publicField(this, "metatileConfigs", /* @__PURE__ */ new Map());
   }
   async loadAnimations(loader) {
-    for (const config of ANIMATIONS) {
+    for (const key in ANIMATION_SOURCES) {
+      const srcDef = ANIMATION_SOURCES[key];
       const frames = [];
-      for (let i = 0; i < config.frameCount; i++) {
-        const framePath = `${config.folderPath}/no_bg_${i}.png`;
-        const img = await loader.loadImage(framePath);
-        frames.push(img);
+      for (let i = 0; i < srcDef.frames; i++) {
+        const path = `${srcDef.path}/no_bg_${i}.png`;
+        frames.push(await loader.loadImage(path));
       }
-      this.anims.set(config.tileId, {
+      this.sources.set(srcDef.id, {
         frames,
-        interval: config.interval,
+        currentFrameIdx: 0,
         timer: 0,
-        currentFrame: 0,
-        underlayTileId: config.underlayTileId
+        interval: srcDef.interval
       });
-      console.log(`Loaded animation "${config.name}" with ${frames.length} frames for tile ID ${config.tileId}`);
     }
+    ANIMATIONS.forEach((config) => {
+      this.metatileConfigs.set(config.metatileId, config);
+    });
   }
   update(delta) {
-    this.anims.forEach((anim, tileId) => {
-      anim.timer += delta;
-      if (anim.timer >= anim.interval) {
-        anim.timer = 0;
-        anim.currentFrame = (anim.currentFrame + 1) % anim.frames.length;
+    this.sources.forEach((source) => {
+      source.timer += delta;
+      if (source.timer >= source.interval) {
+        source.timer = 0;
+        source.currentFrameIdx = (source.currentFrameIdx + 1) % source.frames.length;
       }
     });
   }
-  getFrame(tileId) {
-    const anim = this.anims.get(tileId);
-    if (!anim) return null;
-    return anim.frames[anim.currentFrame];
+  getConfig(metatileId) {
+    return this.metatileConfigs.get(metatileId);
   }
-  getUnderlayTileId(tileId) {
-    const anim = this.anims.get(tileId);
-    return anim?.underlayTileId;
+  getFrameImage(sourceId) {
+    return this.sources.get(sourceId)?.frames[this.sources.get(sourceId).currentFrameIdx];
   }
+  // public getUnderlayTileId(tileId: number): number | undefined {
+  //     const anim = this.metatileConfigs.get(tileId)?.instance;
+  //     return anim?.underlayTileId;
+  // }
 };
 
 // src/renderer.ts
@@ -632,6 +948,8 @@ var Renderer = class {
     __publicField(this, "ctx");
     __publicField(this, "offscreenBackground");
     __publicField(this, "offscreenForeground");
+    __publicField(this, "testCanvas");
+    __publicField(this, "testCtx");
     __publicField(this, "activeAnimations", []);
     const canvas = document.getElementById(canvasId);
     canvas.width = width;
@@ -640,6 +958,10 @@ var Renderer = class {
     this.tileAnimator = new TileAnimator();
     this.offscreenBackground = document.createElement("canvas");
     this.offscreenForeground = document.createElement("canvas");
+    this.testCanvas = document.createElement("canvas");
+    this.testCanvas.width = width;
+    this.testCanvas.height = height;
+    this.testCtx = this.testCanvas.getContext("2d");
   }
   setWorld(cluster, delta) {
     console.log("[Renderer] Setting world cluster...");
@@ -656,8 +978,11 @@ var Renderer = class {
   // Prepara um novo canvas com o mundo carregado, mas não o desenha ainda. Chamado durante transições para evitar glitches.
   prepareWorldCanvas(cluster, delta) {
     this.tileAnimator.update(delta);
+    this.activeAnimations = [];
     const widthPixels = cluster.width * 16;
     const heightPixels = cluster.height * 16;
+    this.testCanvas.width = widthPixels;
+    this.testCanvas.height = heightPixels;
     const bgCanvas = document.createElement("canvas");
     const fgCanvas = document.createElement("canvas");
     bgCanvas.width = widthPixels;
@@ -687,31 +1012,29 @@ var Renderer = class {
         );
       } else {
         console.log(`[Renderer] No prerendered canvas for map ${map.definition.id}, drawing metatiles directly.`);
+        const timestamp = Date.now();
         for (let my = 0; my < map.height; my++) {
           for (let mx = 0; mx < map.width; mx++) {
             const metatileId = map.layout[my][mx].id;
             const px = destX + mx * 16;
             const py = destY + my * 16;
-            const animFrame = this.tileAnimator.getFrame(metatileId);
-            if (animFrame) {
-              const underlayTileId = this.tileAnimator.getUnderlayTileId(metatileId);
-              if (underlayTileId !== void 0) {
-                console.log(`[Renderer] Drawing underlay tile ${underlayTileId} for animated metatile ${metatileId} at (${px}, ${py})`);
-                Drawer.drawMetatile(bgContext, bgContext, map, underlayTileId, px, py);
-              } else {
-                console.log(`[Renderer] No underlay tile for animated metatile ${metatileId} at (${px}, ${py}), drawing base metatile`);
-                Drawer.drawMetatile(bgContext, bgContext, map, metatileId, px, py);
-              }
+            Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
+            const config = this.tileAnimator.getConfig(metatileId);
+            if (config) {
               this.activeAnimations.push({
                 globalX: px,
                 globalY: py,
                 metatileId
               });
-            } else {
-              Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
+              if (config.backgroundMetatileId) {
+                Drawer.drawMetatile(fgContext, bgContext, map, config.backgroundMetatileId, px, py);
+              }
+              console.log("ATUALIZANDO ANIMACOES", this.activeAnimations);
             }
           }
         }
+        const now = Date.now();
+        console.log("DEMOROU ", (now - timestamp) / 1e3, "segundos");
       }
     });
     return { bg: bgCanvas, fg: fgCanvas };
@@ -777,13 +1100,45 @@ var Renderer = class {
       if (anim.globalX + 16 < camLeft || anim.globalX > camRight || anim.globalY + 16 < camTop || anim.globalY > camBottom) {
         continue;
       }
-      const frame = this.tileAnimator.getFrame(anim.metatileId);
-      if (frame) {
+      const config = this.tileAnimator.getConfig(anim.metatileId);
+      if (config) {
         const screenX = Math.floor(anim.globalX - camera.x);
         const screenY = Math.floor(anim.globalY - camera.y);
-        Drawer.drawAnimatedFrame(this.ctx, frame, screenX, screenY);
+        const drawLayers = (layers, offsetX, offsetY) => {
+          if (!layers) return;
+          layers.forEach((layer) => {
+            this.drawQuadrant(this.ctx, layer.sourceId, layer, screenX + offsetX, screenY + offsetY);
+          });
+        };
+        drawLayers(config.tl, 0, 0);
+        drawLayers(config.tr, 8, 0);
+        drawLayers(config.bl, 0, 8);
+        drawLayers(config.br, 8, 8);
       }
     }
+  }
+  drawQuadrant(ctx, sourceId, quadrant, destX, destY) {
+    const img = this.tileAnimator.getFrameImage(sourceId);
+    const { hFlip, vFlip } = quadrant;
+    const centerX = destX + 4;
+    const centerY = destY + 4;
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
+    if (img) {
+      ctx.drawImage(
+        img,
+        quadrant.srcX,
+        quadrant.srcY,
+        8,
+        8,
+        -4,
+        -4,
+        8,
+        8
+      );
+    }
+    ctx.restore();
   }
   static getMetatileDef(map, metatileId) {
     const PRIMARY_LIMIT = 640;
@@ -959,7 +1314,6 @@ var Game = class {
     __publicField(this, "camera");
     __publicField(this, "player");
     __publicField(this, "currentWorld", null);
-    __publicField(this, "worldCache", /* @__PURE__ */ new Map());
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "currentCenterId", "");
     __publicField(this, "isTransitioning", false);
@@ -970,10 +1324,10 @@ var Game = class {
   }
   async start() {
     try {
-      this.currentCenterId = "MAP_PALLET_TOWN";
-      await this.renderer.loadAnimations(assetLoader);
+      this.currentCenterId = "MAP_ROUTE21_SOUTH";
       this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
       await this.player.loadSpritesheets(assetLoader);
+      await this.renderer.loadAnimations(assetLoader);
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;
       this.camera.setMapSize(mapW, mapH);
@@ -1013,8 +1367,6 @@ var Game = class {
   }
   async checkMapTransition() {
     if (this.isTransitioning || !this.currentWorld) return;
-    const playerCenterX = this.player.x + this.player.width / 2;
-    const playerCenterY = this.player.y + this.player.height / 2;
     const activeMap = this.getCurrentPlayerMap();
     if (activeMap && activeMap.map.definition.id !== this.currentCenterId) {
       console.log(`[Game] Transitioning to map ${activeMap.map.definition.id}`);
@@ -1026,18 +1378,8 @@ var Game = class {
     try {
       const oldMapOriginX = newMapPlaced.x * 16;
       const oldMapOriginY = newMapPlaced.y * 16;
-      let nextWorld;
-      let nextOffscreenCanvas;
-      if (this.worldCache.has(newCenterId)) {
-        console.log(`[Game] Using cached world cluster for ${newCenterId}`);
-        const cached = this.worldCache.get(newCenterId);
-        this.renderer.useWorldCanvas(cached.canvas);
-        nextWorld = cached.cluster;
-        nextOffscreenCanvas = cached.canvas;
-      } else {
-        nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
-        nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
-      }
+      const nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
+      const nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
       const nextMapEntry = nextWorld.maps.find((pm) => pm.map.definition.id === newCenterId);
       if (!nextMapEntry) {
         console.error(`New center map ${newCenterId} not found in loaded world cluster`);
@@ -1055,32 +1397,10 @@ var Game = class {
       this.player.y += worldShiftY;
       this.camera.setMapSize(this.currentWorld.width * 16, this.currentWorld.height * 16);
       this.camera.follow(this.player.x + 8, this.player.y + 8);
-      this.updateNeighborCache();
     } catch (error) {
       console.error("Failed to switch maps:", error);
     } finally {
       this.isTransitioning = false;
-    }
-  }
-  async updateNeighborCache() {
-    if (!this.currentWorld) return;
-    this.worldCache.clear();
-    const centerPlacedMap = this.currentWorld.maps.find((pm) => pm.map.definition.id === this.currentCenterId);
-    if (!centerPlacedMap || !centerPlacedMap.map.definition.connections) return;
-    console.log(`[Cache] Updating neighbor cache for center map ${this.currentCenterId}...`);
-    for (const conn of centerPlacedMap.map.definition.connections) {
-      const neighborId = conn.map;
-      try {
-        const nextCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
-        const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster, 0);
-        this.worldCache.set(neighborId, {
-          cluster: nextCluster,
-          canvas: nextCanvas
-        });
-        console.log(`[Cache] Cached neighbor ${neighborId} successfully.`);
-      } catch (error) {
-        console.error(`[Cache] Failed to cache neighbor ${neighborId}:`, error);
-      }
     }
   }
   getCurrentPlayerMap() {

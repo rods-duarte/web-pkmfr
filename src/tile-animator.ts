@@ -1,61 +1,66 @@
 import { AssetLoader } from "./asset-loader";
-import { ANIMATIONS } from "./config/animations";
+import { ANIMATION_SOURCES, ANIMATIONS, MetatileAnimationConfig } from "./config/animations";
 
-interface LoadedAnimation {
+interface SourceState {
     frames: HTMLImageElement[];
-    interval: number;
+    currentFrameIdx: number;
     timer: number;
-    currentFrame: number;
-    underlayTileId?: number;
+    interval: number;
 }
 
 export class TileAnimator {
-    private anims: Map<number, LoadedAnimation> = new Map();
+    private sources = new Map<string, SourceState>();
+    private metatileConfigs: Map<number, MetatileAnimationConfig> = new Map();
 
     constructor() { }
 
     public async loadAnimations(loader: AssetLoader) {
-        for (const config of ANIMATIONS) {
+
+        for (const key in ANIMATION_SOURCES) {
+            const srcDef = ANIMATION_SOURCES[key as keyof typeof ANIMATION_SOURCES];
             const frames: HTMLImageElement[] = [];
 
-            for (let i = 0; i < config.frameCount; i++) {
-                const framePath = `${config.folderPath}/no_bg_${i}.png`;
-                const img = await loader.loadImage(framePath);
-                frames.push(img);
+            for (let i = 0; i < srcDef.frames; i++) {
+                const path = `${srcDef.path}/no_bg_${i}.png`;
+                frames.push(await loader.loadImage(path));
             }
-
-            this.anims.set(config.tileId, {
+            
+            this.sources.set(srcDef.id, {
                 frames,
-                interval: config.interval,
+                currentFrameIdx: 0,
                 timer: 0,
-                currentFrame: 0,
-                underlayTileId: config.underlayTileId
-
+                interval: srcDef.interval
             });
-
-            console.log(`Loaded animation "${config.name}" with ${frames.length} frames for tile ID ${config.tileId}`);
         }
+
+        ANIMATIONS.forEach(config => {
+            this.metatileConfigs.set(config.metatileId, config);
+        })
+
     }
 
     public update(delta: number) {
-        this.anims.forEach((anim, tileId) => {
-            anim.timer += delta;
-
-            if (anim.timer >= anim.interval) {
-                anim.timer = 0;
-                anim.currentFrame = (anim.currentFrame + 1) % anim.frames.length;
+        this.sources.forEach(source => {
+            source.timer += delta;
+            if (source.timer >= source.interval) {
+                source.timer = 0;
+                source.currentFrameIdx = (source.currentFrameIdx + 1) % source.frames.length;
             }
-        });
+        })
     }
 
-    public getFrame(tileId: number): HTMLImageElement | null {
-        const anim = this.anims.get(tileId);
-        if (!anim) return null;
-        return anim.frames[anim.currentFrame];
+    public getConfig(metatileId: number): MetatileAnimationConfig | undefined {
+        return this.metatileConfigs.get(metatileId);
     }
 
-    public getUnderlayTileId(tileId: number): number | undefined {
-        const anim = this.anims.get(tileId);
-        return anim?.underlayTileId;
+    public getFrameImage(sourceId: string): HTMLImageElement | undefined {
+        return this.sources.get(sourceId)?.frames[this.sources.get(sourceId)!.currentFrameIdx];
     }
+
+
+
+    // public getUnderlayTileId(tileId: number): number | undefined {
+    //     const anim = this.metatileConfigs.get(tileId)?.instance;
+    //     return anim?.underlayTileId;
+    // }
 }

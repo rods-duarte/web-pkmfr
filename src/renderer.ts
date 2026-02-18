@@ -1,6 +1,8 @@
 import { AnimatedTileInstance, GameMap, WorldCanvas, WorldCluster } from "../types";
 import { AssetLoader } from "./asset-loader";
 import { Camera } from "./camera";
+import { QuadrantAnim } from "./config/animations";
+import { NUM_TILES_IN_PRIMARY } from "./constants";
 import { Drawer } from "./drawer";
 import { Player } from "./player";
 import { TileAnimator } from "./tile-animator";
@@ -13,6 +15,8 @@ export class Renderer {
     private ctx: CanvasRenderingContext2D;
     private offscreenBackground: HTMLCanvasElement;
     private offscreenForeground: HTMLCanvasElement;
+    private testCanvas: HTMLCanvasElement;
+    private testCtx: CanvasRenderingContext2D;
     private activeAnimations: AnimatedTileInstance[] = [];
 
 
@@ -22,9 +26,14 @@ export class Renderer {
         canvas.height = height;
         this.ctx = canvas.getContext('2d')!;
         this.tileAnimator = new TileAnimator();
-
+        
         this.offscreenBackground = document.createElement('canvas');
         this.offscreenForeground = document.createElement('canvas');
+        
+        this.testCanvas = document.createElement('canvas');
+        this.testCanvas.width = width;
+        this.testCanvas.height = height;
+        this.testCtx = this.testCanvas.getContext('2d')!;
     }
 
     public setWorld(cluster: WorldCluster, delta: number) {
@@ -45,9 +54,13 @@ export class Renderer {
     // Prepara um novo canvas com o mundo carregado, mas não o desenha ainda. Chamado durante transições para evitar glitches.
     public prepareWorldCanvas(cluster: WorldCluster, delta: number): WorldCanvas {
         this.tileAnimator.update(delta);
+        this.activeAnimations = [];
 
         const widthPixels = cluster.width * 16;
         const heightPixels = cluster.height * 16;
+
+        this.testCanvas.width = widthPixels;
+        this.testCanvas.height = heightPixels;
 
         const bgCanvas = document.createElement('canvas');
         const fgCanvas = document.createElement('canvas');
@@ -83,6 +96,7 @@ export class Renderer {
                 );
             } else {
                 console.log(`[Renderer] No prerendered canvas for map ${map.definition.id}, drawing metatiles directly.`);
+                const timestamp = Date.now();
                 for (let my = 0; my < map.height; my++) {
                     for (let mx = 0; mx < map.width; mx++) {
                         const metatileId = map.layout[my][mx].id;
@@ -90,30 +104,27 @@ export class Renderer {
                         const px = destX + mx * 16;
                         const py = destY + my * 16;
 
-                        const animFrame = this.tileAnimator.getFrame(metatileId);
+                        Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
 
-                        if (animFrame) {
-                            const underlayTileId = this.tileAnimator.getUnderlayTileId(metatileId);
+                        const config = this.tileAnimator.getConfig(metatileId);
 
-                            if (underlayTileId !== undefined) {
-                                console.log(`[Renderer] Drawing underlay tile ${underlayTileId} for animated metatile ${metatileId} at (${px}, ${py})`);
-                                Drawer.drawMetatile(bgContext, bgContext, map, underlayTileId, px, py);
-                            } else {
-                                console.log(`[Renderer] No underlay tile for animated metatile ${metatileId} at (${px}, ${py}), drawing base metatile`);
-                                Drawer.drawMetatile(bgContext, bgContext, map, metatileId, px, py);
-                            }
-
+                        if (config) {
                             this.activeAnimations.push({
                                 globalX: px,
                                 globalY: py,
                                 metatileId
-                            })
-                        } else {
-                            Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
-                        }
+                            });
 
+                            if (config.backgroundMetatileId) {
+                                Drawer.drawMetatile(fgContext, bgContext, map, config.backgroundMetatileId, px, py);
+                            }
+                            
+                            console.log('ATUALIZANDO ANIMACOES', this.activeAnimations);
+                        }
                     }
                 }
+                const now = Date.now();
+                console.log("DEMOROU ", (now - timestamp)/1000, "segundos");
             }
 
         });
@@ -166,7 +177,6 @@ export class Renderer {
             0, 0,
             this.ctx.canvas.width, this.ctx.canvas.height
         );
-
     }
 
     public renderCanvas(canvas: HTMLCanvasElement | HTMLCanvasElement[]) {
@@ -197,20 +207,54 @@ export class Renderer {
                 continue; // pular animações fora da tela
             }
 
-            const frame = this.tileAnimator.getFrame(anim.metatileId);
+            const config = this.tileAnimator.getConfig(anim.metatileId);
+            // console.log("🚀 ~ Renderer ~ renderActiveAnimations ~ config:", config)
 
-            if (frame) {
+            if (config) {
+                // console.log('ENCONTROU CONFIG', config);
                 const screenX = Math.floor(anim.globalX - camera.x);
                 const screenY = Math.floor(anim.globalY - camera.y);
-                Drawer.drawAnimatedFrame(this.ctx, frame, screenX, screenY);
+
+                const drawLayers = (layers: QuadrantAnim[] | undefined, offsetX: number, offsetY: number) => {
+                    if (!layers) return;
+
+                    layers.forEach(layer => {
+                        this.drawQuadrant(this.ctx, layer.sourceId, layer, screenX + offsetX, screenY + offsetY);
+                    })
+                }
+
+                drawLayers(config.tl, 0, 0);
+                drawLayers(config.tr, 8, 0);
+                drawLayers(config.bl, 0, 8);
+                drawLayers(config.br, 8, 8);
             }
         }
     }
 
-    static getMetatileDef(map: GameMap, metatileId: number) {
-        const PRIMARY_LIMIT = 640;
-        if (metatileId < PRIMARY_LIMIT) return map.assets.primary.metatiles[metatileId];
+    private drawQuadrant(ctx: CanvasRenderingContext2D, sourceId: string, quadrant: QuadrantAnim, destX: number, destY: number) {
+        const img = this.tileAnimator.getFrameImage(sourceId);
+        const { hFlip, vFlip } = quadrant;
+        const centerX = destX + 4;
+        const centerY = destY + 4;
+        
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
 
-        return map.assets.secondary.metatiles[metatileId - PRIMARY_LIMIT];
+        if (img) {
+            ctx.drawImage(
+                img,
+                quadrant.srcX, quadrant.srcY, 8, 8,
+                -4, -4, 8, 8
+            )
+        }
+
+        ctx.restore();
+    }
+
+    static getMetatileDef(map: GameMap, metatileId: number) {
+        if (metatileId < NUM_TILES_IN_PRIMARY) return map.assets.primary.metatiles[metatileId];
+
+        return map.assets.secondary.metatiles[metatileId - NUM_TILES_IN_PRIMARY];
     }
 }

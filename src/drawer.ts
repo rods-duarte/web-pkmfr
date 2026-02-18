@@ -29,18 +29,7 @@ export class Drawer {
         }
 
         // const currentLayoutItem = map.layout[Math.floor(y / 16)][Math.floor(x / 16)];
-        // desenha o ID da metatile em cima 
-        // add um fundo branco transparente para o texto para melhorar a legibilidade
-        // fgCtx.fillStyle = 'white';
-        // fgCtx.globalAlpha = 0.5;
-        // fgCtx.fillRect(x, y, 16, 16);
-        // fgCtx.globalAlpha = 1.0;
-        // fgCtx.font = '8px Arial';
-        // fgCtx.fillStyle = 'black';
-        // fgCtx.fillText(globalMetatileID.toString(), x + 2, y + 10);
-        // // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
-        // fgCtx.strokeStyle = 'red';
-        // fgCtx.strokeRect(x, y, 16, 16);
+        this.drawMetatileInfo(fgCtx, x, y, globalMetatileID.toString());
     }
 
     public static drawLayer(canvasCtx: CanvasRenderingContext2D, map: GameMap, tiles: number[], x: number, y: number) {
@@ -48,6 +37,22 @@ export class Drawer {
         this.drawSubTile(canvasCtx, map, tiles[1], x + 8, y);
         this.drawSubTile(canvasCtx, map, tiles[2], x, y + 8);
         this.drawSubTile(canvasCtx, map, tiles[3], x + 8, y + 8);
+    }
+
+    
+    private static drawMetatileInfo(ctx: CanvasRenderingContext2D, x: number, y: number, data: string) {
+        // desenha o ID da metatile em cima 
+        // add um fundo branco transparente para o texto para melhorar a legibilidade
+        ctx.fillStyle = 'white';
+        ctx.globalAlpha = 0.1;
+        ctx.fillRect(x, y, 16, 16);
+        ctx.globalAlpha = 1.0;
+        ctx.font = '8px Arial';
+        ctx.fillStyle = 'black';
+        ctx.fillText(data, x + 2, y + 10);
+        // adiciona um retângulo ao redor da metatile para facilitar a visualização dos limites
+        ctx.strokeStyle = 'red';
+        ctx.strokeRect(x, y, 16, 16);
     }
 
     private static drawSubTile(canvasCtx: CanvasRenderingContext2D, map: GameMap, tileValue: number, destX: number, destY: number) {
@@ -118,7 +123,7 @@ export class Drawer {
      * @param x - coordenada x onde desenhar a tile animada
      * @param y - coordenada y onde desenhar a tile animada
      */
-    static drawAnimatedFrame(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number) {
-        ctx.drawImage(image, x, y);
+    static drawAnimatedFrame(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, srcY: number = 0) {
+        ctx.drawImage(image, 0, srcY, 16, 16, x, y, 16, 16);
     }
 }

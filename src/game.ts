@@ -1,10 +1,10 @@
-import { GameMap, PlacedMap, PreloadedWorld, WorldCanvas, WorldCluster } from "../types";
+import { GameMap, PlacedMap, WorldCanvas, WorldCluster } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { InputHandler } from "./input";
 import { Player } from "./player";
 import { Renderer } from "./renderer";
-import { SCREEN_WIDTH, SCREEN_HEIGHT, NUM_TILES_IN_PRIMARY } from "./constants";
+import { SCREEN_WIDTH, SCREEN_HEIGHT } from "./constants";
 
 export class Game {
     private renderer: Renderer;
@@ -12,13 +12,11 @@ export class Game {
     private camera: Camera;
     private player: Player;
     private currentWorld: WorldCluster | null = null;
-    private worldCache = new Map<string, PreloadedWorld>();
     private lastUpdateTime = 0;
     private currentCenterId: string = "";
     private isTransitioning: boolean = false;
 
     constructor() {
-        //TODO tamanho tela do gba = (240x160), fazer scale depois
         this.renderer = new Renderer('gameCanvas', SCREEN_WIDTH, SCREEN_HEIGHT);
         this.input = new InputHandler();
         this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -27,18 +25,17 @@ export class Game {
 
     public async start() {
         try {
-            this.currentCenterId = "MAP_PALLET_TOWN";
-            await this.renderer.loadAnimations(assetLoader);
+            // Carregamento inicial do mapa
+            this.currentCenterId = "MAP_ROUTE21_SOUTH";
             this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
             await this.player.loadSpritesheets(assetLoader);
+            await this.renderer.loadAnimations(assetLoader);
 
             const mapW = this.currentWorld.width * 16;
             const mapH = this.currentWorld.height * 16;
 
             this.camera.setMapSize(mapW, mapH);
             this.renderer.setWorld(this.currentWorld, 0);
-            // const { bg, fg } = this.renderer.prepareWorldCanvas(this.currentWorld);
-            // this.renderer.renderCanvas([bg, fg]);
 
             const centerMapPixelX = Math.round(this.currentWorld.globalOffsetX * 16);
             const centerMapPixelY = Math.round(this.currentWorld.globalOffsetY * 16);
@@ -47,8 +44,6 @@ export class Game {
             this.player.x = centerMapPixelX + playerLocalX;
             this.player.y = centerMapPixelY + playerLocalY;
             this.camera.follow(this.player.x + 8, this.player.y + 8);
-
-            // this.updateNeighborCache();
 
             console.log("Game initialized successfully");
             requestAnimationFrame((timestamp) => this.loop(timestamp));
@@ -88,9 +83,6 @@ export class Game {
     private async checkMapTransition() {
         if (this.isTransitioning || !this.currentWorld) return;
 
-        const playerCenterX = this.player.x + this.player.width / 2;
-        const playerCenterY = this.player.y + this.player.height / 2;
-
         const activeMap = this.getCurrentPlayerMap();
 
         if (activeMap && activeMap.map.definition.id !== this.currentCenterId) {
@@ -106,20 +98,8 @@ export class Game {
             const oldMapOriginX = newMapPlaced.x * 16;
             const oldMapOriginY = newMapPlaced.y * 16;
 
-            let nextWorld: WorldCluster;
-            let nextOffscreenCanvas: WorldCanvas;
-
-            if (this.worldCache.has(newCenterId)) {
-                console.log(`[Game] Using cached world cluster for ${newCenterId}`);
-                const cached = this.worldCache.get(newCenterId)!;
-                this.renderer.useWorldCanvas(cached.canvas);
-                nextWorld = cached.cluster;
-                nextOffscreenCanvas = cached.canvas;
-
-            } else {
-                nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
-                nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
-            }
+            const nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
+            const nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
 
             const nextMapEntry = nextWorld.maps.find(pm => pm.map.definition.id === newCenterId);
 
@@ -145,42 +125,11 @@ export class Game {
             this.camera.setMapSize(this.currentWorld.width * 16, this.currentWorld.height * 16);
             this.camera.follow(this.player.x + 8, this.player.y + 8);
 
-            this.updateNeighborCache();
 
         } catch (error) {
             console.error("Failed to switch maps:", error);
         } finally {
             this.isTransitioning = false;
-        }
-    }
-
-    private async updateNeighborCache() {
-        if (!this.currentWorld) return;
-
-        this.worldCache.clear();
-
-        const centerPlacedMap = this.currentWorld.maps.find(pm => pm.map.definition.id === this.currentCenterId);
-
-        if (!centerPlacedMap || !centerPlacedMap.map.definition.connections) return;
-
-        console.log(`[Cache] Updating neighbor cache for center map ${this.currentCenterId}...`);
-
-        for (const conn of centerPlacedMap.map.definition.connections) {
-            const neighborId = conn.map;
-
-            try {
-                const nextCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
-                const nextCanvas = this.renderer.prepareWorldCanvas(nextCluster, 0);
-
-                this.worldCache.set(neighborId, {
-                    cluster: nextCluster,
-                    canvas: nextCanvas
-                });
-
-                console.log(`[Cache] Cached neighbor ${neighborId} successfully.`);
-            } catch (error) {
-                console.error(`[Cache] Failed to cache neighbor ${neighborId}:`, error);
-            }
         }
     }
 

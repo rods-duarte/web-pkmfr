@@ -4,9 +4,13 @@ from PIL import Image
 ROOT_DIR = "../data/tilesets"
 PREFIX="no_bg_"
 
-TARGET_COLOR = (0, 0, 0, 255)  # RGBA for pure black
+TARGET_COLOR_BLACK = (0, 0, 0, 255) # RGBA for pure black
+TARGET_COLOR_RED = (255, 0, 0, 255) # RGBA for pure red
+TARGET_COLOR_YELLOW = (248, 248, 0, 255) # RGBA for pure red
 TOLERENCE = 0
 
+# Criei essa funcao pra remover as cores de fundo que encontrei nos sprites de animacao das tiles
+# em data/tilesets/.../.../anim/ 
 def remove_background(image_path, output_path):
     try:
         img = Image.open(image_path).convert("RGBA")
@@ -14,9 +18,17 @@ def remove_background(image_path, output_path):
 
         new_data = []
         for item in datas:
-            if(abs(item[0] - TARGET_COLOR[0]) <= TOLERENCE and
-               abs(item[1] - TARGET_COLOR[1]) <= TOLERENCE and
-               abs(item[2] - TARGET_COLOR[2]) <= TOLERENCE):
+            if(abs(item[0] - TARGET_COLOR_BLACK[0]) <= TOLERENCE and
+               abs(item[1] - TARGET_COLOR_BLACK[1]) <= TOLERENCE and
+               abs(item[2] - TARGET_COLOR_BLACK[2]) <= TOLERENCE):
+                new_data.append((0, 0, 0, 0))
+            elif (abs(item[0] - TARGET_COLOR_RED[0]) <= TOLERENCE and
+               abs(item[1] - TARGET_COLOR_RED[1]) <= TOLERENCE and
+               abs(item[2] - TARGET_COLOR_RED[2]) <= TOLERENCE):
+                new_data.append((0, 0, 0, 0))
+            elif (abs(item[0] - TARGET_COLOR_YELLOW[0]) <= TOLERENCE and
+               abs(item[1] - TARGET_COLOR_YELLOW[1]) <= TOLERENCE and
+               abs(item[2] - TARGET_COLOR_YELLOW[2]) <= TOLERENCE):
                 new_data.append((0, 0, 0, 0))
             else:
                 new_data.append(item)
