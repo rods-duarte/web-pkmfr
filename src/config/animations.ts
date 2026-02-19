@@ -27,11 +27,10 @@ export type Sources = Record<string, AnimationSource>;
 export const ANIMATIONS: MetatileAnimationConfig[] = [
   {
     metatileId: 4,
-    backgroundMetatileId: 17,
-    tl: [{ sourceId: "FLOWER_RED", srcY: 0, srcX: 0 }],
-    tr: [{ sourceId: "FLOWER_RED", srcY: 0, srcX: 8 }],
-    bl: [{ sourceId: "FLOWER_RED", srcY: 8, srcX: 0 }],
-    br: [{ sourceId: "FLOWER_RED", srcY: 8, srcX: 8 }],
+    tl: [{ sourceId: "STATIC", srcY: 0, srcX: 0 },{ sourceId: "FLOWER_RED", srcY: 0, srcX: 0 }],
+    tr: [{ sourceId: "STATIC", srcY: 0, srcX: 8 },{ sourceId: "FLOWER_RED", srcY: 0, srcX: 8 }],
+    bl: [{ sourceId: "STATIC", srcY: 8, srcX: 0 },{ sourceId: "FLOWER_RED", srcY: 8, srcX: 0 }],
+    br: [{ sourceId: "STATIC", srcY: 0, srcX: 8 },{ sourceId: "FLOWER_RED", srcY: 8, srcX: 8 }],
   },
   {
     metatileId: 264,
@@ -92,6 +91,23 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
     bl: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 8 }],
     br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }],
   },
+    {
+    metatileId: 274,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 },],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }, { sourceId: "LAND_WATER", srcY: 16, srcX: 0 },],
+  },
+  {
+    metatileId: 275,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+    bl: [
+      { sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 },
+      { sourceId: "LAND_WATER", srcY: 16, srcX: 8 },
+    ],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }],
+  },
   {
     metatileId: 276,
     tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
@@ -126,6 +142,23 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
       { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 },
     ],
   },
+    {
+    metatileId: 282,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }, { sourceId: "LAND_WATER", srcY: 24, srcX: 0 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }],
+  },
+  {
+    metatileId: 283,
+    tl: [
+      { sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 },
+      { sourceId: "LAND_WATER", srcY: 24, srcX: 8 },
+    ],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }],
+  },
   {
     metatileId: 284,
     tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
@@ -148,6 +181,20 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
     br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0 }],
   },
   {
+    metatileId: 288,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }],
+  },
+  {
+    metatileId: 289,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }],
+  },
+  {
     metatileId: 291,
     tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
     tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
@@ -155,11 +202,34 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
     br: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 8 }],
   },
   {
+    metatileId: 293,
+    tl: [
+      { sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true, hFlip: true },
+    ],
+    tr: undefined,
+    bl: undefined,
+    br: undefined,
+  },
+  {
     metatileId: 294,
     tl: undefined,
     tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true }],
     bl: undefined,
     br: undefined,
+  },
+    {
+    metatileId: 296,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }],
+  },
+  {
+    metatileId: 297,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "STATIC", srcY: 80, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 0, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }, { sourceId: "STATIC", srcY: 88, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 8, srcX: 8 }],
   },
   {
     metatileId: 298,
@@ -188,6 +258,13 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
     tr: undefined,
     bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, hFlip: true }],
     br: undefined,
+  },
+  {
+    metatileId: 302,
+    tl: undefined,
+    tr: undefined,
+    bl: undefined,
+    br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8 }],
   },
   {
     metatileId: 304,
@@ -221,6 +298,20 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
       { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 },
     ],
     bl: undefined,
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }],
+  },
+    {
+    metatileId: 464,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 },],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }],
+  },
+  {
+    metatileId: 465,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 },],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
     br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }],
   },
   {
@@ -296,7 +387,7 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
   },
   {
     metatileId: 721,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 0 }],
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "STATIC", srcY: 16, srcX: 0 }],
     tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
     bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
     br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }],
@@ -304,7 +395,7 @@ export const ANIMATIONS: MetatileAnimationConfig[] = [
   {
     metatileId: 722,
     tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 8 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }, { sourceId: "STATIC", srcY: 32, srcX: 8 }],
     bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
     br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }],
   },
@@ -315,7 +406,7 @@ export const ANIMATION_SOURCES: Sources = {
     id: "FLOWER_RED",
     path: "./data/tilesets/primary/general/anim/flower",
     frames: 5,
-    interval: 150,
+    interval: 300,
   },
   LAND_WATER: {
     id: "LAND_WATER",
@@ -335,4 +426,10 @@ export const ANIMATION_SOURCES: Sources = {
     frames: 8,
     interval: 300,
   },
+  STATIC: {
+    id: 'STATIC',
+    path: "./data/tilesets/primary/general/anim/static",
+    frames: 1,
+    interval: 300
+  }
 };

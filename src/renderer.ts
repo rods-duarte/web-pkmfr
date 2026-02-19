@@ -149,7 +149,7 @@ export class Renderer {
   private scanAnimationsAsync(cluster: WorldCluster) {
     let mapIndex = 0;
     let currentY = 0;
-    const ROWS_PER_FRAME = 10;
+    const ROWS_PER_FRAME = 20;
 
     const processChunk = () => {
       const startParams = performance.now();
@@ -284,7 +284,7 @@ export class Renderer {
     const bgCtx = bgCanvas.getContext("2d", { alpha: false })!; // Otimização: alpha false no BG
     const fgCtx = fgCanvas.getContext("2d")!;
 
-    const ROWS_PER_FRAME = 10;
+    const ROWS_PER_FRAME = 20;
     let currentY = 0;
 
     return new Promise((resolve) => {

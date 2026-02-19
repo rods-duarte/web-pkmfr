@@ -14,10 +14,10 @@ function parseJascPal(fileContent) {
   }
   const palette = [];
   for (let i = 3; i < 3 + colorCount; i++) {
-    const parts = lines[i].split(" ");
-    const r = parseInt(parts[0]);
-    const g = parseInt(parts[1]);
-    const b = parseInt(parts[2]);
+    const parts = lines[i].trim().split(/\s+/);
+    const r = parseInt(parts[0], 10);
+    const g = parseInt(parts[1], 10);
+    const b = parseInt(parts[2], 10);
     palette.push(`rgb(${r}, ${g}, ${b})`);
   }
   return palette;
@@ -31,7 +31,7 @@ function createColoredTileset(baseImage, palette) {
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const pixelData32 = new Uint32Array(imgData.data.buffer);
   const uniqueGrays = /* @__PURE__ */ new Set();
-  for (let i = 0; i < pixelData32.length; i += 4) {
+  for (let i = 0; i < pixelData32.length; i++) {
     const pixel = pixelData32[i];
     if ((pixel & 4278190080) === 0) continue;
     uniqueGrays.add(pixel & 255);
@@ -66,7 +66,11 @@ function createColoredTileset(baseImage, palette) {
     if ((pixel & 4278190080) === 0) continue;
     const grayVal = pixel & 255;
     const paletteIndex = grayLUT[grayVal];
-    pixelData32[i] = paletteLUT[paletteIndex];
+    if (paletteIndex === 0) {
+      pixelData32[i] = 0;
+    } else if (paletteIndex < palette.length) {
+      pixelData32[i] = paletteLUT[paletteIndex];
+    }
   }
   ctx.putImageData(imgData, 0, 0);
   return canvas;
@@ -82,12 +86,12 @@ function parseColor(color) {
     };
   }
   if (color.startsWith("rgb")) {
-    const values = color.substring(color.indexOf("(") + 1, color.indexOf(")")).split(",");
-    if (values.length >= 3) {
+    const match = color.match(/\d+/g);
+    if (match && match.length >= 3) {
       return {
-        r: parseInt(values[0]),
-        g: parseInt(values[1]),
-        b: parseInt(values[2])
+        r: parseInt(match[0], 10),
+        g: parseInt(match[1], 10),
+        b: parseInt(match[2], 10)
       };
     }
   }
@@ -95,7 +99,7 @@ function parseColor(color) {
 }
 function colorToUint32(color) {
   const { r, g, b } = parseColor(color);
-  return 255 << 24 | b << 16 | g << 8 | r;
+  return (255 << 24 | b << 16 | g << 8 | r) >>> 0;
 }
 
 // src/asset-loader.ts
@@ -636,11 +640,10 @@ var Drawer = class {
 var ANIMATIONS = [
   {
     metatileId: 4,
-    backgroundMetatileId: 17,
-    tl: [{ sourceId: "FLOWER_RED", srcY: 0, srcX: 0 }],
-    tr: [{ sourceId: "FLOWER_RED", srcY: 0, srcX: 8 }],
-    bl: [{ sourceId: "FLOWER_RED", srcY: 8, srcX: 0 }],
-    br: [{ sourceId: "FLOWER_RED", srcY: 8, srcX: 8 }]
+    tl: [{ sourceId: "STATIC", srcY: 0, srcX: 0 }, { sourceId: "FLOWER_RED", srcY: 0, srcX: 0 }],
+    tr: [{ sourceId: "STATIC", srcY: 0, srcX: 8 }, { sourceId: "FLOWER_RED", srcY: 0, srcX: 8 }],
+    bl: [{ sourceId: "STATIC", srcY: 8, srcX: 0 }, { sourceId: "FLOWER_RED", srcY: 8, srcX: 0 }],
+    br: [{ sourceId: "STATIC", srcY: 0, srcX: 8 }, { sourceId: "FLOWER_RED", srcY: 8, srcX: 8 }]
   },
   {
     metatileId: 264,
@@ -702,6 +705,23 @@ var ANIMATIONS = [
     br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
   },
   {
+    metatileId: 274,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }, { sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
+  },
+  {
+    metatileId: 275,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+    bl: [
+      { sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 },
+      { sourceId: "LAND_WATER", srcY: 16, srcX: 8 }
+    ],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+  },
+  {
     metatileId: 276,
     tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
     tr: void 0,
@@ -736,6 +756,23 @@ var ANIMATIONS = [
     ]
   },
   {
+    metatileId: 282,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }, { sourceId: "LAND_WATER", srcY: 24, srcX: 0 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 283,
+    tl: [
+      { sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 },
+      { sourceId: "LAND_WATER", srcY: 24, srcX: 8 }
+    ],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+  },
+  {
     metatileId: 284,
     tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
     tr: void 0,
@@ -757,6 +794,20 @@ var ANIMATIONS = [
     br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0 }]
   },
   {
+    metatileId: 288,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }]
+  },
+  {
+    metatileId: 289,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }]
+  },
+  {
     metatileId: 291,
     tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
     tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
@@ -764,11 +815,34 @@ var ANIMATIONS = [
     br: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 8 }]
   },
   {
+    metatileId: 293,
+    tl: [
+      { sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true, hFlip: true }
+    ],
+    tr: void 0,
+    bl: void 0,
+    br: void 0
+  },
+  {
     metatileId: 294,
     tl: void 0,
     tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true }],
     bl: void 0,
     br: void 0
+  },
+  {
+    metatileId: 296,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+  },
+  {
+    metatileId: 297,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "STATIC", srcY: 80, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 0, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }, { sourceId: "STATIC", srcY: 88, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 8, srcX: 8 }]
   },
   {
     metatileId: 298,
@@ -797,6 +871,13 @@ var ANIMATIONS = [
     tr: void 0,
     bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, hFlip: true }],
     br: void 0
+  },
+  {
+    metatileId: 302,
+    tl: void 0,
+    tr: void 0,
+    bl: void 0,
+    br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8 }]
   },
   {
     metatileId: 304,
@@ -830,6 +911,20 @@ var ANIMATIONS = [
       { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
     ],
     bl: void 0,
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 464,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+  },
+  {
+    metatileId: 465,
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
     br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
   },
   {
@@ -905,7 +1000,7 @@ var ANIMATIONS = [
   },
   {
     metatileId: 721,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 0 }],
+    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "STATIC", srcY: 16, srcX: 0 }],
     tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
     bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
     br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }]
@@ -913,7 +1008,7 @@ var ANIMATIONS = [
   {
     metatileId: 722,
     tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 8 }],
+    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }, { sourceId: "STATIC", srcY: 32, srcX: 8 }],
     bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
     br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }]
   }
@@ -923,7 +1018,7 @@ var ANIMATION_SOURCES = {
     id: "FLOWER_RED",
     path: "./data/tilesets/primary/general/anim/flower",
     frames: 5,
-    interval: 150
+    interval: 300
   },
   LAND_WATER: {
     id: "LAND_WATER",
@@ -941,6 +1036,12 @@ var ANIMATION_SOURCES = {
     id: "OCEAN_WATER",
     path: "./data/tilesets/primary/general/anim/water_ocean",
     frames: 8,
+    interval: 300
+  },
+  STATIC: {
+    id: "STATIC",
+    path: "./data/tilesets/primary/general/anim/static",
+    frames: 1,
     interval: 300
   }
 };
@@ -1061,8 +1162,14 @@ var Renderer = class {
         const margin = 2;
         startTx = Math.max(0, Math.floor(camRelX / 16) - margin);
         startTy = Math.max(0, Math.floor(camRelY / 16) - margin);
-        endTx = Math.min(map.width, Math.ceil((camRelX + camera.width) / 16) + margin);
-        endTy = Math.min(map.height, Math.ceil((camRelY + camera.height) / 16) + margin);
+        endTx = Math.min(
+          map.width,
+          Math.ceil((camRelX + camera.width) / 16) + margin
+        );
+        endTy = Math.min(
+          map.height,
+          Math.ceil((camRelY + camera.height) / 16) + margin
+        );
       }
       for (let my = startTy; my < endTy; my++) {
         for (let mx = startTx; mx < endTx; mx++) {
@@ -1071,9 +1178,17 @@ var Renderer = class {
           const py = destY + my * 16;
           const config = this.tileAnimator.getConfig(metatileId);
           if (config?.backgroundMetatileId) {
-            Drawer.drawMetatile(fgContext, bgContext, map, config.backgroundMetatileId, px, py);
+            Drawer.drawMetatile(
+              fgContext,
+              bgContext,
+              map,
+              config.backgroundMetatileId,
+              px,
+              py
+            );
+          } else {
+            Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
           }
-          Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
         }
       }
     });
@@ -1083,7 +1198,7 @@ var Renderer = class {
   scanAnimationsAsync(cluster) {
     let mapIndex = 0;
     let currentY = 0;
-    const ROWS_PER_FRAME = 10;
+    const ROWS_PER_FRAME = 20;
     const processChunk = () => {
       const startParams = performance.now();
       let rowsProcessed = 0;
@@ -1188,7 +1303,7 @@ var Renderer = class {
     fgCanvas.height = height;
     const bgCtx = bgCanvas.getContext("2d", { alpha: false });
     const fgCtx = fgCanvas.getContext("2d");
-    const ROWS_PER_FRAME = 10;
+    const ROWS_PER_FRAME = 20;
     let currentY = 0;
     return new Promise((resolve) => {
       const processChunk = () => {
@@ -1253,7 +1368,17 @@ var Renderer = class {
     const centerY = destY + 4;
     if (img) {
       if (!hFlip && !vFlip) {
-        ctx.drawImage(img, quadrant.srcX, quadrant.srcY, 8, 8, destX, destY, 8, 8);
+        ctx.drawImage(
+          img,
+          quadrant.srcX,
+          quadrant.srcY,
+          8,
+          8,
+          destX,
+          destY,
+          8,
+          8
+        );
         return;
       }
       ctx.save();
