@@ -19,10 +19,11 @@ export function parseJascPal(fileContent: string): Palette {
   const palette: Palette = [];
 
   for (let i = 3; i < 3 + colorCount; i++) {
-    const parts = lines[i].split(" ");
-    const r = parseInt(parts[0]);
-    const g = parseInt(parts[1]);
-    const b = parseInt(parts[2]);
+    // CORREÇÃO: Usa regex \s+ para separar por UM OU MAIS espaços em branco
+    const parts = lines[i].trim().split(/\s+/);
+    const r = parseInt(parts[0], 10);
+    const g = parseInt(parts[1], 10);
+    const b = parseInt(parts[2], 10);
     palette.push(`rgb(${r}, ${g}, ${b})`);
   }
 
@@ -44,9 +45,9 @@ export function createColoredTileset(
 
   const pixelData32 = new Uint32Array(imgData.data.buffer);
 
-  // 1. Encontrar valores únicos de cinza
+  // Encontrar valores únicos de cinza
   const uniqueGrays = new Set<number>();
-  for (let i = 0; i < pixelData32.length; i += 4) {
+  for (let i = 0; i < pixelData32.length; i++) {
     const pixel = pixelData32[i];
     if ((pixel & 0xff000000) === 0) continue; // ignora pixel transparente
 
@@ -98,19 +99,21 @@ export function createColoredTileset(
 
     const paletteIndex = grayLUT[grayVal];
 
-    pixelData32[i] = paletteLUT[paletteIndex];
+    if (paletteIndex === 0) {
+      pixelData32[i] = 0; // Fica Transparente
+    } else if (paletteIndex < palette.length) {
+        pixelData32[i] = paletteLUT[paletteIndex];
+    }
   }
-
   ctx.putImageData(imgData, 0, 0);
   return canvas;
 }
 
 export function parseColor(color: string): RBG {
-
   if (color.startsWith("#")) {
     const hex =
       color.length === 4
-        ? color[1] + color[1] + color[2] + color[2] + color[3] + color[3] 
+        ? color[1] + color[1] + color[2] + color[2] + color[3] + color[3]
         : color.substring(1);
 
     const bigint = parseInt(hex, 16);
@@ -122,15 +125,13 @@ export function parseColor(color: string): RBG {
   }
 
   if (color.startsWith("rgb")) {
-    // String manipulation é mais rápida que regex aqui
-    const values = color
-      .substring(color.indexOf("(") + 1, color.indexOf(")"))
-      .split(",");
-    if (values.length >= 3) {
+    // Volta do Regex seguro (Como só roda 16x, a performance não sofre nada)
+    const match = color.match(/\d+/g);
+    if (match && match.length >= 3) {
       return {
-        r: parseInt(values[0]),
-        g: parseInt(values[1]),
-        b: parseInt(values[2]),
+        r: parseInt(match[0], 10),
+        g: parseInt(match[1], 10),
+        b: parseInt(match[2], 10),
       };
     }
   }
@@ -160,5 +161,5 @@ export function analyzeTileImage(img: HTMLCanvasElement | HTMLImageElement) {
 function colorToUint32(color: string): number {
   const { r, g, b } = parseColor(color);
   // shift bit a bit;
-  return (255 << 24) | (b << 16) | (g << 8) | r;
+  return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 }
