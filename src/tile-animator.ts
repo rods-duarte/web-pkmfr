@@ -1,12 +1,6 @@
 import { AssetLoader } from "./asset-loader";
 import { ANIMATION_SOURCES, ANIMATIONS, MetatileAnimationConfig } from "./config/animations";
-
-interface SourceState {
-    frames: HTMLImageElement[];
-    currentFrameIdx: number;
-    timer: number;
-    interval: number;
-}
+import { SourceState } from "../types";
 
 export class TileAnimator {
     private sources = new Map<string, SourceState>();

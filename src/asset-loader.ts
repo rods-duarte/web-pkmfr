@@ -1,6 +1,5 @@
 import {
   createColoredTileset,
-  Palette,
   parseColor,
   parseJascPal,
 } from "./palette";
@@ -11,19 +10,11 @@ import {
   MetatileDef,
   PlacedMap,
   TilesetAssets,
-  WorldCanvas,
   WorldCluster,
+  Palette,
+  CachedTileset
 } from "../types";
-import { Drawer } from "./drawer";
 import { Renderer } from "./renderer";
-
-interface CachedTileset {
-  path: string;
-  img: HTMLImageElement;
-  metatiles: MetatileDef[];
-  palettes: Palette[];
-  coloredTiles: HTMLCanvasElement[];
-}
 
 // Funções para calcular posições de mapas conectados
 const CONNECTION_DIRECTIONS = {

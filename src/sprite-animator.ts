@@ -1,8 +1,5 @@
 import { TILE_SIZE } from "./constants";
-
-export type Direction = "up" | "down" | "left" | "right";
-export type MovementType = "walk" | "run";
-
+import { Direction, MovementType } from '../types';
 
 export class CharAnimator {
     private isMoving = false;
