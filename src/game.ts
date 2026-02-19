@@ -26,7 +26,7 @@ export class Game {
     public async start() {
         try {
             // Carregamento inicial do mapa
-            this.currentCenterId = "MAP_ROUTE21_SOUTH";
+            this.currentCenterId = "MAP_PALLET_TOWN";
             this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
             await this.player.loadSpritesheets(assetLoader);
             await this.renderer.loadAnimations(assetLoader);
@@ -44,6 +44,8 @@ export class Game {
             this.player.x = centerMapPixelX + playerLocalX;
             this.player.y = centerMapPixelY + playerLocalY;
             this.camera.follow(this.player.x + 8, this.player.y + 8);
+
+            this.updateNeighborCache();
 
             console.log("Game initialized successfully");
             requestAnimationFrame((timestamp) => this.loop(timestamp));
@@ -92,6 +94,8 @@ export class Game {
     }
 
     private async handleMapSwitch(newCenterId: string, newMapPlaced: PlacedMap) {
+        console.log("HANDLE MAP SWITCH")
+        const timestamp = Date.now();
         this.isTransitioning = true;
 
         try {
@@ -99,7 +103,6 @@ export class Game {
             const oldMapOriginY = newMapPlaced.y * 16;
 
             const nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
-            const nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
 
             const nextMapEntry = nextWorld.maps.find(pm => pm.map.definition.id === newCenterId);
 
@@ -117,7 +120,6 @@ export class Game {
 
             this.currentCenterId = newCenterId;
             this.currentWorld = nextWorld;
-            this.renderer.useWorldCanvas(nextOffscreenCanvas);
 
             this.player.x += worldShiftX;
             this.player.y += worldShiftY;
@@ -125,11 +127,22 @@ export class Game {
             this.camera.setMapSize(this.currentWorld.width * 16, this.currentWorld.height * 16);
             this.camera.follow(this.player.x + 8, this.player.y + 8);
 
+            const nextOffscreenCanvas = this.renderer.prepareWorldCanvas(
+                nextWorld,
+                0,
+                this.camera
+            )
+
+            this.renderer.useWorldCanvas(nextOffscreenCanvas);
+
+            this.updateNeighborCache();
 
         } catch (error) {
             console.error("Failed to switch maps:", error);
         } finally {
             this.isTransitioning = false;
+            const now = Date.now();
+            console.log("DEMOROU", (now - timestamp)/1000, "SEGUNDOS.");
         }
     }
 
@@ -152,5 +165,31 @@ export class Game {
                 playerY < mapPixelY + mapPixelH
             );
         });
+    }
+
+    private async updateNeighborCache() {
+        if (!this.currentWorld) return;
+
+        const centerEntry = this.currentWorld.maps.find(pm => pm.map.definition.id === this.currentCenterId);
+
+        if (!centerEntry || !centerEntry.map.definition.connections) return;
+
+        console.log(`[Cache] Initiating background pre-loading of the neighbors of ${this.currentCenterId}...`);
+
+        for (const conn of centerEntry.map.definition.connections) {
+            const neighborId = conn.map;
+
+            try {
+                const neighborCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
+
+                neighborCluster.maps.forEach(placedMap => {
+                    if (!placedMap.map.prerenderedCanvas) {
+                        this.renderer.prerenderMapAsync(placedMap.map)?.catch(console.error);
+                    }
+                })
+            } catch (error) {
+                console.warn(`[Cache] Failed to pre-load neighbor ${neighborId}:`, error);
+            }
+        }
     }
 }

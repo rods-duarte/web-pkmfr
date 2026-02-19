@@ -14,7 +14,10 @@ function parseJascPal(fileContent) {
   }
   const palette = [];
   for (let i = 3; i < 3 + colorCount; i++) {
-    const [r, g, b] = lines[i].split(" ").map(Number);
+    const parts = lines[i].split(" ");
+    const r = parseInt(parts[0]);
+    const g = parseInt(parts[1]);
+    const b = parseInt(parts[2]);
     palette.push(`rgb(${r}, ${g}, ${b})`);
   }
   return palette;
@@ -23,181 +26,99 @@ function createColoredTileset(baseImage, palette) {
   const canvas = document.createElement("canvas");
   canvas.width = baseImage.width;
   canvas.height = baseImage.height;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(baseImage, 0, 0);
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const data = imgData.data;
+  const pixelData32 = new Uint32Array(imgData.data.buffer);
   const uniqueGrays = /* @__PURE__ */ new Set();
-  for (let i = 0; i < data.length; i += 4) {
-    uniqueGrays.add(data[i]);
+  for (let i = 0; i < pixelData32.length; i += 4) {
+    const pixel = pixelData32[i];
+    if ((pixel & 4278190080) === 0) continue;
+    uniqueGrays.add(pixel & 255);
   }
   const sortedGrays = Array.from(uniqueGrays).sort((a, b) => b - a);
-  const grayToIndex = /* @__PURE__ */ new Map();
-  let currentIndex = 0;
-  let previousVal = sortedGrays[0];
-  grayToIndex.set(previousVal, 0);
-  for (let i = 1; i < sortedGrays.length; i++) {
-    const currentVal = sortedGrays[i];
-    if (Math.abs(currentVal - previousVal) > 8) {
-      currentIndex++;
-    }
-    grayToIndex.set(currentVal, currentIndex);
-    previousVal = currentVal;
-  }
-  for (let i = 0; i < data.length; i += 4) {
-    const grayValue = data[i];
-    let paletteIndex = grayToIndex.get(grayValue) ?? 0;
-    if (paletteIndex > 15) paletteIndex = 15;
-    if (paletteIndex === 0) {
-      data[i + 3] = 0;
-    } else if (paletteIndex < palette.length) {
-      const color = palette[paletteIndex];
-      if (color) {
-        const { r, g, b } = parseColor(color);
-        data[i] = r;
-        data[i + 1] = g;
-        data[i + 2] = b;
-        data[i + 3] = 255;
+  const grayLUT = new Uint8Array(256).fill(0);
+  if (sortedGrays.length > 0) {
+    let currentIndex = 0;
+    let previousVal = sortedGrays[0];
+    grayLUT[previousVal] = 0;
+    for (let i = 1; i < sortedGrays.length; i++) {
+      const currentVal = sortedGrays[i];
+      if (Math.abs(currentVal - previousVal) > 8) {
+        currentIndex++;
       }
+      const finalIndex = currentIndex > 15 ? 15 : currentIndex;
+      grayLUT[currentVal] = finalIndex;
+      previousVal = currentVal;
     }
+  }
+  const paletteLUT = new Uint32Array(16);
+  paletteLUT[0] = 0;
+  for (let i = 1; i < 16; i++) {
+    if (i < palette.length) {
+      paletteLUT[i] = colorToUint32(palette[i]);
+    } else {
+      paletteLUT[i] = 0;
+    }
+  }
+  for (let i = 0; i < pixelData32.length; i++) {
+    const pixel = pixelData32[i];
+    if ((pixel & 4278190080) === 0) continue;
+    const grayVal = pixel & 255;
+    const paletteIndex = grayLUT[grayVal];
+    pixelData32[i] = paletteLUT[paletteIndex];
   }
   ctx.putImageData(imgData, 0, 0);
   return canvas;
 }
 function parseColor(color) {
-  if (color.startsWith("rgb")) {
-    const match = color.match(/\d+/g);
-    if (match && match.length >= 3) {
-      return { r: parseInt(match[0], 10), g: parseInt(match[1], 10), b: parseInt(match[2], 10) };
-    }
-  }
   if (color.startsWith("#")) {
-    const hex = color.replace(/^#?([a-f\d])([a-f\d])([a-f\d])$/i, (m, r, g, b) => r + r + g + g + b + b);
-    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-    return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : { r: 0, g: 0, b: 0 };
+    const hex = color.length === 4 ? color[1] + color[1] + color[2] + color[2] + color[3] + color[3] : color.substring(1);
+    const bigint = parseInt(hex, 16);
+    return {
+      r: bigint >> 16 & 255,
+      g: bigint >> 8 & 255,
+      b: bigint & 255
+    };
+  }
+  if (color.startsWith("rgb")) {
+    const values = color.substring(color.indexOf("(") + 1, color.indexOf(")")).split(",");
+    if (values.length >= 3) {
+      return {
+        r: parseInt(values[0]),
+        g: parseInt(values[1]),
+        b: parseInt(values[2])
+      };
+    }
   }
   return { r: 0, g: 0, b: 0 };
 }
-
-// src/constants.ts
-var TILE_SIZE = 16;
-var NUM_TILES_IN_PRIMARY = 640;
-var SCREEN_WIDTH = 240;
-var SCREEN_HEIGHT = 160;
-var WALK_SPEED = 1;
-var RUN_SPEED = 2;
-
-// src/drawer.ts
-var Drawer = class {
-  static drawMetatile(fgCtx, bgCtx, map, globalMetatileID, x, y) {
-    let definition;
-    if (globalMetatileID < NUM_TILES_IN_PRIMARY) {
-      definition = map.assets.primary.metatiles[globalMetatileID];
-    } else {
-      definition = map.assets.secondary.metatiles[globalMetatileID - NUM_TILES_IN_PRIMARY];
-    }
-    if (!definition) return;
-    this.drawLayer(bgCtx, map, definition.layers.bottom, x, y);
-    if (definition.layerType === 0) {
-      this.drawLayer(fgCtx, map, definition.layers.top, x, y);
-    } else {
-      this.drawLayer(bgCtx, map, definition.layers.top, x, y);
-    }
-    this.drawMetatileInfo(fgCtx, x, y, globalMetatileID.toString());
-  }
-  static drawLayer(canvasCtx, map, tiles, x, y) {
-    this.drawSubTile(canvasCtx, map, tiles[0], x, y);
-    this.drawSubTile(canvasCtx, map, tiles[1], x + 8, y);
-    this.drawSubTile(canvasCtx, map, tiles[2], x, y + 8);
-    this.drawSubTile(canvasCtx, map, tiles[3], x + 8, y + 8);
-  }
-  static drawMetatileInfo(ctx, x, y, data) {
-    ctx.fillStyle = "white";
-    ctx.globalAlpha = 0.1;
-    ctx.fillRect(x, y, 16, 16);
-    ctx.globalAlpha = 1;
-    ctx.font = "8px Arial";
-    ctx.fillStyle = "black";
-    ctx.fillText(data, x + 2, y + 10);
-    ctx.strokeStyle = "red";
-    ctx.strokeRect(x, y, 16, 16);
-  }
-  static drawSubTile(canvasCtx, map, tileValue, destX, destY) {
-    const rawTileId = tileValue & 1023;
-    const hFlip = !!(tileValue & 1024);
-    const vFlip = !!(tileValue & 2048);
-    const paletteId = tileValue >> 12 & 15;
-    if (rawTileId === 0) return;
-    let img;
-    let localX = 0;
-    let localY = 0;
-    const tilesPerRow = 16;
-    if (rawTileId < NUM_TILES_IN_PRIMARY) {
-      img = map.assets.primary.coloredTiles[paletteId];
-      localX = rawTileId % tilesPerRow * 8;
-      localY = Math.floor(rawTileId / tilesPerRow) * 8;
-    } else {
-      img = map.assets.secondary.coloredTiles[paletteId];
-      if (!img) {
-        console.log(`Paleta ${paletteId} n\xE3o encontrada para tile ${rawTileId}, usando fallback`);
-        img = map.assets.secondary.coloredTiles.find((canvas) => canvas !== void 0);
-      }
-      const normalizedId = rawTileId - NUM_TILES_IN_PRIMARY;
-      localX = normalizedId % tilesPerRow * 8;
-      localY = Math.floor(normalizedId / tilesPerRow) * 8;
-    }
-    canvasCtx.save();
-    canvasCtx.translate(destX + 4, destY + 4);
-    canvasCtx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
-    canvasCtx.drawImage(
-      img,
-      localX,
-      localY,
-      8,
-      8,
-      -4,
-      -4,
-      8,
-      8
-    );
-    canvasCtx.restore();
-  }
-  static drawSprite(ctx, entity) {
-    const { image, sx, sy, width, height, x, y, flip } = entity;
-    if (!image) return;
-    ctx.save();
-    if (flip) {
-      ctx.translate(x + width, y);
-      ctx.scale(-1, 1);
-      ctx.drawImage(image, sx, sy, width, height, 0, 0, width, height);
-    } else {
-      ctx.drawImage(image, sx, sy, width, height, x, y, width, height);
-    }
-    ctx.restore();
-  }
-  /**
-   * Responsavel por desenhar frames animados de tiles animadas. A logica muda pois cada frame da animacao tem um png proprio.
-   * @param ctx - canvas onde desenhar
-   * @param image - imagem da tile animada (cada frame da animacao tem um png proprio)
-   * @param x - coordenada x onde desenhar a tile animada
-   * @param y - coordenada y onde desenhar a tile animada
-   */
-  static drawAnimatedFrame(ctx, image, x, y, srcY = 0) {
-    ctx.drawImage(image, 0, srcY, 16, 16, x, y, 16, 16);
-  }
-};
+function colorToUint32(color) {
+  const { r, g, b } = parseColor(color);
+  return 255 << 24 | b << 16 | g << 8 | r;
+}
 
 // src/asset-loader.ts
 var CONNECTION_DIRECTIONS = {
-  up: (_cw, _ch, _nw, nh, offset) => [offset, -nh],
-  down: (_cw, ch, _nw, _nh, offset) => [offset, ch],
-  left: (_cw, _ch, nw, _nh, offset) => [-nw, offset],
+  up: (_cw, _ch, _nw, nh, offset) => [
+    offset,
+    -nh
+  ],
+  down: (_cw, ch, _nw, _nh, offset) => [
+    offset,
+    ch
+  ],
+  left: (_cw, _ch, nw, _nh, offset) => [
+    -nw,
+    offset
+  ],
   right: (cw, _ch, _nw, _nh, offset) => [cw, offset]
 };
 var AssetLoader = class {
   constructor() {
     // Cache agora armazena o par de assets carregados para um mapa
     __publicField(this, "mapAssetsCache", /* @__PURE__ */ new Map());
+    __publicField(this, "individualTilesetCache", /* @__PURE__ */ new Map());
     __publicField(this, "mapCache", /* @__PURE__ */ new Map());
     __publicField(this, "idToNameMap", null);
   }
@@ -210,7 +131,16 @@ var AssetLoader = class {
     const allPlacedMaps = [{ map: centerMap, x: 0, y: 0 }];
     const visited = /* @__PURE__ */ new Set();
     visited.add(centerMapId);
-    await this.loadConnectedMapsRecursive(centerMap, 0, 0, 0, maxDepth, visited, allPlacedMaps, render);
+    await this.loadConnectedMapsRecursive(
+      centerMap,
+      0,
+      0,
+      0,
+      maxDepth,
+      visited,
+      allPlacedMaps,
+      render
+    );
     let minX = 0, minY = 0, maxX = 0, maxY = 0;
     allPlacedMaps.forEach((pm) => {
       minX = Math.min(minX, pm.x);
@@ -241,7 +171,10 @@ var AssetLoader = class {
       const mapDef = await this.loadJSON(mapJsonPath);
       const [layout, assets] = await Promise.all([
         this.loadJSON(mapDef.mapPath),
-        this.loadMapAssets(mapDef.primaryMetatilesPath, mapDef.secondaryMetatilesPath)
+        this.loadMapAssets(
+          mapDef.primaryMetatilesPath,
+          mapDef.secondaryMetatilesPath
+        )
       ]);
       const map = {
         definition: mapDef,
@@ -251,7 +184,6 @@ var AssetLoader = class {
         assets
         // assets já vem com { primary, secondary }
       };
-      map.prerenderedCanvas = this.prerenderMapStaticLayer(map);
       return map;
     })();
     this.mapCache.set(mapJsonPath, loadPromise);
@@ -261,86 +193,53 @@ var AssetLoader = class {
    * Carrega os tilesets Primário e Secundário e unifica as paletas.
    */
   async loadMapAssets(primaryPath, secondaryPath) {
-    const cacheKey = `${primaryPath}|${secondaryPath}`;
-    if (this.mapAssetsCache.has(cacheKey)) {
-      return this.mapAssetsCache.get(cacheKey);
-    }
-    console.log(`[Loader] Loading assets for map: P=${primaryPath}, S=${secondaryPath}`);
-    const primaryImgPath = `${primaryPath}/tiles.png`;
-    const secondaryImgPath = `${secondaryPath}/tiles.png`;
-    const primaryOutputPath = primaryPath.replace("./data", "./output");
-    const secondaryOutputPath = secondaryPath.replace("./data", "./output");
-    const primaryMetatilesPath = primaryOutputPath + "_metatiles.json";
-    const secondaryMetatilesPath = secondaryOutputPath + "_metatiles.json";
-    const [pImg, sImg, pMetatiles, sMetatiles] = await Promise.all([
-      this.loadImage(primaryImgPath),
-      this.loadImage(secondaryImgPath),
-      this.loadJSON(primaryMetatilesPath),
-      this.loadJSON(secondaryMetatilesPath)
-    ]);
-    const fetchPalettes = async (basePath) => {
-      const promises = [];
-      for (let i = 0; i < 16; i++) {
-        const fileName = `${i.toString().padStart(2, "0")}.pal`;
-        const palFileUrl = `${basePath}/palettes/${fileName}`;
-        promises.push(
-          fetch(palFileUrl).then((res) => res.ok ? res.text() : null).then((content) => content ? parseJascPal(content) : [])
-        );
-      }
-      return Promise.all(promises);
-    };
-    const [primaryPalettesRaw, secondaryPalettesRaw] = await Promise.all([
-      fetchPalettes(primaryPath),
-      fetchPalettes(secondaryPath)
+    const [primaryData, secondaryData] = await Promise.all([
+      this.loadIndividualTileset(primaryPath),
+      this.loadIndividualTileset(secondaryPath)
     ]);
     const mapPalettes = [];
     for (let i = 0; i < 16; i++) {
       if (i < 6) {
-        mapPalettes[i] = primaryPalettesRaw[i];
+        mapPalettes[i] = primaryData.palettes[i];
       } else {
-        const secPal = secondaryPalettesRaw[i];
+        const secPal = secondaryData.palettes[i];
         if (this.isValidPalette(secPal)) {
           mapPalettes[i] = secPal;
         } else {
-          const primPal = primaryPalettesRaw[i];
-          if (this.isValidPalette(primPal)) {
-            mapPalettes[i] = primPal;
-          } else {
-            mapPalettes[i] = secPal;
-          }
+          const primPal = primaryData.palettes[i];
+          mapPalettes[i] = this.isValidPalette(primPal) ? primPal : secPal;
         }
       }
     }
-    const primaryColoredTiles = [];
-    const secondaryColoredTiles = [];
-    mapPalettes.forEach((palette, i) => {
-      if (palette && palette.length > 0) {
-        primaryColoredTiles[i] = createColoredTileset(pImg, palette);
-        secondaryColoredTiles[i] = createColoredTileset(sImg, palette);
-      }
-    });
-    const result = {
+    const getCompleteColoredTiles = (cachedData, palettes) => {
+      const result = [...cachedData.coloredTiles];
+      palettes.forEach((palette, i) => {
+        if (!result[i] && this.isValidPalette(palette)) {
+          result[i] = createColoredTileset(cachedData.img, palette);
+        }
+      });
+      return result;
+    };
+    const primaryColoredTiles = getCompleteColoredTiles(primaryData, mapPalettes);
+    const secondaryColoredTiles = getCompleteColoredTiles(secondaryData, mapPalettes);
+    return {
       primary: {
         path: primaryPath,
-        img: pImg,
-        metatiles: pMetatiles,
+        img: primaryData.img,
+        metatiles: primaryData.metatiles,
         palettes: mapPalettes,
-        // Compartilha o mesmo array de paletas
         coloredTiles: primaryColoredTiles,
-        totalTiles: pImg.width / 8 * (pImg.height / 8)
+        totalTiles: primaryData.img.width / 8 * (primaryData.img.height / 8)
       },
       secondary: {
         path: secondaryPath,
-        img: sImg,
-        metatiles: sMetatiles,
+        img: secondaryData.img,
+        metatiles: secondaryData.metatiles,
         palettes: mapPalettes,
-        // Compartilha o mesmo array de paletas
         coloredTiles: secondaryColoredTiles,
-        totalTiles: sImg.width / 8 * (sImg.height / 8)
+        totalTiles: secondaryData.img.width / 8 * (secondaryData.img.height / 8)
       }
     };
-    this.mapAssetsCache.set(cacheKey, result);
-    return result;
   }
   preloadNeighbors(centerMap) {
     if (!centerMap.definition.connections) return;
@@ -353,74 +252,106 @@ var AssetLoader = class {
   loadSpriteSheet(path) {
     return this.loadImage(path);
   }
+  loadIndividualTileset(path) {
+    if (this.individualTilesetCache.has(path)) {
+      return this.individualTilesetCache.get(path);
+    }
+    console.log(`[Loader] Loading and caching unique tileset:`, path);
+    const loadPromise = (async () => {
+      const imgPath = `${path}/tiles.png`;
+      const outputPath = path.replace("./data", "./output");
+      const metatilesPath = outputPath + "_metatiles.json";
+      const [img, metatiles] = await Promise.all([
+        this.loadImage(imgPath),
+        this.loadJSON(metatilesPath)
+      ]);
+      const palettePromises = [];
+      for (let i = 0; i < 16; i++) {
+        const fileName = `${i.toString().padStart(2, "0")}.pal`;
+        const palFileUrl = `${path}/palettes/${fileName}`;
+        palettePromises.push(
+          fetch(palFileUrl).then((res) => res.ok ? res.text() : null).then((content) => content ? parseJascPal(content) : [])
+        );
+      }
+      const rawPalettes = await Promise.all(palettePromises);
+      const coloredTiles = [];
+      rawPalettes.forEach((palette, i) => {
+        if (this.isValidPalette(palette)) {
+          coloredTiles[i] = createColoredTileset(img, palette);
+        }
+      });
+      return {
+        path,
+        img,
+        metatiles,
+        palettes: rawPalettes,
+        coloredTiles
+      };
+    })();
+    this.individualTilesetCache.set(path, loadPromise);
+    return loadPromise;
+  }
   isValidPalette(palette) {
     if (!palette || palette.length === 0) return false;
     const visibleColors = palette.slice(1).map((color) => parseColor(color));
-    const isAllBlack = visibleColors.every((color) => color.r === 0 && color.g === 0 && color.b === 0);
+    const isAllBlack = visibleColors.every(
+      (color) => color.r === 0 && color.g === 0 && color.b === 0
+    );
     if (isAllBlack) return false;
-    const isAllDebugBlue = visibleColors.every((color) => color.r === 0 && color.g === 0 && color.b === 255);
+    const isAllDebugBlue = visibleColors.every(
+      (color) => color.r === 0 && color.g === 0 && color.b === 255
+    );
     if (isAllDebugBlue) return false;
-    const isAllDebugPink = visibleColors.every((color) => color.r === 255 && color.g === 0 && color.b === 255);
+    const isAllDebugPink = visibleColors.every(
+      (color) => color.r === 255 && color.g === 0 && color.b === 255
+    );
     if (isAllDebugPink) return false;
     return true;
   }
   async ensureIdMapLoaded() {
     if (!this.idToNameMap) {
-      this.idToNameMap = await this.loadJSON("output/map_id_to_name.json");
+      this.idToNameMap = await this.loadJSON(
+        "output/map_id_to_name.json"
+      );
     }
   }
   async loadConnectedMapsRecursive(parentMap, parentX, parentY, currentDepth, maxDepth, visited, accumulator, render) {
     if (!parentMap.definition.connections) return;
     if (currentDepth >= maxDepth) return;
-    const connectionPromises = parentMap.definition.connections.map(async (conn) => {
-      if (visited.has(conn.map)) return;
-      visited.add(conn.map);
-      try {
-        const neighborName = this.idToNameMap[conn.map];
-        const connectedMapPath = `output/maps/${neighborName}.json`;
-        const connectedMap = await this.loadMap(connectedMapPath, render);
-        const [nX, nY] = CONNECTION_DIRECTIONS[conn.direction](
-          parentMap.width,
-          parentMap.height,
-          connectedMap.width,
-          connectedMap.height,
-          conn.offset
-        );
-        const absoluteX = nX + parentX;
-        const absoluteY = nY + parentY;
-        accumulator.push({ map: connectedMap, x: absoluteX, y: absoluteY });
-        await this.loadConnectedMapsRecursive(
-          connectedMap,
-          absoluteX,
-          absoluteY,
-          currentDepth + 1,
-          maxDepth,
-          visited,
-          accumulator,
-          render
-        );
-      } catch (error) {
-        console.error(`Failed to load connection ${conn.map}`, error);
+    const connectionPromises = parentMap.definition.connections.map(
+      async (conn) => {
+        if (visited.has(conn.map)) return;
+        visited.add(conn.map);
+        try {
+          const neighborName = this.idToNameMap[conn.map];
+          const connectedMapPath = `output/maps/${neighborName}.json`;
+          const connectedMap = await this.loadMap(connectedMapPath, render);
+          const [nX, nY] = CONNECTION_DIRECTIONS[conn.direction](
+            parentMap.width,
+            parentMap.height,
+            connectedMap.width,
+            connectedMap.height,
+            conn.offset
+          );
+          const absoluteX = nX + parentX;
+          const absoluteY = nY + parentY;
+          accumulator.push({ map: connectedMap, x: absoluteX, y: absoluteY });
+          await this.loadConnectedMapsRecursive(
+            connectedMap,
+            absoluteX,
+            absoluteY,
+            currentDepth + 1,
+            maxDepth,
+            visited,
+            accumulator,
+            render
+          );
+        } catch (error) {
+          console.error(`Failed to load connection ${conn.map}`, error);
+        }
       }
-    });
+    );
     await Promise.all(connectionPromises);
-  }
-  prerenderMapStaticLayer(map) {
-    const bgCanvas = document.createElement("canvas");
-    const fgCanvas = document.createElement("canvas");
-    bgCanvas.width = map.width * 16;
-    bgCanvas.height = map.height * 16;
-    fgCanvas.width = map.width * 16;
-    fgCanvas.height = map.height * 16;
-    const bgCtx = bgCanvas.getContext("2d");
-    const fgCtx = fgCanvas.getContext("2d");
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        const metatileId = map.layout[y][x].id;
-        Drawer.drawMetatile(fgCtx, bgCtx, map, metatileId, x * 16, y * 16);
-      }
-    }
-    return { bg: bgCanvas, fg: fgCanvas };
   }
   loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -432,7 +363,10 @@ var AssetLoader = class {
   }
   async loadJSON(src) {
     const response = await fetch(src);
-    if (!response.ok) throw new Error(`Failed to load JSON from ${src}: ${response.status} ${response.statusText}`);
+    if (!response.ok)
+      throw new Error(
+        `Failed to load JSON from ${src}: ${response.status} ${response.statusText}`
+      );
     return response.json();
   }
 };
@@ -504,6 +438,14 @@ var InputHandler = class {
     return null;
   }
 };
+
+// src/constants.ts
+var TILE_SIZE = 16;
+var NUM_TILES_IN_PRIMARY = 640;
+var SCREEN_WIDTH = 240;
+var SCREEN_HEIGHT = 160;
+var WALK_SPEED = 1;
+var RUN_SPEED = 2;
 
 // src/sprite-animator.ts
 var CharAnimator = class {
@@ -579,6 +521,114 @@ var CharAnimator = class {
       else spriteIndex = 9 + offset;
     }
     return spriteIndex;
+  }
+};
+
+// src/drawer.ts
+var Drawer = class {
+  static drawMetatile(fgCtx, bgCtx, map, globalMetatileID, x, y) {
+    let definition;
+    if (globalMetatileID < NUM_TILES_IN_PRIMARY) {
+      definition = map.assets.primary.metatiles[globalMetatileID];
+    } else {
+      definition = map.assets.secondary.metatiles[globalMetatileID - NUM_TILES_IN_PRIMARY];
+    }
+    if (!definition) return;
+    this.drawLayer(bgCtx, map, definition.layers.bottom, x, y);
+    if (definition.layerType === 0) {
+      this.drawLayer(fgCtx, map, definition.layers.top, x, y);
+    } else {
+      this.drawLayer(bgCtx, map, definition.layers.top, x, y);
+    }
+    this.drawMetatileInfo(fgCtx, x, y, globalMetatileID.toString());
+  }
+  static drawLayer(canvasCtx, map, tiles, x, y) {
+    this.drawSubTile(canvasCtx, map, tiles[0], x, y);
+    this.drawSubTile(canvasCtx, map, tiles[1], x + 8, y);
+    this.drawSubTile(canvasCtx, map, tiles[2], x, y + 8);
+    this.drawSubTile(canvasCtx, map, tiles[3], x + 8, y + 8);
+  }
+  static drawMetatileInfo(ctx, x, y, data) {
+    ctx.fillStyle = "white";
+    ctx.globalAlpha = 0.1;
+    ctx.fillRect(x, y, 16, 16);
+    ctx.globalAlpha = 1;
+    ctx.font = "8px Arial";
+    ctx.fillStyle = "black";
+    ctx.fillText(data, x + 2, y + 10);
+    ctx.strokeStyle = "red";
+    ctx.strokeRect(x, y, 16, 16);
+  }
+  static drawSubTile(canvasCtx, map, tileValue, destX, destY) {
+    const rawTileId = tileValue & 1023;
+    const hFlip = !!(tileValue & 1024);
+    const vFlip = !!(tileValue & 2048);
+    const paletteId = tileValue >> 12 & 15;
+    if (rawTileId === 0) return;
+    let img;
+    let localX = 0;
+    let localY = 0;
+    const tilesPerRow = 16;
+    if (rawTileId < NUM_TILES_IN_PRIMARY) {
+      img = map.assets.primary.coloredTiles[paletteId];
+      localX = rawTileId % tilesPerRow * 8;
+      localY = Math.floor(rawTileId / tilesPerRow) * 8;
+    } else {
+      img = map.assets.secondary.coloredTiles[paletteId];
+      if (!img) {
+        console.log(
+          `Paleta ${paletteId} n\xE3o encontrada para tile ${rawTileId}, usando fallback`
+        );
+        img = map.assets.secondary.coloredTiles.find(
+          (canvas) => canvas !== void 0
+        );
+      }
+      const normalizedId = rawTileId - NUM_TILES_IN_PRIMARY;
+      localX = normalizedId % tilesPerRow * 8;
+      localY = Math.floor(normalizedId / tilesPerRow) * 8;
+    }
+    if (!hFlip && !vFlip) {
+      canvasCtx.drawImage(img, localX, localY, 8, 8, destX, destY, 8, 8);
+      return;
+    }
+    canvasCtx.save();
+    canvasCtx.translate(destX + 4, destY + 4);
+    canvasCtx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
+    canvasCtx.drawImage(
+      img,
+      localX,
+      localY,
+      8,
+      8,
+      -4,
+      -4,
+      8,
+      8
+    );
+    canvasCtx.restore();
+  }
+  static drawSprite(ctx, entity) {
+    const { image, sx, sy, width, height, x, y, flip } = entity;
+    if (!image) return;
+    ctx.save();
+    if (flip) {
+      ctx.translate(x + width, y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(image, sx, sy, width, height, 0, 0, width, height);
+    } else {
+      ctx.drawImage(image, sx, sy, width, height, x, y, width, height);
+    }
+    ctx.restore();
+  }
+  /**
+   * Responsavel por desenhar frames animados de tiles animadas. A logica muda pois cada frame da animacao tem um png proprio.
+   * @param ctx - canvas onde desenhar
+   * @param image - imagem da tile animada (cada frame da animacao tem um png proprio)
+   * @param x - coordenada x onde desenhar a tile animada
+   * @param y - coordenada y onde desenhar a tile animada
+   */
+  static drawAnimatedFrame(ctx, image, x, y, srcY = 0) {
+    ctx.drawImage(image, 0, srcY, 16, 16, x, y, 16, 16);
   }
 };
 
@@ -948,9 +998,8 @@ var Renderer = class {
     __publicField(this, "ctx");
     __publicField(this, "offscreenBackground");
     __publicField(this, "offscreenForeground");
-    __publicField(this, "testCanvas");
-    __publicField(this, "testCtx");
     __publicField(this, "activeAnimations", []);
+    __publicField(this, "canvasPool", []);
     const canvas = document.getElementById(canvasId);
     canvas.width = width;
     canvas.height = height;
@@ -958,10 +1007,6 @@ var Renderer = class {
     this.tileAnimator = new TileAnimator();
     this.offscreenBackground = document.createElement("canvas");
     this.offscreenForeground = document.createElement("canvas");
-    this.testCanvas = document.createElement("canvas");
-    this.testCanvas.width = width;
-    this.testCanvas.height = height;
-    this.testCtx = this.testCanvas.getContext("2d");
   }
   setWorld(cluster, delta) {
     console.log("[Renderer] Setting world cluster...");
@@ -976,21 +1021,21 @@ var Renderer = class {
     this.tileAnimator.update(delta);
   }
   // Prepara um novo canvas com o mundo carregado, mas não o desenha ainda. Chamado durante transições para evitar glitches.
-  prepareWorldCanvas(cluster, delta) {
+  prepareWorldCanvas(cluster, delta, camera) {
     this.tileAnimator.update(delta);
     this.activeAnimations = [];
     const widthPixels = cluster.width * 16;
     const heightPixels = cluster.height * 16;
-    this.testCanvas.width = widthPixels;
-    this.testCanvas.height = heightPixels;
-    const bgCanvas = document.createElement("canvas");
-    const fgCanvas = document.createElement("canvas");
+    const bgCanvas = this.acquireCanvas(widthPixels, heightPixels);
+    const fgCanvas = this.acquireCanvas(widthPixels, heightPixels);
     bgCanvas.width = widthPixels;
     bgCanvas.height = heightPixels;
     fgCanvas.width = widthPixels;
     fgCanvas.height = heightPixels;
     const bgContext = bgCanvas.getContext("2d");
     const fgContext = fgCanvas.getContext("2d");
+    bgContext.imageSmoothingEnabled = false;
+    fgContext.imageSmoothingEnabled = false;
     console.log("[Renderer] Preparing world canvas...");
     bgContext.fillStyle = "black";
     bgContext.fillRect(0, 0, widthPixels, heightPixels);
@@ -998,48 +1043,90 @@ var Renderer = class {
       const { map, x, y } = placedMap;
       const destX = x * 16;
       const destY = y * 16;
-      if (map.prerenderedCanvas && false) {
-        console.log(`[Renderer] Drawing prerendered canvas for map ${map.definition.id} at (${x}, ${y})`);
-        bgContext.drawImage(
-          map.prerenderedCanvas.bg,
-          x * 16,
-          y * 16
+      if (map.prerenderedCanvas) {
+        console.log(
+          `[Renderer] Drawing prerendered canvas for map ${map.definition.id} at (${x}, ${y})`
         );
-        fgContext.drawImage(
-          map.prerenderedCanvas.fg,
-          x * 16,
-          y * 16
-        );
-      } else {
-        console.log(`[Renderer] No prerendered canvas for map ${map.definition.id}, drawing metatiles directly.`);
-        const timestamp = Date.now();
-        for (let my = 0; my < map.height; my++) {
+        bgContext.drawImage(map.prerenderedCanvas.bg, destX, destY);
+        fgContext.drawImage(map.prerenderedCanvas.fg, destX, destY);
+      }
+      this.prerenderMapAsync(map);
+      let startTx = 0;
+      let startTy = 0;
+      let endTx = map.width;
+      let endTy = map.height;
+      if (camera) {
+        const camRelX = camera.x - destX;
+        const camRelY = camera.y - destY;
+        const margin = 2;
+        startTx = Math.max(0, Math.floor(camRelX / 16) - margin);
+        startTy = Math.max(0, Math.floor(camRelY / 16) - margin);
+        endTx = Math.min(map.width, Math.ceil((camRelX + camera.width) / 16) + margin);
+        endTy = Math.min(map.height, Math.ceil((camRelY + camera.height) / 16) + margin);
+      }
+      for (let my = startTy; my < endTy; my++) {
+        for (let mx = startTx; mx < endTx; mx++) {
+          const metatileId = map.layout[my][mx].id;
+          const px = destX + mx * 16;
+          const py = destY + my * 16;
+          const config = this.tileAnimator.getConfig(metatileId);
+          if (config?.backgroundMetatileId) {
+            Drawer.drawMetatile(fgContext, bgContext, map, config.backgroundMetatileId, px, py);
+          }
+          Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
+        }
+      }
+    });
+    this.scanAnimationsAsync(cluster);
+    return { bg: bgCanvas, fg: fgCanvas };
+  }
+  scanAnimationsAsync(cluster) {
+    let mapIndex = 0;
+    let currentY = 0;
+    const ROWS_PER_FRAME = 10;
+    const processChunk = () => {
+      const startParams = performance.now();
+      let rowsProcessed = 0;
+      while (mapIndex < cluster.maps.length) {
+        const placedMap = cluster.maps[mapIndex];
+        const { map, x, y } = placedMap;
+        const destX = x * 16;
+        const destY = y * 16;
+        while (currentY < map.height) {
           for (let mx = 0; mx < map.width; mx++) {
-            const metatileId = map.layout[my][mx].id;
-            const px = destX + mx * 16;
-            const py = destY + my * 16;
-            Drawer.drawMetatile(fgContext, bgContext, map, metatileId, px, py);
+            const metatileId = map.layout[currentY][mx].id;
             const config = this.tileAnimator.getConfig(metatileId);
             if (config) {
+              const px = destX + mx * 16;
+              const py = destY + currentY * 16;
               this.activeAnimations.push({
                 globalX: px,
                 globalY: py,
                 metatileId
               });
-              if (config.backgroundMetatileId) {
-                Drawer.drawMetatile(fgContext, bgContext, map, config.backgroundMetatileId, px, py);
-              }
-              console.log("ATUALIZANDO ANIMACOES", this.activeAnimations);
             }
           }
+          currentY++;
+          rowsProcessed++;
+          if (rowsProcessed >= ROWS_PER_FRAME) {
+            requestAnimationFrame(processChunk);
+            return;
+          }
         }
-        const now = Date.now();
-        console.log("DEMOROU ", (now - timestamp) / 1e3, "segundos");
+        mapIndex++;
+        currentY = 0;
       }
-    });
-    return { bg: bgCanvas, fg: fgCanvas };
+      console.log("Todas as animacoes foram carregadas.");
+    };
+    processChunk();
   }
   useWorldCanvas({ bg, fg }) {
+    if (this.offscreenBackground) {
+      this.releaseCanvas(this.offscreenBackground);
+    }
+    if (this.offscreenForeground) {
+      this.releaseCanvas(this.offscreenForeground);
+    }
     this.offscreenBackground = bg;
     this.offscreenForeground = fg;
   }
@@ -1061,10 +1148,7 @@ var Renderer = class {
     const pState = player.getState();
     if (pState) {
       this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-      Drawer.drawSprite(
-        this.ctx,
-        pState
-      );
+      Drawer.drawSprite(this.ctx, pState);
     }
     this.ctx.restore();
     this.ctx.drawImage(
@@ -1091,6 +1175,45 @@ var Renderer = class {
       this.ctx.drawImage(canvas, 0, 0);
     }
   }
+  prerenderMapAsync(map) {
+    if (map.prerenderedCanvas) return;
+    console.log(`[Renderer] Creating cache for map ${map.definition.id}...`);
+    const width = map.width * 16;
+    const height = map.height * 16;
+    const bgCanvas = document.createElement("canvas");
+    const fgCanvas = document.createElement("canvas");
+    bgCanvas.width = width;
+    bgCanvas.height = height;
+    fgCanvas.width = width;
+    fgCanvas.height = height;
+    const bgCtx = bgCanvas.getContext("2d", { alpha: false });
+    const fgCtx = fgCanvas.getContext("2d");
+    const ROWS_PER_FRAME = 10;
+    let currentY = 0;
+    return new Promise((resolve) => {
+      const processChunk = () => {
+        let rowsProcessed = 0;
+        while (currentY < map.height && rowsProcessed < ROWS_PER_FRAME) {
+          for (let x = 0; x < map.width; x++) {
+            const metatileId = map.layout[currentY][x].id;
+            const px = x * 16;
+            const py = currentY * 16;
+            Drawer.drawMetatile(fgCtx, bgCtx, map, metatileId, px, py);
+          }
+          currentY++;
+          rowsProcessed++;
+        }
+        if (currentY < map.height) {
+          requestAnimationFrame(processChunk);
+        } else {
+          map.prerenderedCanvas = { bg: bgCanvas, fg: fgCanvas };
+          console.log(`[Renderer] Cache done for map ${map.definition.id}.`);
+          resolve();
+        }
+      };
+      processChunk();
+    });
+  }
   renderActiveAnimations(camera) {
     const camLeft = camera.x;
     const camRight = camera.x + camera.width;
@@ -1107,7 +1230,13 @@ var Renderer = class {
         const drawLayers = (layers, offsetX, offsetY) => {
           if (!layers) return;
           layers.forEach((layer) => {
-            this.drawQuadrant(this.ctx, layer.sourceId, layer, screenX + offsetX, screenY + offsetY);
+            this.drawQuadrant(
+              this.ctx,
+              layer.sourceId,
+              layer,
+              screenX + offsetX,
+              screenY + offsetY
+            );
           });
         };
         drawLayers(config.tl, 0, 0);
@@ -1122,28 +1251,35 @@ var Renderer = class {
     const { hFlip, vFlip } = quadrant;
     const centerX = destX + 4;
     const centerY = destY + 4;
-    ctx.save();
-    ctx.translate(centerX, centerY);
-    ctx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
     if (img) {
-      ctx.drawImage(
-        img,
-        quadrant.srcX,
-        quadrant.srcY,
-        8,
-        8,
-        -4,
-        -4,
-        8,
-        8
-      );
+      if (!hFlip && !vFlip) {
+        ctx.drawImage(img, quadrant.srcX, quadrant.srcY, 8, 8, destX, destY, 8, 8);
+        return;
+      }
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.scale(hFlip ? -1 : 1, vFlip ? -1 : 1);
+      ctx.drawImage(img, quadrant.srcX, quadrant.srcY, 8, 8, -4, -4, 8, 8);
+      ctx.restore();
     }
-    ctx.restore();
+  }
+  acquireCanvas(width, height) {
+    let canvas = this.canvasPool.pop();
+    if (!canvas) {
+      console.log(`[Renderer] Allocating new Canvas in memory...`);
+      canvas = document.createElement("canvas");
+    }
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+  releaseCanvas(canvas) {
+    this.canvasPool.push(canvas);
   }
   static getMetatileDef(map, metatileId) {
-    const PRIMARY_LIMIT = 640;
-    if (metatileId < PRIMARY_LIMIT) return map.assets.primary.metatiles[metatileId];
-    return map.assets.secondary.metatiles[metatileId - PRIMARY_LIMIT];
+    if (metatileId < NUM_TILES_IN_PRIMARY)
+      return map.assets.primary.metatiles[metatileId];
+    return map.assets.secondary.metatiles[metatileId - NUM_TILES_IN_PRIMARY];
   }
 };
 
@@ -1324,7 +1460,7 @@ var Game = class {
   }
   async start() {
     try {
-      this.currentCenterId = "MAP_ROUTE21_SOUTH";
+      this.currentCenterId = "MAP_PALLET_TOWN";
       this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
       await this.player.loadSpritesheets(assetLoader);
       await this.renderer.loadAnimations(assetLoader);
@@ -1339,6 +1475,7 @@ var Game = class {
       this.player.x = centerMapPixelX + playerLocalX;
       this.player.y = centerMapPixelY + playerLocalY;
       this.camera.follow(this.player.x + 8, this.player.y + 8);
+      this.updateNeighborCache();
       console.log("Game initialized successfully");
       requestAnimationFrame((timestamp) => this.loop(timestamp));
     } catch (error) {
@@ -1374,12 +1511,13 @@ var Game = class {
     }
   }
   async handleMapSwitch(newCenterId, newMapPlaced) {
+    console.log("HANDLE MAP SWITCH");
+    const timestamp = Date.now();
     this.isTransitioning = true;
     try {
       const oldMapOriginX = newMapPlaced.x * 16;
       const oldMapOriginY = newMapPlaced.y * 16;
       const nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
-      const nextOffscreenCanvas = this.renderer.prepareWorldCanvas(nextWorld, 0);
       const nextMapEntry = nextWorld.maps.find((pm) => pm.map.definition.id === newCenterId);
       if (!nextMapEntry) {
         console.error(`New center map ${newCenterId} not found in loaded world cluster`);
@@ -1392,15 +1530,23 @@ var Game = class {
       const worldShiftY = newMapOriginY - oldMapOriginY;
       this.currentCenterId = newCenterId;
       this.currentWorld = nextWorld;
-      this.renderer.useWorldCanvas(nextOffscreenCanvas);
       this.player.x += worldShiftX;
       this.player.y += worldShiftY;
       this.camera.setMapSize(this.currentWorld.width * 16, this.currentWorld.height * 16);
       this.camera.follow(this.player.x + 8, this.player.y + 8);
+      const nextOffscreenCanvas = this.renderer.prepareWorldCanvas(
+        nextWorld,
+        0,
+        this.camera
+      );
+      this.renderer.useWorldCanvas(nextOffscreenCanvas);
+      this.updateNeighborCache();
     } catch (error) {
       console.error("Failed to switch maps:", error);
     } finally {
       this.isTransitioning = false;
+      const now = Date.now();
+      console.log("DEMOROU", (now - timestamp) / 1e3, "SEGUNDOS.");
     }
   }
   getCurrentPlayerMap() {
@@ -1414,6 +1560,25 @@ var Game = class {
       const mapPixelH = pm.map.height * 16;
       return playerX >= mapPixelX && playerX < mapPixelX + mapPixelW && playerY >= mapPixelY && playerY < mapPixelY + mapPixelH;
     });
+  }
+  async updateNeighborCache() {
+    if (!this.currentWorld) return;
+    const centerEntry = this.currentWorld.maps.find((pm) => pm.map.definition.id === this.currentCenterId);
+    if (!centerEntry || !centerEntry.map.definition.connections) return;
+    console.log(`[Cache] Initiating background pre-loading of the neighbors of ${this.currentCenterId}...`);
+    for (const conn of centerEntry.map.definition.connections) {
+      const neighborId = conn.map;
+      try {
+        const neighborCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
+        neighborCluster.maps.forEach((placedMap) => {
+          if (!placedMap.map.prerenderedCanvas) {
+            this.renderer.prerenderMapAsync(placedMap.map)?.catch(console.error);
+          }
+        });
+      } catch (error) {
+        console.warn(`[Cache] Failed to pre-load neighbor ${neighborId}:`, error);
+      }
+    }
   }
 };
 
