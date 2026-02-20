@@ -1,5 +1,5 @@
-import { EntityState, PlacedMap, WorldCluster } from "../types";
-import { CharAnimator, Direction } from "./sprite-animator";
+import { Direction, EntityState, PlacedMap, WorldCluster } from "../types";
+import { CharAnimator } from "./sprite-animator";
 import { AssetLoader } from "./asset-loader";
 import { InputHandler } from "./input";
 import { TILE_SIZE, WALK_SPEED, RUN_SPEED } from "./constants";
@@ -13,6 +13,8 @@ export class Player {
     height = 16;
     isMoving = false;
     animator: CharAnimator;
+    isInTallGrass: boolean = false;
+    onStepComplete?: (gridX: number, gridY: number) => void; 
 
     private moveDir: Direction | null = null;
     private facingDir: Direction = "down";
@@ -144,6 +146,12 @@ export class Player {
             this.moveDir = null;
             this.snapToGrid();
             this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+
+            if (this.onStepComplete) {
+                const currentGridX = Math.floor(this.x / TILE_SIZE);
+                const currentGridY = Math.floor(this.y / TILE_SIZE);
+                this.onStepComplete(currentGridX, currentGridY);
+            }
         }
     }
 

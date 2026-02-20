@@ -47,6 +47,7 @@ export class AssetLoader {
   >();
 
   private individualTilesetCache = new Map<string, Promise<CachedTileset>>();
+  private spriteCache = new Map<string, HTMLImageElement>();
   private mapCache = new Map<string, Promise<GameMap>>();
   private idToNameMap: Record<string, string> | null = null;
 
@@ -137,6 +138,26 @@ export class AssetLoader {
 
     this.mapCache.set(mapJsonPath, loadPromise);
     return loadPromise;
+  }
+
+  public async preloadSprite(key: string, path: string): Promise<HTMLImageElement> {
+    if (this.spriteCache.has(key)) {
+      return this.spriteCache.get(key)!;
+    }
+
+    const img = await this.loadImage(path);
+    this.spriteCache.set(key, img);
+    return img;
+  }
+
+  public getSprite(key: string) {
+    const img = this.spriteCache.get(key);
+    if (!img) {
+      console.warn(`[Loader Warning] Sprite '${key}' não foi pre-carregado! Reações visuais podem falhar.`);
+      return new Image();
+    }
+
+    return img;
   }
 
   /**

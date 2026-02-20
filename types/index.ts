@@ -5,3 +5,4 @@ export * from './map-types';
 export * from './metatile-types';
 export * from './tileset-asset-types';
 export * from './world-cluster-types';
+export * from './effect-types';

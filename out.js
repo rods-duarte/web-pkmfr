@@ -123,6 +123,7 @@ var AssetLoader = class {
     // Cache agora armazena o par de assets carregados para um mapa
     __publicField(this, "mapAssetsCache", /* @__PURE__ */ new Map());
     __publicField(this, "individualTilesetCache", /* @__PURE__ */ new Map());
+    __publicField(this, "spriteCache", /* @__PURE__ */ new Map());
     __publicField(this, "mapCache", /* @__PURE__ */ new Map());
     __publicField(this, "idToNameMap", null);
   }
@@ -192,6 +193,22 @@ var AssetLoader = class {
     })();
     this.mapCache.set(mapJsonPath, loadPromise);
     return loadPromise;
+  }
+  async preloadSprite(key, path) {
+    if (this.spriteCache.has(key)) {
+      return this.spriteCache.get(key);
+    }
+    const img = await this.loadImage(path);
+    this.spriteCache.set(key, img);
+    return img;
+  }
+  getSprite(key) {
+    const img = this.spriteCache.get(key);
+    if (!img) {
+      console.warn(`[Loader Warning] Sprite '${key}' n\xE3o foi pre-carregado! Rea\xE7\xF5es visuais podem falhar.`);
+      return new Image();
+    }
+    return img;
   }
   /**
    * Carrega os tilesets Primário e Secundário e unifica as paletas.
@@ -450,6 +467,7 @@ var SCREEN_WIDTH = 240;
 var SCREEN_HEIGHT = 160;
 var WALK_SPEED = 1;
 var RUN_SPEED = 2;
+var MB_TALL_GRASS = 2;
 
 // src/sprite-animator.ts
 var CharAnimator = class {
@@ -544,7 +562,6 @@ var Drawer = class {
     } else {
       this.drawLayer(bgCtx, map, definition.layers.top, x, y);
     }
-    this.drawMetatileInfo(fgCtx, x, y, globalMetatileID.toString());
   }
   static drawLayer(canvasCtx, map, tiles, x, y) {
     this.drawSubTile(canvasCtx, map, tiles[0], x, y);
@@ -1245,7 +1262,7 @@ var Renderer = class {
     this.offscreenBackground = bg;
     this.offscreenForeground = fg;
   }
-  render(camera, player) {
+  render(camera, player, effectManager, activeOverlay) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
     this.ctx.drawImage(
       this.offscreenBackground,
@@ -1266,6 +1283,23 @@ var Renderer = class {
       Drawer.drawSprite(this.ctx, pState);
     }
     this.ctx.restore();
+    if (activeOverlay) {
+      const img = assetLoader.getSprite(activeOverlay.id);
+      const screenX = Math.floor(activeOverlay.x - camera.x);
+      const screenY = Math.floor(activeOverlay.y - camera.y);
+      this.ctx.drawImage(
+        img,
+        0,
+        0,
+        16,
+        16,
+        screenX,
+        screenY,
+        16,
+        16
+      );
+    }
+    effectManager.draw(this.ctx, camera);
     this.ctx.drawImage(
       this.offscreenForeground,
       camera.x,
@@ -1439,6 +1473,8 @@ var Player = class {
     __publicField(this, "height", 16);
     __publicField(this, "isMoving", false);
     __publicField(this, "animator");
+    __publicField(this, "isInTallGrass", false);
+    __publicField(this, "onStepComplete");
     __publicField(this, "moveDir", null);
     __publicField(this, "facingDir", "down");
     __publicField(this, "moveProgress", 0);
@@ -1538,6 +1574,11 @@ var Player = class {
       this.moveDir = null;
       this.snapToGrid();
       this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+      if (this.onStepComplete) {
+        const currentGridX = Math.floor(this.x / TILE_SIZE);
+        const currentGridY = Math.floor(this.y / TILE_SIZE);
+        this.onStepComplete(currentGridX, currentGridY);
+      }
     }
   }
   async loadSpritesheets(assetLoader2) {
@@ -1567,6 +1608,80 @@ var Player = class {
   }
 };
 
+// src/effects.ts
+var EffectManager = class {
+  constructor() {
+    __publicField(this, "activeEffects", []);
+    __publicField(this, "behaviorToEffect", {
+      [MB_TALL_GRASS]: {
+        id: "grass_rustle",
+        frameWidth: 16,
+        frameHeight: 16,
+        totalFrames: 4,
+        durationPerFrameMs: 100
+      }
+    });
+  }
+  spawnEffect(effect) {
+    this.activeEffects.push({
+      ...effect,
+      currentFrame: 0,
+      elapsedMs: 0,
+      isFinished: false
+    });
+  }
+  spawnStepEffect(behaviorId, pixelX, pixelY) {
+    const effect = this.behaviorToEffect[behaviorId];
+    if (!effect) {
+      return;
+    }
+    const img = assetLoader.getSprite(effect.id);
+    if (!img) {
+      return;
+    }
+    this.spawnEffect({
+      ...effect,
+      sprite: img,
+      x: pixelX,
+      y: pixelY
+    });
+  }
+  update(delta) {
+    for (const effect of this.activeEffects) {
+      effect.elapsedMs += delta;
+      if (effect.elapsedMs >= effect.durationPerFrameMs) {
+        effect.elapsedMs -= effect.durationPerFrameMs;
+        effect.currentFrame++;
+        if (effect.currentFrame >= effect.totalFrames) {
+          effect.isFinished = true;
+        }
+      }
+    }
+    this.activeEffects = this.activeEffects.filter((e) => !e.isFinished);
+  }
+  draw(ctx, camera) {
+    for (const effect of this.activeEffects) {
+      const screenX = effect.x - camera.x;
+      const screenY = effect.y - camera.y;
+      if (screenX < -effect.frameWidth || screenX > camera.width || screenY < -effect.frameHeight || screenY > camera.height) {
+        continue;
+      }
+      const srcY = (effect.currentFrame + 1) * effect.frameHeight;
+      ctx.drawImage(
+        effect.sprite,
+        0,
+        srcY,
+        effect.frameWidth,
+        effect.frameHeight,
+        screenX,
+        screenY,
+        effect.frameWidth,
+        effect.frameHeight
+      );
+    }
+  }
+};
+
 // src/game.ts
 var Game = class {
   constructor() {
@@ -1578,17 +1693,28 @@ var Game = class {
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "currentCenterId", "");
     __publicField(this, "isTransitioning", false);
+    __publicField(this, "effectManager", new EffectManager());
     this.renderer = new Renderer("gameCanvas", SCREEN_WIDTH, SCREEN_HEIGHT);
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
+    this.player.onStepComplete = (gridX, gridY) => {
+      this.onPlayerStep(gridX, gridY);
+    };
   }
   async start() {
     try {
       this.currentCenterId = "MAP_PALLET_TOWN";
-      this.currentWorld = await assetLoader.loadWorldCluster(this.currentCenterId, this.renderer);
+      this.currentWorld = await assetLoader.loadWorldCluster(
+        this.currentCenterId,
+        this.renderer
+      );
       await this.player.loadSpritesheets(assetLoader);
       await this.renderer.loadAnimations(assetLoader);
+      await assetLoader.preloadSprite(
+        "grass_rustle",
+        "./graphics/field_effects/pics/tall_grass.png"
+      );
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;
       this.camera.setMapSize(mapW, mapH);
@@ -1607,9 +1733,23 @@ var Game = class {
       console.error("Game failed to start:", error);
     }
   }
+  onPlayerStep(globalGridX, globalGridY) {
+    const placedMap = this.getMapAtGrid(globalGridX, globalGridY);
+    if (!placedMap) return;
+    const behaviorId = this.getMetatileBehavior(
+      placedMap,
+      globalGridX,
+      globalGridY
+    );
+    const pixelX = globalGridX * 16;
+    const pixelY = globalGridY * 16;
+    this.player.isInTallGrass = behaviorId === MB_TALL_GRASS;
+    this.effectManager.spawnStepEffect(behaviorId, pixelX, pixelY);
+  }
   loop(timestamp) {
     const delta = timestamp - this.lastUpdateTime;
     this.lastUpdateTime = timestamp;
+    this.effectManager.update(delta);
     this.update(delta);
     this.draw();
     requestAnimationFrame((ts) => this.loop(ts));
@@ -1625,7 +1765,26 @@ var Game = class {
     this.camera.follow(this.player.x + 8, this.player.y + 8);
   }
   draw() {
-    this.renderer.render(this.camera, this.player);
+    const [playerGridX, playerGridY] = [
+      Math.round(this.player.x / 16),
+      Math.round(this.player.y / 16)
+    ];
+    const placedMap = this.getMapAtGrid(playerGridX, playerGridY);
+    let activeOverlay = null;
+    if (placedMap) {
+      const behaviorId = this.getMetatileBehavior(placedMap, playerGridX, playerGridY);
+      if (behaviorId) {
+        const overlaySpriteKey = this.effectManager.behaviorToEffect[behaviorId]?.id;
+        if (overlaySpriteKey) {
+          activeOverlay = {
+            id: overlaySpriteKey,
+            x: playerGridX * 16,
+            y: playerGridY * 16
+          };
+        }
+      }
+    }
+    this.renderer.render(this.camera, this.player, this.effectManager, activeOverlay);
   }
   async checkMapTransition() {
     if (this.isTransitioning || !this.currentWorld) return;
@@ -1642,10 +1801,17 @@ var Game = class {
     try {
       const oldMapOriginX = newMapPlaced.x * 16;
       const oldMapOriginY = newMapPlaced.y * 16;
-      const nextWorld = await assetLoader.loadWorldCluster(newCenterId, this.renderer);
-      const nextMapEntry = nextWorld.maps.find((pm) => pm.map.definition.id === newCenterId);
+      const nextWorld = await assetLoader.loadWorldCluster(
+        newCenterId,
+        this.renderer
+      );
+      const nextMapEntry = nextWorld.maps.find(
+        (pm) => pm.map.definition.id === newCenterId
+      );
       if (!nextMapEntry) {
-        console.error(`New center map ${newCenterId} not found in loaded world cluster`);
+        console.error(
+          `New center map ${newCenterId} not found in loaded world cluster`
+        );
         this.isTransitioning = false;
         return;
       }
@@ -1657,7 +1823,10 @@ var Game = class {
       this.currentWorld = nextWorld;
       this.player.x += worldShiftX;
       this.player.y += worldShiftY;
-      this.camera.setMapSize(this.currentWorld.width * 16, this.currentWorld.height * 16);
+      this.camera.setMapSize(
+        this.currentWorld.width * 16,
+        this.currentWorld.height * 16
+      );
       this.camera.follow(this.player.x + 8, this.player.y + 8);
       const nextOffscreenCanvas = this.renderer.prepareWorldCanvas(
         nextWorld,
@@ -1686,22 +1855,45 @@ var Game = class {
       return playerX >= mapPixelX && playerX < mapPixelX + mapPixelW && playerY >= mapPixelY && playerY < mapPixelY + mapPixelH;
     });
   }
+  getMapAtGrid(globalGridX, globalGridY) {
+    if (!this.currentWorld) return void 0;
+    return this.currentWorld.maps.find((pm) => {
+      return globalGridX >= pm.x && globalGridX < pm.x + pm.map.width && globalGridY >= pm.y && globalGridY < pm.y + pm.map.height;
+    });
+  }
+  getMetatileBehavior(placedMap, globalGridX, globalGridY) {
+    const gridX = globalGridX - placedMap.x;
+    const gridY = globalGridY - placedMap.y;
+    const metatileId = placedMap.map.layout[gridY][gridX].id;
+    const metatileDef = Renderer.getMetatileDef(placedMap.map, metatileId);
+    return metatileDef.behavior;
+  }
   async updateNeighborCache() {
     if (!this.currentWorld) return;
-    const centerEntry = this.currentWorld.maps.find((pm) => pm.map.definition.id === this.currentCenterId);
+    const centerEntry = this.currentWorld.maps.find(
+      (pm) => pm.map.definition.id === this.currentCenterId
+    );
     if (!centerEntry || !centerEntry.map.definition.connections) return;
-    console.log(`[Cache] Initiating background pre-loading of the neighbors of ${this.currentCenterId}...`);
+    console.log(
+      `[Cache] Initiating background pre-loading of the neighbors of ${this.currentCenterId}...`
+    );
     for (const conn of centerEntry.map.definition.connections) {
       const neighborId = conn.map;
       try {
-        const neighborCluster = await assetLoader.loadWorldCluster(neighborId, this.renderer);
+        const neighborCluster = await assetLoader.loadWorldCluster(
+          neighborId,
+          this.renderer
+        );
         neighborCluster.maps.forEach((placedMap) => {
           if (!placedMap.map.prerenderedCanvas) {
             this.renderer.prerenderMapAsync(placedMap.map)?.catch(console.error);
           }
         });
       } catch (error) {
-        console.warn(`[Cache] Failed to pre-load neighbor ${neighborId}:`, error);
+        console.warn(
+          `[Cache] Failed to pre-load neighbor ${neighborId}:`,
+          error
+        );
       }
     }
   }

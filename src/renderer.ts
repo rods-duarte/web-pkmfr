@@ -1,14 +1,16 @@
 import {
   AnimatedTileInstance,
   GameMap,
+  TerrainOverlay,
   WorldCanvas,
   WorldCluster,
 } from "../types";
-import { AssetLoader } from "./asset-loader";
+import { assetLoader, AssetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { QuadrantAnim } from "./config/animations";
 import { NUM_TILES_IN_PRIMARY } from "./constants";
 import { Drawer } from "./drawer";
+import { EffectManager } from "./effects";
 import { Player } from "./player";
 import { TileAnimator } from "./tile-animator";
 
@@ -206,7 +208,7 @@ export class Renderer {
     this.offscreenForeground = fg;
   }
 
-  public render(camera: Camera, player: Player) {
+  public render(camera: Camera, player: Player, effectManager: EffectManager, activeOverlay: TerrainOverlay | null) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
 
     // draw background
@@ -237,6 +239,21 @@ export class Renderer {
 
     this.ctx.restore();
 
+    // draw player overlay  
+    if (activeOverlay) {
+      const img = assetLoader.getSprite(activeOverlay.id);
+      const screenX = Math.floor(activeOverlay.x - camera.x);
+      const screenY = Math.floor(activeOverlay.y - camera.y);
+
+      this.ctx.drawImage(
+        img, 0, 0, 16, 16, screenX, screenY, 16, 16
+      )
+
+    }
+
+    // draw effects (e.g: grass rustle)
+    effectManager.draw(this.ctx, camera);
+
     // draw foreground
     this.ctx.drawImage(
       this.offscreenForeground,
@@ -249,6 +266,7 @@ export class Renderer {
       this.ctx.canvas.width,
       this.ctx.canvas.height,
     );
+
   }
 
   public renderCanvas(canvas: HTMLCanvasElement | HTMLCanvasElement[]) {

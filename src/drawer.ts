@@ -37,7 +37,7 @@ export class Drawer {
     }
 
     // const currentLayoutItem = map.layout[Math.floor(y / 16)][Math.floor(x / 16)];
-    this.drawMetatileInfo(fgCtx, x, y, globalMetatileID.toString());
+    // this.drawMetatileInfo(fgCtx, x, y, globalMetatileID.toString());
   }
 
   public static drawLayer(
