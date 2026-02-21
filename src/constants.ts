@@ -1,3 +1,5 @@
+import { DoorConfig } from "../types";
+
 // Configurações de Mapa e Tiles
 export const TILE_SIZE = 16;
 export const NUM_TILES_IN_PRIMARY = 640; // Numero de metatiles no tileset primário, usado para determinar a origem do metatile
@@ -15,3 +17,11 @@ export const MB_NORMAL = 0x00;
 export const MB_TALL_GRASS = 0x02;
 export const MB_PUDDLE = 0x16;
 export const MB_ICE = 0x20;
+export const MB_DOOR = 0x69;
+export const MB_WARP = 0x80;
+
+// Doors metatile IDs to animation keys
+export const DOOR_ANIM_MAP: Record<number, DoorConfig> = {
+    675: { id: 'pallet'},
+    684: { id: 'oaks_lab' }
+}

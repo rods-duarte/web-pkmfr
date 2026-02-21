@@ -1,10 +1,10 @@
-import { GameMap, PlacedMap, TerrainOverlay, WorldCluster } from "../types";
+import { Direction, DoorConfig, GameMap, PlacedMap, TerrainOverlay, WarpEvent, WorldCluster } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { InputHandler } from "./input";
 import { Player } from "./player";
 import { Renderer } from "./renderer";
-import { SCREEN_WIDTH, SCREEN_HEIGHT, MB_TALL_GRASS } from "./constants";
+import { SCREEN_WIDTH, SCREEN_HEIGHT, MB_TALL_GRASS, MB_DOOR, DOOR_ANIM_MAP } from "./constants";
 import { EffectManager } from "./effects";
 
 export class Game {
@@ -26,6 +26,9 @@ export class Game {
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
     };
+    this.player.onBump = (targetGridX, targetGridY, direction) => {
+      this.handlePlayerBump(targetGridX, targetGridY, direction);
+    }
   }
 
   public async start() {
@@ -38,10 +41,7 @@ export class Game {
       );
       await this.player.loadSpritesheets(assetLoader);
       await this.renderer.loadAnimations(assetLoader);
-      await assetLoader.preloadSprite(
-        "grass_rustle",
-        "./graphics/field_effects/pics/tall_grass.png",
-      );
+      await this.preloadGlobalAssets();
 
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;
@@ -97,11 +97,16 @@ export class Game {
   private update(delta: number) {
     this.renderer.updateAnimations(delta);
 
-    if (!this.player.isMoving) {
-      if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
-    } else {
+    if (this.isControlLocked) {
       this.player.continueMove(delta);
+    } else {
+      if (!this.player.isMoving) {
+        if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
+      } else {
+        this.player.continueMove(delta);
+      }
     }
+
     this.checkMapTransition().catch(console.error);
 
     // console.log(`[Player] Position: (${this.player.x.toFixed(2)}, ${this.player.y.toFixed(2)})`);
@@ -132,6 +137,34 @@ export class Game {
     }
 
     this.renderer.render(this.camera, this.player, this.effectManager, activeOverlay);
+  }
+
+  private async preloadGlobalAssets() {
+    console.log("[AssetLoader] Pre-loading global assets...");
+    await assetLoader.preloadSprite(
+        "grass_rustle",
+        "./graphics/field_effects/pics/tall_grass.png",
+      );
+    
+      const doorPreloadPromises = [];
+
+      const uniqueDoors = new Set<string>();
+
+      for (const key in DOOR_ANIM_MAP) {
+        const config = DOOR_ANIM_MAP[key];
+        if (config.id && !uniqueDoors.has(config.id)) {
+          uniqueDoors.add(config.id);
+          doorPreloadPromises.push(
+            assetLoader.preloadSprite(
+              config.id,
+              `./graphics/door_anims/${config.id}.png`
+            )
+          );
+        }
+      }
+
+      await Promise.all(doorPreloadPromises);
+      console.log("[AssetLoader] Global assets pre-loaded.");
   }
 
   private async checkMapTransition() {
@@ -295,4 +328,104 @@ export class Game {
       }
     }
   }
+
+  private async handlePlayerBump(targetGridX: number, targetGridY: number, direction: Direction) {
+    console.log(`[Player] Bumped into (${targetGridX}, ${targetGridY}) facing ${direction}`);
+    const placedMap = this.getMapAtGrid(targetGridX, targetGridY);
+    if (!placedMap) return;
+
+    const localX = targetGridX - placedMap.x;
+    const localY = targetGridY - placedMap.y;
+
+    const metatileId = placedMap.map.layout[localY][localX].id;
+    const behaviorId = this.getMetatileBehavior(
+      placedMap,
+      targetGridX,
+      targetGridY,
+    );
+
+
+    if (behaviorId === MB_DOOR && direction === "up") {
+      
+      const warpEvent = placedMap.map.definition.warp_events.find(we => we.x === localX && we.y === localY);
+      const doorConfig = DOOR_ANIM_MAP[metatileId];
+
+      if (warpEvent) {
+        try {
+          await this.startDoorTransition(targetGridX, targetGridY, warpEvent, doorConfig);
+        } catch (error) {
+          console.error("Error during door transition:", error);
+          this.isTransitioning = false;
+          this.isControlLocked = false;
+        }
+      }
+    }
+  }
+
+  private isControlLocked = false;
+  private async startDoorTransition(gridX: number, gridY: number, warpEvent: WarpEvent, doorConfig: DoorConfig) {
+    if (this.isTransitioning || this.isControlLocked) return;
+    this.isTransitioning = true;
+    this.isControlLocked = true;
+
+    const doorPixelX = gridX * 16;
+    const doorPixelY = gridY * 16;
+
+    this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
+    await this.delay(300);
+
+    this.player.forceMove("up");
+    await this.delay(300);
+
+    this.player.isVisible = false;
+
+    this.effectManager.clearEffects();
+    this.effectManager.spawnDoorCloseEffect(doorPixelX, doorPixelY, doorConfig);
+    await this.delay(300);
+
+    await this.renderer.fadeOut(400);
+
+    const newCluster = await assetLoader.loadWorldCluster(warpEvent.dest_map, this.renderer);
+    this.currentWorld = newCluster;
+    this.currentCenterId = warpEvent.dest_map;
+    
+    this.renderer.setWorld(newCluster, 0);
+    const destPlacedMap = newCluster.maps.find(m => m.map.definition.id === warpEvent.dest_map);
+
+    if (!destPlacedMap) {
+      console.error(`Destination map ${warpEvent.dest_map} not found in loaded cluster`);
+      return;
+    }
+
+    const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
+    const targetWarp = destPlacedMap.map.definition.warp_events[targetWarpIndex];
+
+    if (!targetWarp) {
+      console.error(`Target warp ${warpEvent.dest_warp_id} not found in destination map ${warpEvent.dest_map}`);
+      return;
+    }
+
+    const spawnGridX = targetWarp.x + destPlacedMap.x;
+    const spawnGridY = targetWarp.y + destPlacedMap.y;
+
+    this.player.x = spawnGridX * 16;
+    this.player.y = spawnGridY * 16;
+
+    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+    this.camera.follow(this.player.x + 8, this.player.y + 8);
+
+    this.player.isVisible = true;
+    await this.renderer.fadeIn(400);
+
+    this.isControlLocked = false;
+    this.isTransitioning = false;
+    this.effectManager.clearEffects();
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
 }
+
+ 

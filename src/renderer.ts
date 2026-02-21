@@ -23,6 +23,7 @@ export class Renderer {
   private offscreenBackground: HTMLCanvasElement;
   private offscreenForeground: HTMLCanvasElement;
   private activeAnimations: AnimatedTileInstance[] = [];
+  private fadeAlpha: number = 0; // 0 = totalmente transparente, 1 = totalmente opaco
 
   private canvasPool: HTMLCanvasElement[] = [];
 
@@ -229,15 +230,21 @@ export class Renderer {
     // draw active animations on top of background but below player and foreground
     this.renderActiveAnimations(camera);
 
+    
+    // draw effects (e.g: door opening) below player
+    effectManager.draw(this.ctx, camera, "below");
+
     // draw player
-    const pState = player.getState();
-
-    if (pState) {
-      this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-      Drawer.drawSprite(this.ctx, pState);
+    if (player.isVisible) {
+      const pState = player.getState();
+  
+      if (pState) {
+        this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+        Drawer.drawSprite(this.ctx, pState);
+      }
+  
+      this.ctx.restore();
     }
-
-    this.ctx.restore();
 
     // draw player overlay  
     if (activeOverlay) {
@@ -251,8 +258,8 @@ export class Renderer {
 
     }
 
-    // draw effects (e.g: grass rustle)
-    effectManager.draw(this.ctx, camera);
+    // draw effects (e.g: grass rustle) above player
+    effectManager.draw(this.ctx, camera, "above");
 
     // draw foreground
     this.ctx.drawImage(
@@ -267,6 +274,52 @@ export class Renderer {
       this.ctx.canvas.height,
     );
 
+    // draw fade effect
+    if (this.fadeAlpha > 0) {
+      this.ctx.fillStyle = `rgba(0, 0, 0, ${this.fadeAlpha})`;
+      this.ctx.fillRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
+    }
+
+  }
+
+  public fadeOut(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const start = performance.now();
+
+      const animate = (time: number) => {
+        const elapsed = time - start;
+        this.fadeAlpha = Math.min(elapsed / ms, 1);
+
+        if (elapsed < ms) {
+          requestAnimationFrame(animate);
+        } else {
+          this.fadeAlpha = 1;
+          resolve();
+        }
+      };
+
+      requestAnimationFrame(animate);
+    });
+  }
+
+  public fadeIn(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const start = performance.now();
+
+      const animate = (time: number) => {
+        const elapsed = time - start;
+        this.fadeAlpha = 1 - Math.min(elapsed / ms, 1);
+
+        if (elapsed < ms) {
+          requestAnimationFrame(animate);
+        } else {
+          this.fadeAlpha = 0;
+          resolve();
+        }
+      };
+
+      requestAnimationFrame(animate);
+    });
   }
 
   public renderCanvas(canvas: HTMLCanvasElement | HTMLCanvasElement[]) {

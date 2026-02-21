@@ -12,9 +12,11 @@ export class Player {
     width = 16;
     height = 16;
     isMoving = false;
+    isVisible = true;
     animator: CharAnimator;
     isInTallGrass: boolean = false;
     onStepComplete?: (gridX: number, gridY: number) => void; 
+    onBump?: (targetGridX: number, targetGridY: number, direction: Direction) => void;
 
     private moveDir: Direction | null = null;
     private facingDir: Direction = "down";
@@ -53,12 +55,79 @@ export class Player {
             if (dir === "left") nextX -= TILE_SIZE;
             if (dir === "right") nextX += TILE_SIZE;
 
+            const targetGridX = Math.round(nextX / TILE_SIZE);
+            const targetGridY = Math.round(nextY / TILE_SIZE);
+
             if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
                 this.startMove(dir);
             } else {
                 //TODO tocar som de batida
                 //TODO animação de batida 
+
+                if (this.onBump) {
+                    this.onBump(targetGridX, targetGridY, dir);
+                }
             }
+        }
+    }
+
+    public continueMove(dt: number) {
+        const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+        const speed = isRunning ? RUN_SPEED : WALK_SPEED;
+
+        switch (this.moveDir) {
+            case "up": this.y -= speed; break;
+            case "down": this.y += speed; break;
+            case "left": this.x -= speed; break;
+            case "right": this.x += speed; break;
+        }
+        this.moveProgress += speed;
+
+        this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
+
+        if (this.moveProgress >= TILE_SIZE) {
+            this.isMoving = false;
+            this.moveDir = null;
+            this.snapToGrid();
+            this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+
+            if (this.onStepComplete) {
+                const currentGridX = Math.floor(this.x / TILE_SIZE);
+                const currentGridY = Math.floor(this.y / TILE_SIZE);
+                this.onStepComplete(currentGridX, currentGridY);
+            }
+        }
+    }
+
+    public forceMove(dir: Direction) {
+        this.moveDir = dir;
+        this.facingDir = dir;
+        this.isMoving = true;
+        this.moveProgress = 0;
+        this.animator.onNewTile();
+    }
+
+    public async loadSpritesheets(assetLoader: AssetLoader) {
+        this.defaultSpritesheet = await assetLoader.loadSpriteSheet(this.defaultSpritesheetPath);
+        this.runningSpritesheet = await assetLoader.loadSpriteSheet(this.runningSpritesheetPath);
+    }
+
+    public getState(): EntityState | null {
+        const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+        const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
+        const { sx, sy, flip } = this.animator.getFrame();
+
+        if (!spriteSheet) return null;
+
+        return {
+            image: spriteSheet,
+            sx,
+            sy,
+            x: this.x,
+            y: this.y - 16, // ajuste para alinhar os pés do personagem com o chão
+            width: 16,
+            height: 32,
+            flip
         }
     }
 
@@ -125,58 +194,6 @@ export class Player {
         this.moveProgress = 0;
 
         this.animator.onNewTile();
-    }
-
-    public continueMove(dt: number) {
-        const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
-        const speed = isRunning ? RUN_SPEED : WALK_SPEED;
-
-        switch (this.moveDir) {
-            case "up": this.y -= speed; break;
-            case "down": this.y += speed; break;
-            case "left": this.x -= speed; break;
-            case "right": this.x += speed; break;
-        }
-        this.moveProgress += speed;
-
-        this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
-
-        if (this.moveProgress >= TILE_SIZE) {
-            this.isMoving = false;
-            this.moveDir = null;
-            this.snapToGrid();
-            this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
-
-            if (this.onStepComplete) {
-                const currentGridX = Math.floor(this.x / TILE_SIZE);
-                const currentGridY = Math.floor(this.y / TILE_SIZE);
-                this.onStepComplete(currentGridX, currentGridY);
-            }
-        }
-    }
-
-    public async loadSpritesheets(assetLoader: AssetLoader) {
-        this.defaultSpritesheet = await assetLoader.loadSpriteSheet(this.defaultSpritesheetPath);
-        this.runningSpritesheet = await assetLoader.loadSpriteSheet(this.runningSpritesheetPath);
-    }
-
-    public getState(): EntityState | null {
-        const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
-        const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
-        const { sx, sy, flip } = this.animator.getFrame();
-
-        if (!spriteSheet) return null;
-
-        return {
-            image: spriteSheet,
-            sx,
-            sy,
-            x: this.x,
-            y: this.y - 16, // ajuste para alinhar os pés do personagem com o chão
-            width: 16,
-            height: 32,
-            flip
-        }
     }
 
     private snapToGrid() {

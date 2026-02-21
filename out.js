@@ -468,6 +468,11 @@ var SCREEN_HEIGHT = 160;
 var WALK_SPEED = 1;
 var RUN_SPEED = 2;
 var MB_TALL_GRASS = 2;
+var MB_DOOR = 105;
+var DOOR_ANIM_MAP = {
+  675: { id: "pallet" },
+  684: { id: "oaks_lab" }
+};
 
 // src/sprite-animator.ts
 var CharAnimator = class {
@@ -1117,6 +1122,8 @@ var Renderer = class {
     __publicField(this, "offscreenBackground");
     __publicField(this, "offscreenForeground");
     __publicField(this, "activeAnimations", []);
+    __publicField(this, "fadeAlpha", 0);
+    // 0 = totalmente transparente, 1 = totalmente opaco
     __publicField(this, "canvasPool", []);
     const canvas = document.getElementById(canvasId);
     canvas.width = width;
@@ -1277,12 +1284,15 @@ var Renderer = class {
     );
     this.ctx.save();
     this.renderActiveAnimations(camera);
-    const pState = player.getState();
-    if (pState) {
-      this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-      Drawer.drawSprite(this.ctx, pState);
+    effectManager.draw(this.ctx, camera, "below");
+    if (player.isVisible) {
+      const pState = player.getState();
+      if (pState) {
+        this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+        Drawer.drawSprite(this.ctx, pState);
+      }
+      this.ctx.restore();
     }
-    this.ctx.restore();
     if (activeOverlay) {
       const img = assetLoader.getSprite(activeOverlay.id);
       const screenX = Math.floor(activeOverlay.x - camera.x);
@@ -1299,7 +1309,7 @@ var Renderer = class {
         16
       );
     }
-    effectManager.draw(this.ctx, camera);
+    effectManager.draw(this.ctx, camera, "above");
     this.ctx.drawImage(
       this.offscreenForeground,
       camera.x,
@@ -1311,6 +1321,42 @@ var Renderer = class {
       this.ctx.canvas.width,
       this.ctx.canvas.height
     );
+    if (this.fadeAlpha > 0) {
+      this.ctx.fillStyle = `rgba(0, 0, 0, ${this.fadeAlpha})`;
+      this.ctx.fillRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
+    }
+  }
+  fadeOut(ms) {
+    return new Promise((resolve) => {
+      const start = performance.now();
+      const animate = (time) => {
+        const elapsed = time - start;
+        this.fadeAlpha = Math.min(elapsed / ms, 1);
+        if (elapsed < ms) {
+          requestAnimationFrame(animate);
+        } else {
+          this.fadeAlpha = 1;
+          resolve();
+        }
+      };
+      requestAnimationFrame(animate);
+    });
+  }
+  fadeIn(ms) {
+    return new Promise((resolve) => {
+      const start = performance.now();
+      const animate = (time) => {
+        const elapsed = time - start;
+        this.fadeAlpha = 1 - Math.min(elapsed / ms, 1);
+        if (elapsed < ms) {
+          requestAnimationFrame(animate);
+        } else {
+          this.fadeAlpha = 0;
+          resolve();
+        }
+      };
+      requestAnimationFrame(animate);
+    });
   }
   renderCanvas(canvas) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
@@ -1472,9 +1518,11 @@ var Player = class {
     __publicField(this, "width", 16);
     __publicField(this, "height", 16);
     __publicField(this, "isMoving", false);
+    __publicField(this, "isVisible", true);
     __publicField(this, "animator");
     __publicField(this, "isInTallGrass", false);
     __publicField(this, "onStepComplete");
+    __publicField(this, "onBump");
     __publicField(this, "moveDir", null);
     __publicField(this, "facingDir", "down");
     __publicField(this, "moveProgress", 0);
@@ -1501,11 +1549,75 @@ var Player = class {
       if (dir === "down") nextY += TILE_SIZE;
       if (dir === "left") nextX -= TILE_SIZE;
       if (dir === "right") nextX += TILE_SIZE;
+      const targetGridX = Math.round(nextX / TILE_SIZE);
+      const targetGridY = Math.round(nextY / TILE_SIZE);
       if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
         this.startMove(dir);
       } else {
+        if (this.onBump) {
+          this.onBump(targetGridX, targetGridY, dir);
+        }
       }
     }
+  }
+  continueMove(dt) {
+    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+    const speed = isRunning ? RUN_SPEED : WALK_SPEED;
+    switch (this.moveDir) {
+      case "up":
+        this.y -= speed;
+        break;
+      case "down":
+        this.y += speed;
+        break;
+      case "left":
+        this.x -= speed;
+        break;
+      case "right":
+        this.x += speed;
+        break;
+    }
+    this.moveProgress += speed;
+    this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
+    if (this.moveProgress >= TILE_SIZE) {
+      this.isMoving = false;
+      this.moveDir = null;
+      this.snapToGrid();
+      this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+      if (this.onStepComplete) {
+        const currentGridX = Math.floor(this.x / TILE_SIZE);
+        const currentGridY = Math.floor(this.y / TILE_SIZE);
+        this.onStepComplete(currentGridX, currentGridY);
+      }
+    }
+  }
+  forceMove(dir) {
+    this.moveDir = dir;
+    this.facingDir = dir;
+    this.isMoving = true;
+    this.moveProgress = 0;
+    this.animator.onNewTile();
+  }
+  async loadSpritesheets(assetLoader2) {
+    this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(this.defaultSpritesheetPath);
+    this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
+  }
+  getState() {
+    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+    const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
+    const { sx, sy, flip } = this.animator.getFrame();
+    if (!spriteSheet) return null;
+    return {
+      image: spriteSheet,
+      sx,
+      sy,
+      x: this.x,
+      y: this.y - 16,
+      // ajuste para alinhar os pés do personagem com o chão
+      width: 16,
+      height: 32,
+      flip
+    };
   }
   canMoveInWorld(worldCluster, targetGlobalX, targetGlobalY) {
     const targetMap = this.getMapForPosition(worldCluster, targetGlobalX, targetGlobalY);
@@ -1550,58 +1662,6 @@ var Player = class {
     this.moveProgress = 0;
     this.animator.onNewTile();
   }
-  continueMove(dt) {
-    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
-    const speed = isRunning ? RUN_SPEED : WALK_SPEED;
-    switch (this.moveDir) {
-      case "up":
-        this.y -= speed;
-        break;
-      case "down":
-        this.y += speed;
-        break;
-      case "left":
-        this.x -= speed;
-        break;
-      case "right":
-        this.x += speed;
-        break;
-    }
-    this.moveProgress += speed;
-    this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
-    if (this.moveProgress >= TILE_SIZE) {
-      this.isMoving = false;
-      this.moveDir = null;
-      this.snapToGrid();
-      this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
-      if (this.onStepComplete) {
-        const currentGridX = Math.floor(this.x / TILE_SIZE);
-        const currentGridY = Math.floor(this.y / TILE_SIZE);
-        this.onStepComplete(currentGridX, currentGridY);
-      }
-    }
-  }
-  async loadSpritesheets(assetLoader2) {
-    this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(this.defaultSpritesheetPath);
-    this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
-  }
-  getState() {
-    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
-    const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
-    const { sx, sy, flip } = this.animator.getFrame();
-    if (!spriteSheet) return null;
-    return {
-      image: spriteSheet,
-      sx,
-      sy,
-      x: this.x,
-      y: this.y - 16,
-      // ajuste para alinhar os pés do personagem com o chão
-      width: 16,
-      height: 32,
-      flip
-    };
-  }
   snapToGrid() {
     this.x = Math.round(this.x / TILE_SIZE) * TILE_SIZE;
     this.y = Math.round(this.y / TILE_SIZE) * TILE_SIZE;
@@ -1618,14 +1678,27 @@ var EffectManager = class {
         frameWidth: 16,
         frameHeight: 16,
         totalFrames: 4,
-        durationPerFrameMs: 100
+        durationPerFrameMs: 100,
+        frameOffsetY: 1,
+        layer: "above"
       }
+    });
+    __publicField(this, "BASE_DOOR_CONFIG", {
+      frameWidth: 16,
+      frameHeight: 16,
+      totalFrames: 3,
+      durationPerFrameMs: 100,
+      holdLastFrame: true,
+      frameOffsetY: 0,
+      yDrawOffset: 0,
+      layer: "below"
     });
   }
   spawnEffect(effect) {
     this.activeEffects.push({
       ...effect,
-      currentFrame: 0,
+      currentFrame: effect.currentFrame ?? 0,
+      layer: effect.layer ?? "above",
       elapsedMs: 0,
       isFinished: false
     });
@@ -1646,27 +1719,83 @@ var EffectManager = class {
       y: pixelY
     });
   }
+  spawnDoorOpenEffect(x, y, config) {
+    const img = assetLoader.getSprite(config.id);
+    if (!img) {
+      console.warn(
+        `Sprite para efeito de porta "${config.id}" n\xE3o encontrado.`
+      );
+      return;
+    }
+    this.spawnEffect({
+      ...this.BASE_DOOR_CONFIG,
+      ...config,
+      sprite: img,
+      x,
+      y
+    });
+  }
+  spawnDoorCloseEffect(x, y, config) {
+    const img = assetLoader.getSprite(config.id);
+    if (!img) {
+      console.warn(
+        `Sprite para efeito de porta "${config.id}" n\xE3o encontrado.`
+      );
+      return;
+    }
+    this.spawnEffect({
+      ...this.BASE_DOOR_CONFIG,
+      ...config,
+      sprite: img,
+      x,
+      y,
+      reverse: true,
+      holdLastFrame: false,
+      currentFrame: this.BASE_DOOR_CONFIG.totalFrames - 1,
+      layer: "above"
+    });
+  }
+  clearEffects() {
+    this.activeEffects = [];
+  }
+  /**
+   * Atualiza os efeitos, avançando os frames conforme o tempo decorrido.
+   * @param delta Tempo em milissegundos desde a última atualização.
+   */
   update(delta) {
     for (const effect of this.activeEffects) {
+      if (effect.isFinished) continue;
       effect.elapsedMs += delta;
       if (effect.elapsedMs >= effect.durationPerFrameMs) {
         effect.elapsedMs -= effect.durationPerFrameMs;
-        effect.currentFrame++;
-        if (effect.currentFrame >= effect.totalFrames) {
-          effect.isFinished = true;
+        if (effect.reverse) {
+          if (effect.currentFrame > 0) {
+            effect.currentFrame--;
+          } else if (!effect.holdLastFrame) {
+            effect.isFinished = true;
+          }
+        } else {
+          if (effect.currentFrame < effect.totalFrames - 1) {
+            effect.currentFrame++;
+          } else if (!effect.holdLastFrame) {
+            effect.isFinished = true;
+          }
         }
       }
     }
     this.activeEffects = this.activeEffects.filter((e) => !e.isFinished);
   }
-  draw(ctx, camera) {
+  draw(ctx, camera, targetLayer) {
     for (const effect of this.activeEffects) {
+      if (effect.layer !== targetLayer) continue;
+      const drawY = effect.y + (effect.yDrawOffset || 0);
       const screenX = effect.x - camera.x;
-      const screenY = effect.y - camera.y;
+      const screenY = drawY - camera.y;
       if (screenX < -effect.frameWidth || screenX > camera.width || screenY < -effect.frameHeight || screenY > camera.height) {
         continue;
       }
-      const srcY = (effect.currentFrame + 1) * effect.frameHeight;
+      const offsetY = effect.frameOffsetY || 0;
+      const srcY = (effect.currentFrame + offsetY) * effect.frameHeight;
       ctx.drawImage(
         effect.sprite,
         0,
@@ -1694,12 +1823,16 @@ var Game = class {
     __publicField(this, "currentCenterId", "");
     __publicField(this, "isTransitioning", false);
     __publicField(this, "effectManager", new EffectManager());
+    __publicField(this, "isControlLocked", false);
     this.renderer = new Renderer("gameCanvas", SCREEN_WIDTH, SCREEN_HEIGHT);
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
+    };
+    this.player.onBump = (targetGridX, targetGridY, direction) => {
+      this.handlePlayerBump(targetGridX, targetGridY, direction);
     };
   }
   async start() {
@@ -1711,10 +1844,7 @@ var Game = class {
       );
       await this.player.loadSpritesheets(assetLoader);
       await this.renderer.loadAnimations(assetLoader);
-      await assetLoader.preloadSprite(
-        "grass_rustle",
-        "./graphics/field_effects/pics/tall_grass.png"
-      );
+      await this.preloadGlobalAssets();
       const mapW = this.currentWorld.width * 16;
       const mapH = this.currentWorld.height * 16;
       this.camera.setMapSize(mapW, mapH);
@@ -1756,10 +1886,14 @@ var Game = class {
   }
   update(delta) {
     this.renderer.updateAnimations(delta);
-    if (!this.player.isMoving) {
-      if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
-    } else {
+    if (this.isControlLocked) {
       this.player.continueMove(delta);
+    } else {
+      if (!this.player.isMoving) {
+        if (this.currentWorld) this.player.tryStartMove(this.currentWorld);
+      } else {
+        this.player.continueMove(delta);
+      }
     }
     this.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
@@ -1785,6 +1919,29 @@ var Game = class {
       }
     }
     this.renderer.render(this.camera, this.player, this.effectManager, activeOverlay);
+  }
+  async preloadGlobalAssets() {
+    console.log("[AssetLoader] Pre-loading global assets...");
+    await assetLoader.preloadSprite(
+      "grass_rustle",
+      "./graphics/field_effects/pics/tall_grass.png"
+    );
+    const doorPreloadPromises = [];
+    const uniqueDoors = /* @__PURE__ */ new Set();
+    for (const key in DOOR_ANIM_MAP) {
+      const config = DOOR_ANIM_MAP[key];
+      if (config.id && !uniqueDoors.has(config.id)) {
+        uniqueDoors.add(config.id);
+        doorPreloadPromises.push(
+          assetLoader.preloadSprite(
+            config.id,
+            `./graphics/door_anims/${config.id}.png`
+          )
+        );
+      }
+    }
+    await Promise.all(doorPreloadPromises);
+    console.log("[AssetLoader] Global assets pre-loaded.");
   }
   async checkMapTransition() {
     if (this.isTransitioning || !this.currentWorld) return;
@@ -1896,6 +2053,77 @@ var Game = class {
         );
       }
     }
+  }
+  async handlePlayerBump(targetGridX, targetGridY, direction) {
+    console.log(`[Player] Bumped into (${targetGridX}, ${targetGridY}) facing ${direction}`);
+    const placedMap = this.getMapAtGrid(targetGridX, targetGridY);
+    if (!placedMap) return;
+    const localX = targetGridX - placedMap.x;
+    const localY = targetGridY - placedMap.y;
+    const metatileId = placedMap.map.layout[localY][localX].id;
+    const behaviorId = this.getMetatileBehavior(
+      placedMap,
+      targetGridX,
+      targetGridY
+    );
+    if (behaviorId === MB_DOOR && direction === "up") {
+      const warpEvent = placedMap.map.definition.warp_events.find((we) => we.x === localX && we.y === localY);
+      const doorConfig = DOOR_ANIM_MAP[metatileId];
+      if (warpEvent) {
+        try {
+          await this.startDoorTransition(targetGridX, targetGridY, warpEvent, doorConfig);
+        } catch (error) {
+          console.error("Error during door transition:", error);
+          this.isTransitioning = false;
+          this.isControlLocked = false;
+        }
+      }
+    }
+  }
+  async startDoorTransition(gridX, gridY, warpEvent, doorConfig) {
+    if (this.isTransitioning || this.isControlLocked) return;
+    this.isTransitioning = true;
+    this.isControlLocked = true;
+    const doorPixelX = gridX * 16;
+    const doorPixelY = gridY * 16;
+    this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
+    await this.delay(300);
+    this.player.forceMove("up");
+    await this.delay(300);
+    this.player.isVisible = false;
+    this.effectManager.clearEffects();
+    this.effectManager.spawnDoorCloseEffect(doorPixelX, doorPixelY, doorConfig);
+    await this.delay(300);
+    await this.renderer.fadeOut(400);
+    const newCluster = await assetLoader.loadWorldCluster(warpEvent.dest_map, this.renderer);
+    this.currentWorld = newCluster;
+    this.currentCenterId = warpEvent.dest_map;
+    this.renderer.setWorld(newCluster, 0);
+    const destPlacedMap = newCluster.maps.find((m) => m.map.definition.id === warpEvent.dest_map);
+    if (!destPlacedMap) {
+      console.error(`Destination map ${warpEvent.dest_map} not found in loaded cluster`);
+      return;
+    }
+    const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
+    const targetWarp = destPlacedMap.map.definition.warp_events[targetWarpIndex];
+    if (!targetWarp) {
+      console.error(`Target warp ${warpEvent.dest_warp_id} not found in destination map ${warpEvent.dest_map}`);
+      return;
+    }
+    const spawnGridX = targetWarp.x + destPlacedMap.x;
+    const spawnGridY = targetWarp.y + destPlacedMap.y;
+    this.player.x = spawnGridX * 16;
+    this.player.y = spawnGridY * 16;
+    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+    this.camera.follow(this.player.x + 8, this.player.y + 8);
+    this.player.isVisible = true;
+    await this.renderer.fadeIn(400);
+    this.isControlLocked = false;
+    this.isTransitioning = false;
+    this.effectManager.clearEffects();
+  }
+  delay(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 };
 
