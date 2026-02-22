@@ -1,19 +1,11 @@
-import { DoorConfig, VisualEffect } from "../types";
+import { VisualEffect, VisualEffectConfig } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { MB_TALL_GRASS } from "./constants";
 
-type VisualEffectInput = Omit<
-  VisualEffect,
-  "elapsedMs" | "isFinished" | "x" | "y" | "sprite" | "currentFrame"
-> & {
-  currentFrame?: VisualEffect["currentFrame"];
-  layer?: "below" | "above"
-};
-
 export class EffectManager {
   private activeEffects: VisualEffect[] = [];
-  public behaviorToEffect: Record<string, VisualEffectInput> = {
+  public behaviorToEffect: Record<string, VisualEffectConfig> = {
     [MB_TALL_GRASS]: {
       id: "grass_rustle",
       frameWidth: 16,
@@ -25,7 +17,7 @@ export class EffectManager {
     },
   };
 
-  private BASE_DOOR_CONFIG: Omit<VisualEffectInput, "id"> = {
+  public BASE_DOOR_CONFIG: Omit<VisualEffectConfig, "id"> = {
     frameWidth: 16,
     frameHeight: 16,
     totalFrames: 3,
@@ -37,19 +29,25 @@ export class EffectManager {
   };
 
   public spawnEffect(
-    effect: VisualEffectInput & {
+    effect: VisualEffectConfig & {
       x: number;
       y: number;
       sprite: HTMLImageElement;
+      reverse?: boolean;
+      currentFrame?: number; 
     },
   ) {
     this.activeEffects.push({
+      frameWidth: 16, // Fallbacks de segurança caso algo venha vazio
+      frameHeight: 16,
+      totalFrames: 1,
+      durationPerFrameMs: 100,
       ...effect,
       currentFrame: effect.currentFrame ?? 0,
       layer: effect.layer ?? "above",
       elapsedMs: 0,
       isFinished: false,
-    });
+    } as VisualEffect);
   }
 
   public spawnStepEffect(behaviorId: number, pixelX: number, pixelY: number) {
@@ -73,7 +71,7 @@ export class EffectManager {
     });
   }
 
-  public spawnDoorOpenEffect(x: number, y: number, config: DoorConfig) {
+  public spawnDoorOpenEffect(x: number, y: number, config: VisualEffectConfig) {
     const img = assetLoader.getSprite(config.id);
     if (!img) {
       console.warn(
@@ -91,7 +89,11 @@ export class EffectManager {
     });
   }
 
-  public spawnDoorCloseEffect(x: number, y: number, config: DoorConfig) {
+  public spawnDoorCloseEffect(
+    x: number,
+    y: number,
+    config: Partial<VisualEffect> & { id: string },
+  ) {
     const img = assetLoader.getSprite(config.id);
     if (!img) {
       console.warn(
@@ -99,6 +101,8 @@ export class EffectManager {
       );
       return;
     }
+
+    const safeTotalFrames = config.totalFrames ?? this.BASE_DOOR_CONFIG.totalFrames ?? 3;
 
     this.spawnEffect({
       ...this.BASE_DOOR_CONFIG,
@@ -108,8 +112,8 @@ export class EffectManager {
       y: y,
       reverse: true,
       holdLastFrame: false,
-      currentFrame: this.BASE_DOOR_CONFIG.totalFrames - 1,
-      layer: "above",
+      currentFrame: safeTotalFrames - 1,
+      layer: "below",
     });
   }
 
@@ -149,9 +153,12 @@ export class EffectManager {
     this.activeEffects = this.activeEffects.filter((e) => !e.isFinished);
   }
 
-  public draw(ctx: CanvasRenderingContext2D, camera: Camera, targetLayer: "below" | "above") {
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    camera: Camera,
+    targetLayer: "below" | "above",
+  ) {
     for (const effect of this.activeEffects) {
-
       if (effect.layer !== targetLayer) continue;
 
       const drawY = effect.y + (effect.yDrawOffset || 0);

@@ -468,6 +468,10 @@ var SCREEN_HEIGHT = 160;
 var WALK_SPEED = 1;
 var RUN_SPEED = 2;
 var MB_TALL_GRASS = 2;
+var MB_EAST_ARROW_WARP = 98;
+var MB_WEST_ARROW_WARP = 99;
+var MB_NORTH_ARROW_WARP = 100;
+var MB_SOUTH_ARROW_WARP = 101;
 var MB_DOOR = 105;
 var DOOR_ANIM_MAP = {
   675: { id: "pallet" },
@@ -1133,9 +1137,15 @@ var Renderer = class {
     this.offscreenBackground = document.createElement("canvas");
     this.offscreenForeground = document.createElement("canvas");
   }
-  setWorld(cluster, delta) {
+  setWorld(cluster, delta, camera) {
     console.log("[Renderer] Setting world cluster...");
-    const { bg, fg } = this.prepareWorldCanvas(cluster, delta);
+    const { bg, fg } = this.prepareWorldCanvas(cluster, delta, camera);
+    if (this.offscreenBackground) {
+      this.releaseCanvas(this.offscreenBackground);
+    }
+    if (this.offscreenForeground) {
+      this.releaseCanvas(this.offscreenForeground);
+    }
     this.offscreenBackground = bg;
     this.offscreenForeground = fg;
   }
@@ -1493,6 +1503,27 @@ var Physics = class {
   static isTileSolid(behavior) {
     return this.BEHAVIORS.includes(behavior);
   }
+  static getArrowWarpDirection(behavior) {
+    switch (behavior) {
+      case MB_EAST_ARROW_WARP:
+        return "right";
+      // MB_EAST_ARROW_WARP
+      case MB_WEST_ARROW_WARP:
+        return "left";
+      // MB_WEST_ARROW_WARP
+      case MB_NORTH_ARROW_WARP:
+        return "up";
+      // MB_NORTH_ARROW_WARP
+      case MB_SOUTH_ARROW_WARP:
+        return "down";
+      // MB_SOUTH_ARROW_WARP
+      default:
+        return null;
+    }
+  }
+  static isDoorWarp(behavior) {
+    return behavior === MB_DOOR;
+  }
 };
 __publicField(Physics, "BEHAVIORS", [
   1,
@@ -1696,6 +1727,11 @@ var EffectManager = class {
   }
   spawnEffect(effect) {
     this.activeEffects.push({
+      frameWidth: 16,
+      // Fallbacks de segurança caso algo venha vazio
+      frameHeight: 16,
+      totalFrames: 1,
+      durationPerFrameMs: 100,
       ...effect,
       currentFrame: effect.currentFrame ?? 0,
       layer: effect.layer ?? "above",
@@ -1743,6 +1779,7 @@ var EffectManager = class {
       );
       return;
     }
+    const safeTotalFrames = config.totalFrames ?? this.BASE_DOOR_CONFIG.totalFrames ?? 3;
     this.spawnEffect({
       ...this.BASE_DOOR_CONFIG,
       ...config,
@@ -1751,8 +1788,8 @@ var EffectManager = class {
       y,
       reverse: true,
       holdLastFrame: false,
-      currentFrame: this.BASE_DOOR_CONFIG.totalFrames - 1,
-      layer: "above"
+      currentFrame: safeTotalFrames - 1,
+      layer: "below"
     });
   }
   clearEffects() {
@@ -1822,8 +1859,8 @@ var Game = class {
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "currentCenterId", "");
     __publicField(this, "isTransitioning", false);
-    __publicField(this, "effectManager", new EffectManager());
     __publicField(this, "isControlLocked", false);
+    __publicField(this, "effectManager", new EffectManager());
     this.renderer = new Renderer("gameCanvas", SCREEN_WIDTH, SCREEN_HEIGHT);
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -1906,7 +1943,11 @@ var Game = class {
     const placedMap = this.getMapAtGrid(playerGridX, playerGridY);
     let activeOverlay = null;
     if (placedMap) {
-      const behaviorId = this.getMetatileBehavior(placedMap, playerGridX, playerGridY);
+      const behaviorId = this.getMetatileBehavior(
+        placedMap,
+        playerGridX,
+        playerGridY
+      );
       if (behaviorId) {
         const overlaySpriteKey = this.effectManager.behaviorToEffect[behaviorId]?.id;
         if (overlaySpriteKey) {
@@ -1918,7 +1959,12 @@ var Game = class {
         }
       }
     }
-    this.renderer.render(this.camera, this.player, this.effectManager, activeOverlay);
+    this.renderer.render(
+      this.camera,
+      this.player,
+      this.effectManager,
+      activeOverlay
+    );
   }
   async preloadGlobalAssets() {
     console.log("[AssetLoader] Pre-loading global assets...");
@@ -2055,25 +2101,62 @@ var Game = class {
     }
   }
   async handlePlayerBump(targetGridX, targetGridY, direction) {
-    console.log(`[Player] Bumped into (${targetGridX}, ${targetGridY}) facing ${direction}`);
-    const placedMap = this.getMapAtGrid(targetGridX, targetGridY);
-    if (!placedMap) return;
-    const localX = targetGridX - placedMap.x;
-    const localY = targetGridY - placedMap.y;
-    const metatileId = placedMap.map.layout[localY][localX].id;
-    const behaviorId = this.getMetatileBehavior(
-      placedMap,
+    console.log(
+      `[Player] Bumped into (${targetGridX}, ${targetGridY}) facing ${direction}`
+    );
+    const currentGridX = Math.round(this.player.x / 16);
+    const currentGridY = Math.round(this.player.y / 16);
+    const placedMap = this.getMapAtGrid(currentGridX, currentGridY);
+    if (placedMap) {
+      const currentBehaviorId = this.getMetatileBehavior(
+        placedMap,
+        currentGridX,
+        currentGridY
+      );
+      const expectedExitDir = Physics.getArrowWarpDirection(currentBehaviorId);
+      if (expectedExitDir && expectedExitDir === direction) {
+        const localX = currentGridX - placedMap.x;
+        const localY = currentGridY - placedMap.y;
+        const exitWarpEvent = placedMap.map.definition.warp_events.find(
+          (we) => we.x === localX && we.y === localY
+        );
+        if (exitWarpEvent) {
+          try {
+            await this.startExitTransition(exitWarpEvent);
+          } catch (error) {
+            console.error("Failed to start exit transition:", error);
+            this.isTransitioning = false;
+            this.isControlLocked = false;
+          }
+          return;
+        }
+      }
+    }
+    const targetPlacedMap = this.getMapAtGrid(targetGridX, targetGridY);
+    if (!targetPlacedMap) return;
+    const targetBehaviorId = this.getMetatileBehavior(
+      targetPlacedMap,
       targetGridX,
       targetGridY
     );
-    if (behaviorId === MB_DOOR && direction === "up") {
-      const warpEvent = placedMap.map.definition.warp_events.find((we) => we.x === localX && we.y === localY);
-      const doorConfig = DOOR_ANIM_MAP[metatileId];
-      if (warpEvent) {
+    if (Physics.isDoorWarp(targetBehaviorId) && direction === "up") {
+      const targetLocalX = targetGridX - targetPlacedMap.x;
+      const targetLocalY = targetGridY - targetPlacedMap.y;
+      const enterWarpEvent = targetPlacedMap.map.definition.warp_events?.find(
+        (we) => we.x === targetLocalX && we.y === targetLocalY
+      );
+      if (enterWarpEvent) {
+        const metatileId = targetPlacedMap.map.layout[targetLocalY][targetLocalX].id;
+        const doorConfig = DOOR_ANIM_MAP[metatileId];
         try {
-          await this.startDoorTransition(targetGridX, targetGridY, warpEvent, doorConfig);
+          await this.startDoorTransition(
+            targetGridX,
+            targetGridY,
+            enterWarpEvent,
+            doorConfig
+          );
         } catch (error) {
-          console.error("Error during door transition:", error);
+          console.error("Error during entrance transition:", error);
           this.isTransitioning = false;
           this.isControlLocked = false;
         }
@@ -2087,27 +2170,36 @@ var Game = class {
     const doorPixelX = gridX * 16;
     const doorPixelY = gridY * 16;
     this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
-    await this.delay(300);
+    await this.delay(doorConfig.totalFrames * doorConfig.durationPerFrameMs);
     this.player.forceMove("up");
     await this.delay(300);
     this.player.isVisible = false;
     this.effectManager.clearEffects();
     this.effectManager.spawnDoorCloseEffect(doorPixelX, doorPixelY, doorConfig);
-    await this.delay(300);
+    await this.delay(doorConfig.totalFrames * doorConfig.durationPerFrameMs);
     await this.renderer.fadeOut(400);
-    const newCluster = await assetLoader.loadWorldCluster(warpEvent.dest_map, this.renderer);
+    const newCluster = await assetLoader.loadWorldCluster(
+      warpEvent.dest_map,
+      this.renderer
+    );
     this.currentWorld = newCluster;
     this.currentCenterId = warpEvent.dest_map;
     this.renderer.setWorld(newCluster, 0);
-    const destPlacedMap = newCluster.maps.find((m) => m.map.definition.id === warpEvent.dest_map);
+    const destPlacedMap = newCluster.maps.find(
+      (m) => m.map.definition.id === warpEvent.dest_map
+    );
     if (!destPlacedMap) {
-      console.error(`Destination map ${warpEvent.dest_map} not found in loaded cluster`);
+      console.error(
+        `Destination map ${warpEvent.dest_map} not found in loaded cluster`
+      );
       return;
     }
     const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
     const targetWarp = destPlacedMap.map.definition.warp_events[targetWarpIndex];
     if (!targetWarp) {
-      console.error(`Target warp ${warpEvent.dest_warp_id} not found in destination map ${warpEvent.dest_map}`);
+      console.error(
+        `Target warp ${warpEvent.dest_warp_id} not found in destination map ${warpEvent.dest_map}`
+      );
       return;
     }
     const spawnGridX = targetWarp.x + destPlacedMap.x;
@@ -2121,6 +2213,67 @@ var Game = class {
     this.isControlLocked = false;
     this.isTransitioning = false;
     this.effectManager.clearEffects();
+  }
+  async startExitTransition(warpEvent) {
+    if (this.isTransitioning || this.isControlLocked) return;
+    this.isTransitioning = true;
+    this.isControlLocked = true;
+    await this.renderer.fadeOut(400);
+    const newCluster = await assetLoader.loadWorldCluster(
+      warpEvent.dest_map,
+      this.renderer
+    );
+    this.currentWorld = newCluster;
+    this.currentCenterId = warpEvent.dest_map;
+    this.renderer.setWorld(newCluster, 0, this.camera);
+    const destPlacedMap = newCluster.maps.find((pm) => pm.map.definition.id === warpEvent.dest_map);
+    if (!destPlacedMap) {
+      console.error(
+        `Destination map ${warpEvent.dest_map} not found in loaded cluster`
+      );
+      this.isTransitioning = false;
+      this.isControlLocked = false;
+      return;
+    }
+    const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
+    const targetWarp = destPlacedMap.map.definition.warp_events[targetWarpIndex];
+    if (!targetWarp) {
+      console.error(
+        `Target warp ${warpEvent.dest_warp_id} not found in destination map ${warpEvent.dest_map}`
+      );
+      this.isTransitioning = false;
+      this.isControlLocked = false;
+      return;
+    }
+    const spawnGridX = targetWarp.x + destPlacedMap.x;
+    const spawnGridY = targetWarp.y + destPlacedMap.y;
+    this.player.x = spawnGridX * 16;
+    this.player.y = spawnGridY * 16;
+    this.player.isVisible = false;
+    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+    this.camera.follow(this.player.x + 8, this.player.y + 8);
+    const destMetatileId = destPlacedMap.map.layout[targetWarp.y][targetWarp.x].id;
+    const doorConfig = { id: DOOR_ANIM_MAP[destMetatileId].id, ...this.effectManager.BASE_DOOR_CONFIG };
+    await this.renderer.fadeIn(400);
+    const doorPixelX = spawnGridX * 16;
+    const doorPixelY = spawnGridY * 16;
+    if (doorConfig) {
+      this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
+      const openDelay = doorConfig.totalFrames * doorConfig.durationPerFrameMs;
+      await this.delay(openDelay);
+    }
+    this.player.isVisible = true;
+    this.player.forceMove("down");
+    await this.delay(300);
+    if (doorConfig) {
+      this.effectManager.clearEffects();
+      this.effectManager.spawnDoorCloseEffect(doorPixelX, doorPixelY, doorConfig);
+      const closeDelay = doorConfig.totalFrames * doorConfig.durationPerFrameMs;
+      await this.delay(closeDelay);
+    }
+    this.effectManager.clearEffects();
+    this.isControlLocked = false;
+    this.isTransitioning = false;
   }
   delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));

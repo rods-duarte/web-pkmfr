@@ -38,9 +38,18 @@ export class Renderer {
     this.offscreenForeground = document.createElement("canvas");
   }
 
-  public setWorld(cluster: WorldCluster, delta: number) {
+  public setWorld(cluster: WorldCluster, delta: number, camera?: Camera) {
     console.log("[Renderer] Setting world cluster...");
-    const { bg, fg } = this.prepareWorldCanvas(cluster, delta);
+    const { bg, fg } = this.prepareWorldCanvas(cluster, delta, camera);
+
+    if (this.offscreenBackground) {
+      this.releaseCanvas(this.offscreenBackground);
+    }
+
+    if (this.offscreenForeground) {
+      this.releaseCanvas(this.offscreenForeground);
+    }
+
     this.offscreenBackground = bg;
     this.offscreenForeground = fg;
   }
@@ -196,17 +205,6 @@ export class Renderer {
     };
 
     processChunk();
-  }
-
-  public useWorldCanvas({ bg, fg }: WorldCanvas) {
-    if (this.offscreenBackground) {
-      this.releaseCanvas(this.offscreenBackground);
-    }
-    if (this.offscreenForeground) {
-      this.releaseCanvas(this.offscreenForeground);
-    }
-    this.offscreenBackground = bg;
-    this.offscreenForeground = fg;
   }
 
   public render(camera: Camera, player: Player, effectManager: EffectManager, activeOverlay: TerrainOverlay | null) {

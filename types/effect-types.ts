@@ -24,11 +24,4 @@ export interface TerrainOverlay {
   y: number;
 }
 
-export interface DoorConfig {
-  id: string;
-  frameWidth?: number; // Opcional
-  frameHeight?: number; // Opcional
-  totalFrames?: number; // Opcional
-  durationMs?: number; // Opcional
-  yDrawOffset?: number; // Crucial para portas maiores!
-}
+export type VisualEffectConfig = Partial<Omit<VisualEffect, "x" | "y" | "sprite" | "currentFrame" | "elapsedMs" | "isFinished">> & { id: string };
