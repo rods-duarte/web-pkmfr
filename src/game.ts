@@ -3,6 +3,7 @@ import {
   PlacedMap,
   TerrainOverlay,
   VisualEffectConfig,
+  WarpArrow,
   WarpEvent,
   WorldCluster,
 } from "../types";
@@ -145,6 +146,7 @@ export class Game {
     ];
     const placedMap = this.mapManager.getMapAtGrid(playerGridX, playerGridY);
     let activeOverlay: TerrainOverlay | null = null;
+    let activeWarpArrow: WarpArrow | null = null;
     if (placedMap) {
       const behaviorId = this.mapManager.getMetatileBehavior(
         placedMap,
@@ -162,6 +164,30 @@ export class Game {
             y: playerGridY * 16,
           };
         }
+
+        const expectedExitDir = Physics.getArrowWarpDirection(behaviorId);
+
+        if (expectedExitDir && expectedExitDir === this.player.facingDir) {
+          let arrowGridX = playerGridX;
+          let arrowGridY = playerGridY;
+
+          switch (expectedExitDir) {
+            case "up":
+              arrowGridY -= 1;
+              break;
+            case "down":
+              arrowGridY += 1;
+              break;
+            case "left":
+              arrowGridX -= 1;
+              break;
+            case "right":
+              arrowGridX += 1;
+              break;
+          }
+
+          activeWarpArrow = { dir: expectedExitDir, x: arrowGridX * 16, y: arrowGridY * 16 };
+        }
       }
     }
 
@@ -170,6 +196,7 @@ export class Game {
       this.player,
       this.effectManager,
       activeOverlay,
+      activeWarpArrow
     );
   }
 
@@ -179,6 +206,11 @@ export class Game {
       "grass_rustle",
       "./graphics/field_effects/pics/tall_grass.png",
     );
+
+    await assetLoader.preloadSprite(
+      "arrow",
+      "./graphics/field_effects/pics/arrow.png",
+    )
 
     const doorPreloadPromises = [];
 

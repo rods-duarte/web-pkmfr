@@ -1,7 +1,9 @@
 import {
   AnimatedTileInstance,
+  Direction,
   GameMap,
   TerrainOverlay,
+  WarpArrow,
   WorldCanvas,
   WorldCluster,
 } from "../types";
@@ -207,7 +209,7 @@ export class Renderer {
     processChunk();
   }
 
-  public render(camera: Camera, player: Player, effectManager: EffectManager, activeOverlay: TerrainOverlay | null) {
+  public render(camera: Camera, player: Player, effectManager: EffectManager, activeOverlay: TerrainOverlay | null, activeWarpArrow: WarpArrow | null) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
 
     // draw background
@@ -271,6 +273,10 @@ export class Renderer {
       this.ctx.canvas.width,
       this.ctx.canvas.height,
     );
+
+    if (activeWarpArrow) {
+      Drawer.drawWarpArrow(this.ctx, activeWarpArrow.dir, activeWarpArrow.x, activeWarpArrow.y, camera);
+    }
 
     // draw fade effect
     if (this.fadeAlpha > 0) {

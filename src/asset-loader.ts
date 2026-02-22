@@ -225,11 +225,6 @@ export class AssetLoader {
     }
   }
 
-  public preloadNeighbors(centerMap: GameMap) {
-    if (!centerMap.definition.connections) return;
-    // Lógica mantida...
-  }
-
   public clearCache() {
     this.mapCache.clear();
     this.mapAssetsCache.clear();

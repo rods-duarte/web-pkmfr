@@ -23,8 +23,12 @@ export class TransitionManager {
     gridX: number,
     gridY: number,
     warpEvent: WarpEvent,
-    doorConfig: VisualEffectConfig,
+    doorInitialConfig: VisualEffectConfig,
   ) {
+    const doorConfig = {
+        ...this.effectManager.BASE_DOOR_CONFIG,
+        ...doorInitialConfig,
+    };
     if (this.isTransitioning || this.isControlLocked) return;
     this.isTransitioning = true;
     this.isControlLocked = true;
@@ -66,7 +70,7 @@ export class TransitionManager {
     this.mapManager.currentWorld = newCluster;
     this.mapManager.currentCenterId = warpEvent.dest_map;
 
-    this.renderer.setWorld(newCluster, 0, this.camera);
+    this.renderer.setWorld(newCluster, 0);
     const destPlacedMap = newCluster.maps.find(
       (m) => m.map.definition.id === warpEvent.dest_map,
     );

@@ -1,4 +1,6 @@
-import { MetatileDef, GameMap, EntityState } from "../types";
+import { MetatileDef, GameMap, EntityState, Direction } from "../types";
+import { assetLoader } from "./asset-loader";
+import { Camera } from "./camera";
 import { NUM_TILES_IN_PRIMARY } from "./constants";
 
 /**
@@ -165,5 +167,30 @@ export class Drawer {
     srcY: number = 0,
   ) {
     ctx.drawImage(image, 0, srcY, 16, 16, x, y, 16, 16);
+  }
+
+  static drawWarpArrow(
+    ctx: CanvasRenderingContext2D,
+    dir: Direction,
+    x: number,
+    y: number,
+    camera: Camera,
+  ) {
+    const img = assetLoader.getSprite("arrow");
+    if (!img) return;
+
+    const frameIndex = Math.floor(performance.now()/ 500) % 2; // alterna entre os dois frames a cada 500ms
+    const dirRowMap = {
+      'up': 0,
+      'down': 2,
+      'left': 4,
+      'right': 6,
+    };
+
+    const srcY = (dirRowMap[dir] + frameIndex) * 16;
+    const screenX = Math.floor(x - camera.x);
+    const screenY = Math.floor(y - camera.y);
+
+    ctx.drawImage(img, 0, srcY, 16, 16, screenX, screenY, 16, 16);
   }
 }

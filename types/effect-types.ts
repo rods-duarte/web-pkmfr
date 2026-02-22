@@ -1,3 +1,5 @@
+import { Direction } from ".";
+
 export interface VisualEffect {
   id: string;
   x: number;
@@ -18,10 +20,16 @@ export interface VisualEffect {
   layer?: "below" | "above" // Relativo ao Player
 }
 
+export type VisualEffectConfig = Partial<Omit<VisualEffect, "x" | "y" | "sprite" | "currentFrame" | "elapsedMs" | "isFinished">> & { id: string };
+
 export interface TerrainOverlay {
   id: string;
   x: number;
   y: number;
 }
 
-export type VisualEffectConfig = Partial<Omit<VisualEffect, "x" | "y" | "sprite" | "currentFrame" | "elapsedMs" | "isFinished">> & { id: string };
+export interface WarpArrow {
+  dir: Direction;
+  x: number;
+  y: number;
+}

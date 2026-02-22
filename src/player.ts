@@ -13,13 +13,13 @@ export class Player {
     height = 16;
     isMoving = false;
     isVisible = true;
+    facingDir: Direction = "down";
     animator: CharAnimator;
     isInTallGrass: boolean = false;
     onStepComplete?: (gridX: number, gridY: number) => void; 
     onBump?: (targetGridX: number, targetGridY: number, direction: Direction) => void;
 
     private moveDir: Direction | null = null;
-    private facingDir: Direction = "down";
     private moveProgress = 0;
     private input: InputHandler;
     private defaultSpritesheet: HTMLImageElement | null = null;
