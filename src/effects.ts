@@ -1,4 +1,4 @@
-import { VisualEffect, VisualEffectConfig } from "../types";
+import { StairDirection, VisualEffect, VisualEffectConfig, WarpEvent } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { MB_TALL_GRASS } from "./constants";
@@ -114,6 +114,29 @@ export class EffectManager {
       holdLastFrame: false,
       currentFrame: safeTotalFrames - 1,
       layer: "below",
+    });
+  }
+
+  public spawnJumpDustEffect(x: number, y: number) {
+    const img = assetLoader.getSprite("ground_impact_dust_brown");
+
+    if (!img) {
+      console.error("Sprite 'ground_impact_dust_brown' not found.");
+      return;
+    }
+
+    this.spawnEffect({
+      id: "jump_dust",
+      x: x,
+      y: y + 8, // Ajuste pois a imagem tem tamanho 16x8 
+      sprite: img,
+      frameWidth: 16,
+      frameHeight: 8,
+      totalFrames: 3,
+      durationPerFrameMs: 120,
+      layer: "above",
+      holdLastFrame: false,
+      frameOffsetY: 0
     });
   }
 

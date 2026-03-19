@@ -23,6 +23,15 @@ export const MB_NORTH_ARROW_WARP = 0x64;
 export const MB_SOUTH_ARROW_WARP = 0x65;
 export const MB_DOOR = 0x69;
 export const MB_WARP = 0x80;
+export const MB_UP_RIGHT_STAIR_WARP = 0x6C
+export const MB_UP_LEFT_STAIR_WARP = 0x6D
+export const MB_DOWN_RIGHT_STAIR_WARP = 0x6E
+export const MB_DOWN_LEFT_STAIR_WARP = 0x6F
+
+export const MB_JUMP_EAST = 0x38
+export const MB_JUMP_WEST = 0x39
+export const MB_JUMP_NORTH = 0x3A
+export const MB_JUMP_SOUTH = 0x3B
 
 // Doors metatile IDs to animation keys
 export const DOOR_ANIM_MAP: Record<number, VisualEffectConfig> = {

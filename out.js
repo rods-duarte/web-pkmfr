@@ -470,6 +470,14 @@ var MB_WEST_ARROW_WARP = 99;
 var MB_NORTH_ARROW_WARP = 100;
 var MB_SOUTH_ARROW_WARP = 101;
 var MB_DOOR = 105;
+var MB_UP_RIGHT_STAIR_WARP = 108;
+var MB_UP_LEFT_STAIR_WARP = 109;
+var MB_DOWN_RIGHT_STAIR_WARP = 110;
+var MB_DOWN_LEFT_STAIR_WARP = 111;
+var MB_JUMP_EAST = 56;
+var MB_JUMP_WEST = 57;
+var MB_JUMP_NORTH = 58;
+var MB_JUMP_SOUTH = 59;
 var DOOR_ANIM_MAP = {
   675: { id: "pallet" },
   684: { id: "oaks_lab" }
@@ -511,6 +519,8 @@ var CharAnimator = class {
     } else {
       if (this.movementType === "run") {
         spriteIndex = this.getRunFrameIndex();
+      } else if (this.movementType === "jump") {
+        spriteIndex = this.getJumpFrameIndex();
       } else {
         const isStepping = this.moveProgress < TILE_SIZE / 2;
         if (isStepping) {
@@ -549,6 +559,24 @@ var CharAnimator = class {
       else spriteIndex = 9 + offset;
     }
     return spriteIndex;
+  }
+  getJumpFrameIndex() {
+    let phase = 0;
+    if (this.moveProgress < 0.33) phase = 0;
+    else if (this.moveProgress < 0.66) phase = 1;
+    else phase = 2;
+    if (phase === 2) return this.idleSpriteIndices[this.direction];
+    let isRightFoot;
+    if (phase === 0) {
+      isRightFoot = this.isRightFoot;
+    } else {
+      isRightFoot = !this.isRightFoot;
+    }
+    if (this.direction === "down") return isRightFoot ? 4 : 3;
+    else if (this.direction === "up") return isRightFoot ? 6 : 5;
+    else if (this.direction === "left") return isRightFoot ? 8 : 7;
+    else if (this.direction === "right") return isRightFoot ? 8 : 7;
+    return this.idleSpriteIndices[this.direction];
   }
 };
 
@@ -1298,6 +1326,14 @@ var Renderer = class {
     this.renderActiveAnimations(camera);
     effectManager.draw(this.ctx, camera, "below");
     if (player.isVisible) {
+      if (player.z > 0) {
+        const shadowImg = assetLoader.getSprite("shadow_medium");
+        if (shadowImg) {
+          const shadowX = Math.floor(player.x - camera.x);
+          const shadowY = Math.floor(player.y - camera.y) + 8;
+          this.ctx.drawImage(shadowImg, shadowX, shadowY);
+        }
+      }
       const pState = player.getState();
       if (pState) {
         this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
@@ -1529,6 +1565,27 @@ var Physics = class {
   static isDoorWarp(behavior) {
     return behavior === MB_DOOR;
   }
+  static getStairWarpDirection(behavior) {
+    switch (behavior) {
+      case MB_UP_LEFT_STAIR_WARP:
+        return "up-left";
+      case MB_UP_RIGHT_STAIR_WARP:
+        return "up-right";
+      case MB_DOWN_LEFT_STAIR_WARP:
+        return "down-left";
+      case MB_DOWN_RIGHT_STAIR_WARP:
+        return "down-right";
+      default:
+        return null;
+    }
+  }
+  static isLedge(behavior, direction) {
+    if (behavior === MB_JUMP_NORTH && direction === "up") return true;
+    if (behavior === MB_JUMP_SOUTH && direction === "down") return true;
+    if (behavior === MB_JUMP_EAST && direction === "right") return true;
+    if (behavior === MB_JUMP_WEST && direction === "left") return true;
+    return false;
+  }
 };
 __publicField(Physics, "BEHAVIORS", [
   1,
@@ -1551,6 +1608,7 @@ var Player = class {
   constructor(input) {
     __publicField(this, "x", 0);
     __publicField(this, "y", 0);
+    __publicField(this, "z", 0);
     __publicField(this, "width", 16);
     __publicField(this, "height", 16);
     __publicField(this, "isMoving", false);
@@ -1562,6 +1620,8 @@ var Player = class {
     __publicField(this, "onBump");
     __publicField(this, "moveDir", null);
     __publicField(this, "moveProgress", 0);
+    __publicField(this, "isAnimationOverride", false);
+    __publicField(this, "isLockedRunning", false);
     __publicField(this, "input");
     __publicField(this, "defaultSpritesheet", null);
     __publicField(this, "runningSpritesheet", null);
@@ -1597,6 +1657,7 @@ var Player = class {
     }
   }
   continueMove(dt) {
+    if (this.isAnimationOverride) return;
     const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
     switch (this.moveDir) {
@@ -1634,12 +1695,88 @@ var Player = class {
     this.moveProgress = 0;
     this.animator.onNewTile();
   }
+  async forceStairMove(stairDir, variation = "entering", duration = 400) {
+    return new Promise((resolve) => {
+      const startX = this.x;
+      const startY = this.y;
+      const moveX = stairDir.includes("right") ? TILE_SIZE : -TILE_SIZE;
+      let moveY;
+      if (variation === "entering") {
+        moveY = stairDir.includes("down") ? TILE_SIZE / 4 : -TILE_SIZE / 2;
+      } else {
+        moveY = stairDir.includes("down") ? TILE_SIZE / 2 : -TILE_SIZE / 2;
+      }
+      this.facingDir = stairDir.includes("right") ? "right" : "left";
+      this.isLockedRunning = false;
+      this.isAnimationOverride = true;
+      this.isMoving = true;
+      const startTime = performance.now();
+      const animate = (timestamp) => {
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        this.x = startX + moveX * progress;
+        this.y = startY + moveY * progress;
+        const walkCycle = [0, 1, 2, 1];
+        const phase = Math.floor(progress * walkCycle.length) % walkCycle.length;
+        this.animator.update(true, this.facingDir, "walk", phase * (TILE_SIZE / walkCycle.length));
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          this.x = startX + moveX;
+          this.y = startY + moveY;
+          this.isMoving = false;
+          this.isAnimationOverride = false;
+          this.animator.update(false, this.facingDir, "walk", 0);
+          resolve();
+        }
+      };
+      requestAnimationFrame(animate);
+    });
+  }
+  async forceJump(dir, durationMs = 300) {
+    return new Promise((resolve) => {
+      const startX = this.x;
+      const startY = this.y;
+      let moveX = 0;
+      let moveY = 0;
+      const jumpDistance = TILE_SIZE * 2;
+      if (dir === "up") moveY = -jumpDistance;
+      if (dir === "down") moveY = jumpDistance;
+      if (dir === "left") moveX = -jumpDistance;
+      if (dir === "right") moveX = jumpDistance;
+      this.facingDir = dir;
+      this.isLockedRunning = false;
+      this.isAnimationOverride = true;
+      this.isMoving = true;
+      const startTime = performance.now();
+      const animate = (timestamp) => {
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / durationMs, 1);
+        this.x = startX + moveX * progress;
+        this.y = startY + moveY * progress;
+        this.z = Math.sin(progress * Math.PI) * 16;
+        this.animator.update(true, this.facingDir, "jump", progress);
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          this.x = startX + moveX;
+          this.y = startY + moveY;
+          this.z = 0;
+          this.isMoving = false;
+          this.isAnimationOverride = false;
+          this.animator.update(false, this.facingDir, "walk", 0);
+          resolve();
+        }
+      };
+      requestAnimationFrame(animate);
+    });
+  }
   async loadSpritesheets(assetLoader2) {
     this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(this.defaultSpritesheetPath);
     this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
   }
   getState() {
-    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+    const isRunning = this.isAnimationOverride ? this.isLockedRunning : this.input.isKeyPressed("Shift") && this.isMoving;
     const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
     const { sx, sy, flip } = this.animator.getFrame();
     if (!spriteSheet) return null;
@@ -1647,8 +1784,8 @@ var Player = class {
       image: spriteSheet,
       sx,
       sy,
-      x: this.x,
-      y: this.y - 16,
+      x: Math.round(this.x),
+      y: Math.round(this.y - 16 - this.z),
       // ajuste para alinhar os pés do personagem com o chão
       width: 16,
       height: 32,
@@ -1795,6 +1932,27 @@ var EffectManager = class {
       holdLastFrame: false,
       currentFrame: safeTotalFrames - 1,
       layer: "below"
+    });
+  }
+  spawnJumpDustEffect(x, y) {
+    const img = assetLoader.getSprite("ground_impact_dust_brown");
+    if (!img) {
+      console.error("Sprite 'ground_impact_dust_brown' not found.");
+      return;
+    }
+    this.spawnEffect({
+      id: "jump_dust",
+      x,
+      y: y + 8,
+      // Ajuste pois a imagem tem tamanho 16x8 
+      sprite: img,
+      frameWidth: 16,
+      frameHeight: 8,
+      totalFrames: 3,
+      durationPerFrameMs: 120,
+      layer: "above",
+      holdLastFrame: false,
+      frameOffsetY: 0
     });
   }
   clearEffects() {
@@ -2068,6 +2226,71 @@ var TransitionManager = class {
     this.isControlLocked = false;
     this.isTransitioning = false;
   }
+  async startStairTransition(warpEvent, stairDir) {
+    if (this.isTransitioning || this.isControlLocked) return;
+    this.isTransitioning = true;
+    this.isControlLocked = true;
+    try {
+      await Promise.all([
+        this.renderer.fadeOut(400),
+        this.player.forceStairMove(stairDir, "entering", 600)
+      ]);
+      const newCluster = await assetLoader.loadWorldCluster(
+        warpEvent.dest_map,
+        this.renderer
+      );
+      this.mapManager.currentWorld = newCluster;
+      this.mapManager.currentCenterId = warpEvent.dest_map;
+      this.renderer.setWorld(newCluster, 0);
+      const destPlacedMap = newCluster.maps.find(
+        (pm) => pm.map.definition.id === warpEvent.dest_map
+      );
+      if (!destPlacedMap) return;
+      const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
+      const targetWarp = destPlacedMap.map.definition.warp_events[targetWarpIndex];
+      if (!targetWarp) throw new Error(`Warp de destino ${warpEvent.dest_warp_id} n\xE3o encontrado!`);
+      const spawnGridX = targetWarp.x + destPlacedMap.x;
+      const spawnGridY = targetWarp.y + destPlacedMap.y;
+      const spawnOffsetX = stairDir.includes("right") ? -16 : 16;
+      const spawnOffsetY = stairDir.includes("up") ? 8 : -8;
+      this.player.x = spawnGridX * 16 + spawnOffsetX;
+      this.player.y = spawnGridY * 16 + spawnOffsetY;
+      this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+      this.camera.follow(this.player.x + 8, this.player.y + 8);
+      await Promise.all([
+        this.renderer.fadeIn(400),
+        this.player.forceStairMove(stairDir, "exiting", 400)
+      ]);
+    } catch (error) {
+      console.error("Erro durante transi\xE7\xE3o de escada:", error);
+      await this.renderer.fadeIn(200);
+    } finally {
+      this.setUnlocked();
+    }
+  }
+  async animatePlayerOnStairs(stairDir, durationMs, distancePixels) {
+    return new Promise((resolve) => {
+      const startX = this.player.x;
+      const startY = this.player.y;
+      const moveX = stairDir.includes("right") ? distancePixels : -distancePixels;
+      const moveY = stairDir.includes("up") ? -distancePixels : distancePixels;
+      this.player.isMoving = true;
+      let startTimestamp = null;
+      const animate = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const elapsed = timestamp - startTimestamp;
+        const progress = Math.min(elapsed / durationMs, 1);
+        this.player.x = startX + moveX * progress;
+        this.player.y = startY + moveY * progress;
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          resolve();
+        }
+      };
+      requestAnimationFrame(animate);
+    });
+  }
   async checkMapTransition() {
     if (this.isTransitioning || !this.mapManager.currentWorld) return;
     const activeMap = this.mapManager.getCurrentPlayerMap();
@@ -2127,6 +2350,10 @@ var TransitionManager = class {
     this.isTransitioning = false;
     this.isControlLocked = false;
   }
+  setLocked() {
+    this.isTransitioning = true;
+    this.isControlLocked = true;
+  }
   delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
@@ -2176,8 +2403,12 @@ var Game = class {
       const mapH = this.mapManager.currentWorld.height * 16;
       this.camera.setMapSize(mapW, mapH);
       this.renderer.setWorld(this.mapManager.currentWorld, 0);
-      const centerMapPixelX = Math.round(this.mapManager.currentWorld.globalOffsetX * 16);
-      const centerMapPixelY = Math.round(this.mapManager.currentWorld.globalOffsetY * 16);
+      const centerMapPixelX = Math.round(
+        this.mapManager.currentWorld.globalOffsetX * 16
+      );
+      const centerMapPixelY = Math.round(
+        this.mapManager.currentWorld.globalOffsetY * 16
+      );
       const playerLocalX = 10 * 16;
       const playerLocalY = 10 * 16;
       this.player.x = centerMapPixelX + playerLocalX;
@@ -2217,7 +2448,9 @@ var Game = class {
       this.player.continueMove(delta);
     } else {
       if (!this.player.isMoving) {
-        if (this.mapManager.currentWorld) this.player.tryStartMove(this.mapManager.currentWorld);
+        if (this.mapManager.currentWorld) {
+          this.player.tryStartMove(this.mapManager.currentWorld);
+        }
       } else {
         this.player.continueMove(delta);
       }
@@ -2266,7 +2499,11 @@ var Game = class {
               arrowGridX += 1;
               break;
           }
-          activeWarpArrow = { dir: expectedExitDir, x: arrowGridX * 16, y: arrowGridY * 16 };
+          activeWarpArrow = {
+            dir: expectedExitDir,
+            x: arrowGridX * 16,
+            y: arrowGridY * 16
+          };
         }
       }
     }
@@ -2287,6 +2524,14 @@ var Game = class {
     await assetLoader.preloadSprite(
       "arrow",
       "./graphics/field_effects/pics/arrow.png"
+    );
+    await assetLoader.preloadSprite(
+      "ground_impact_dust_brown",
+      "./graphics/field_effects/pics/ground_impact_dust_brown.png"
+    );
+    await assetLoader.preloadSprite(
+      "shadow_medium",
+      "./graphics/field_effects/pics/shadow_medium.png"
     );
     const doorPreloadPromises = [];
     const uniqueDoors = /* @__PURE__ */ new Set();
@@ -2311,14 +2556,16 @@ var Game = class {
     );
     const currentGridX = Math.round(this.player.x / 16);
     const currentGridY = Math.round(this.player.y / 16);
+    if (await this.checkCurrentTileBump(currentGridX, currentGridY, direction)) return;
+    if (await this.checkTargetTileBump(targetGridX, targetGridY, direction)) return;
     const placedMap = this.mapManager.getMapAtGrid(currentGridX, currentGridY);
     if (placedMap) {
-      const currentBehaviorId = this.mapManager.getMetatileBehavior(
+      const currentBehaviorId2 = this.mapManager.getMetatileBehavior(
         placedMap,
         currentGridX,
         currentGridY
       );
-      const expectedExitDir = Physics.getArrowWarpDirection(currentBehaviorId);
+      const expectedExitDir = Physics.getArrowWarpDirection(currentBehaviorId2);
       if (expectedExitDir && expectedExitDir === direction) {
         const localX = currentGridX - placedMap.x;
         const localY = currentGridY - placedMap.y;
@@ -2326,23 +2573,47 @@ var Game = class {
           (we) => we.x === localX && we.y === localY
         );
         if (exitWarpEvent) {
-          try {
-            await this.transitionManager.startExitTransition(exitWarpEvent);
-          } catch (error) {
-            console.error("Failed to start exit transition:", error);
-            this.transitionManager.setUnlocked();
-          }
+          await this.transitionManager.startExitTransition(exitWarpEvent).catch((error) => this.handleTransitionError(error));
           return;
         }
       }
     }
-    const targetPlacedMap = this.mapManager.getMapAtGrid(targetGridX, targetGridY);
+    const targetPlacedMap = this.mapManager.getMapAtGrid(
+      targetGridX,
+      targetGridY
+    );
     if (!targetPlacedMap) return;
     const targetBehaviorId = this.mapManager.getMetatileBehavior(
       targetPlacedMap,
       targetGridX,
       targetGridY
     );
+    let currentBehaviorId = null;
+    if (placedMap) {
+      currentBehaviorId = this.mapManager.getMetatileBehavior(
+        placedMap,
+        currentGridX,
+        currentGridY
+      );
+    }
+    const stairDir = Physics.getStairWarpDirection(currentBehaviorId);
+    if (stairDir && placedMap) {
+      const isHittingStairs = stairDir.includes("right") && direction === "right" || stairDir.includes("left") && direction === "left";
+      if (isHittingStairs) {
+        const localX = currentGridX - placedMap.x;
+        const localY = currentGridY - placedMap.y;
+        const stairWarpEvent = placedMap.map.definition.warp_events?.find(
+          (we) => we.x === localX && we.y === localY
+        );
+        if (stairWarpEvent) {
+          await this.transitionManager.startStairTransition(
+            stairWarpEvent,
+            stairDir
+          ).catch((error) => this.handleTransitionError(error));
+        }
+        return;
+      }
+    }
     if (Physics.isDoorWarp(targetBehaviorId) && direction === "up") {
       const targetLocalX = targetGridX - targetPlacedMap.x;
       const targetLocalY = targetGridY - targetPlacedMap.y;
@@ -2352,19 +2623,84 @@ var Game = class {
       if (enterWarpEvent) {
         const metatileId = targetPlacedMap.map.layout[targetLocalY][targetLocalX].id;
         const doorConfig = DOOR_ANIM_MAP[metatileId];
-        try {
-          await this.transitionManager.startDoorTransition(
-            targetGridX,
-            targetGridY,
-            enterWarpEvent,
-            doorConfig
-          );
-        } catch (error) {
-          console.error("Error during entrance transition:", error);
-          this.transitionManager.setUnlocked();
+        await this.transitionManager.startDoorTransition(
+          targetGridX,
+          targetGridY,
+          enterWarpEvent,
+          doorConfig
+        ).catch((error) => this.handleTransitionError(error));
+      }
+    }
+  }
+  async checkCurrentTileBump(gridX, gridY, direction) {
+    const placedMap = this.mapManager.getMapAtGrid(gridX, gridY);
+    if (!placedMap) return false;
+    const behaviorId = this.mapManager.getMetatileBehavior(placedMap, gridX, gridY);
+    const expectedExitDir = Physics.getArrowWarpDirection(behaviorId);
+    if (expectedExitDir && expectedExitDir === direction) {
+      const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
+      if (warpEvent) {
+        await this.transitionManager.startExitTransition(warpEvent).catch((error) => this.handleTransitionError(error));
+        return true;
+      }
+    }
+    const stairDir = Physics.getStairWarpDirection(behaviorId);
+    if (stairDir) {
+      const isHittingStairs = stairDir.includes("right") && direction === "right" || stairDir.includes("left") && direction === "left";
+      if (isHittingStairs) {
+        const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
+        if (warpEvent) {
+          await this.transitionManager.startStairTransition(warpEvent, stairDir).catch((error) => this.handleTransitionError(error));
+          return true;
         }
       }
     }
+    return false;
+  }
+  async checkTargetTileBump(gridX, gridY, direction) {
+    const placedMap = this.mapManager.getMapAtGrid(gridX, gridY);
+    if (!placedMap) return false;
+    const behaviorId = this.mapManager.getMetatileBehavior(placedMap, gridX, gridY);
+    if (Physics.isDoorWarp(behaviorId) && direction === "up") {
+      const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
+      if (warpEvent) {
+        const localX = gridX - placedMap.x;
+        const localY = gridY - placedMap.y;
+        const metatileId = placedMap.map.layout[localY][localX].id;
+        const doorConfig = DOOR_ANIM_MAP[metatileId];
+        await this.transitionManager.startDoorTransition(
+          gridX,
+          gridY,
+          warpEvent,
+          doorConfig
+        ).catch((error) => this.handleTransitionError(error));
+        return true;
+      }
+    }
+    if (Physics.isLedge(behaviorId, direction)) {
+      this.transitionManager.setLocked();
+      try {
+        await this.player.forceJump(direction, 500);
+        this.effectManager.spawnJumpDustEffect(this.player.x, this.player.y);
+      } catch (error) {
+        console.error("Jump error:", error);
+      } finally {
+        this.transitionManager.setUnlocked();
+      }
+      return true;
+    }
+    return false;
+  }
+  getWarpEventAt(placedMap, globalGridX, globalGridY) {
+    const localX = globalGridX - placedMap.x;
+    const localY = globalGridY - placedMap.y;
+    return placedMap.map.definition.warp_events?.find(
+      (we) => we.x === localX && we.y === localY
+    ) || null;
+  }
+  handleTransitionError(error) {
+    console.error("Transition error:", error);
+    this.transitionManager.setUnlocked();
   }
 };
 

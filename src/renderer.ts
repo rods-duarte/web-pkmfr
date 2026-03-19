@@ -236,6 +236,16 @@ export class Renderer {
 
     // draw player
     if (player.isVisible) {
+
+      if (player.z > 0) {
+        const shadowImg = assetLoader.getSprite("shadow_medium");
+        if (shadowImg) {
+          const shadowX = Math.floor(player.x - camera.x);
+          const shadowY = Math.floor(player.y - camera.y) + 8;
+          this.ctx.drawImage(shadowImg, shadowX, shadowY);
+        }
+      }
+
       const pState = player.getState();
   
       if (pState) {

@@ -1,4 +1,9 @@
-import { WarpEvent, VisualEffectConfig, PlacedMap } from "../types";
+import {
+  WarpEvent,
+  VisualEffectConfig,
+  PlacedMap,
+  StairDirection,
+} from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { DOOR_ANIM_MAP } from "./constants";
@@ -26,8 +31,8 @@ export class TransitionManager {
     doorInitialConfig: VisualEffectConfig,
   ) {
     const doorConfig = {
-        ...this.effectManager.BASE_DOOR_CONFIG,
-        ...doorInitialConfig,
+      ...this.effectManager.BASE_DOOR_CONFIG,
+      ...doorInitialConfig,
     };
     if (this.isTransitioning || this.isControlLocked) return;
     this.isTransitioning = true;
@@ -170,10 +175,10 @@ export class TransitionManager {
 
     // Se exister, entao a saida é por uma porta, e devemos usar a animacao de porta.
     if (rawDoorConfig) {
-        doorConfig = {
-            ...this.effectManager.BASE_DOOR_CONFIG,
-            ...rawDoorConfig,
-        };
+      doorConfig = {
+        ...this.effectManager.BASE_DOOR_CONFIG,
+        ...rawDoorConfig,
+      };
     }
 
     await this.renderer.fadeIn(400);
@@ -188,7 +193,8 @@ export class TransitionManager {
         doorConfig,
       );
 
-      const doorDelay = (doorConfig.totalFrames! * doorConfig.durationPerFrameMs!) || 400;
+      const doorDelay =
+        doorConfig.totalFrames! * doorConfig.durationPerFrameMs! || 400;
 
       await this.delay(doorDelay);
     }
@@ -205,7 +211,8 @@ export class TransitionManager {
         doorConfig,
       );
 
-      const doorDelay = (doorConfig.totalFrames! * doorConfig.durationPerFrameMs!) || 400;
+      const doorDelay =
+        doorConfig.totalFrames! * doorConfig.durationPerFrameMs! || 400;
 
       await this.delay(doorDelay);
     }
@@ -213,6 +220,106 @@ export class TransitionManager {
     this.effectManager.clearEffects();
     this.isControlLocked = false;
     this.isTransitioning = false;
+  }
+
+  public async startStairTransition(
+    warpEvent: WarpEvent,
+    stairDir: StairDirection,
+  ) {
+    if (this.isTransitioning || this.isControlLocked) return;
+    this.isTransitioning = true;
+    this.isControlLocked = true;
+
+    try {
+        await Promise.all([
+            this.renderer.fadeOut(400),
+            this.player.forceStairMove(stairDir, 'entering', 600)
+        ]);
+
+        const newCluster = await assetLoader.loadWorldCluster(
+          warpEvent.dest_map,
+          this.renderer,
+        );
+        this.mapManager.currentWorld = newCluster;
+        this.mapManager.currentCenterId = warpEvent.dest_map;
+        this.renderer.setWorld(newCluster, 0);
+    
+        const destPlacedMap = newCluster.maps.find(
+          (pm) => pm.map.definition.id === warpEvent.dest_map,
+        );
+        if (!destPlacedMap) return;
+    
+        const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
+        const targetWarp =
+          destPlacedMap.map.definition.warp_events[targetWarpIndex];
+        
+        if (!targetWarp) throw new Error(`Warp de destino ${warpEvent.dest_warp_id} não encontrado!`);
+    
+        const spawnGridX = targetWarp.x + destPlacedMap.x;
+        const spawnGridY = targetWarp.y + destPlacedMap.y;
+        
+        const spawnOffsetX = stairDir.includes("right") ? -16 : 16;
+        const spawnOffsetY = stairDir.includes("up") ? 8 : -8;
+    
+        this.player.x = spawnGridX * 16 + spawnOffsetX;
+        this.player.y = spawnGridY * 16 + spawnOffsetY;
+        
+        this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+        this.camera.follow(this.player.x + 8, this.player.y + 8);
+    
+        await Promise.all([
+          this.renderer.fadeIn(400),
+          this.player.forceStairMove(stairDir, 'exiting',400)
+        ]);
+
+    } catch (error) {
+        console.error("Erro durante transição de escada:", error);
+        await this.renderer.fadeIn(200); // Garante que a tela volte a ser visível mesmo se algo der errado
+    } finally {
+        this.setUnlocked();
+    }
+  }
+
+  public async animatePlayerOnStairs(
+    stairDir: StairDirection,
+    durationMs: number,
+    distancePixels: number,
+  ) {
+    return new Promise<void>((resolve) => {
+      // Salva a posição exata de onde o boneco começou
+      const startX = this.player.x;
+      const startY = this.player.y;
+
+      // Define se a distância é positiva ou negativa baseado na direção
+      const moveX = stairDir.includes("right")
+        ? distancePixels
+        : -distancePixels;
+      const moveY = stairDir.includes("up") ? -distancePixels : distancePixels;
+
+      this.player.isMoving = true;
+
+      let startTimestamp: number | null = null;
+
+      const animate = (timestamp: number) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const elapsed = timestamp - startTimestamp;
+
+        // Vai de 0 a 1 (0% a 100% da animação)
+        const progress = Math.min(elapsed / durationMs, 1);
+
+        // Calcula a posição exata baseada na porcentagem do tempo (Pixel Perfect)
+        this.player.x = startX + moveX * progress;
+        this.player.y = startY + moveY * progress;
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          resolve(); // Finaliza a promise com segurança
+        }
+      };
+
+      requestAnimationFrame(animate);
+    });
   }
 
   public async checkMapTransition() {
@@ -292,6 +399,11 @@ export class TransitionManager {
   public setUnlocked() {
     this.isTransitioning = false;
     this.isControlLocked = false;
+  }
+
+  public setLocked() {
+    this.isTransitioning = true;
+    this.isControlLocked = true;
   }
 
   private delay(ms: number): Promise<void> {

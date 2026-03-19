@@ -44,6 +44,8 @@ export class CharAnimator {
             
             if (this.movementType === "run") {
                 spriteIndex = this.getRunFrameIndex();
+            } else if(this.movementType === "jump") {
+                spriteIndex = this.getJumpFrameIndex();
             } else {
                 
                 const isStepping = this.moveProgress < TILE_SIZE / 2;
@@ -88,5 +90,29 @@ export class CharAnimator {
             else spriteIndex = 9 + offset;
         }
         return spriteIndex;
+    }
+
+    private getJumpFrameIndex() {
+        let phase = 0;
+        
+        if (this.moveProgress < 0.33) phase = 0;
+        else if (this.moveProgress < 0.66) phase = 1;
+        else phase = 2;
+
+        if (phase === 2) return this.idleSpriteIndices[this.direction]; 
+
+        let isRightFoot;
+        if (phase === 0) {
+            isRightFoot = this.isRightFoot;
+        } else {
+            isRightFoot = !this.isRightFoot;
+        }
+
+        if (this.direction === "down") return isRightFoot ? 4 : 3;
+        else if (this.direction === "up") return isRightFoot ? 6 : 5;
+        else if (this.direction === "left") return isRightFoot ? 8 : 7;
+        else if (this.direction === "right") return isRightFoot ? 8 : 7;
+
+        return this.idleSpriteIndices[this.direction];
     }
 }
