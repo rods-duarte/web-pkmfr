@@ -22,6 +22,7 @@ import { EffectManager } from "./effects";
 import { Physics } from "./physics";
 import { MapManager } from "./map";
 import { TransitionManager } from "./transitions";
+import { DialogueManager } from "./dialogue-manager";
 
 export class Game {
   private renderer: Renderer;
@@ -30,12 +31,13 @@ export class Game {
   private player: Player;
   private mapManager: MapManager;
   private transitionManager: TransitionManager;
+  private dialogueManager: DialogueManager;
   private lastUpdateTime = 0;
 
   effectManager = new EffectManager();
 
   constructor() {
-    this.renderer = new Renderer("gameCanvas", SCREEN_WIDTH, SCREEN_HEIGHT);
+    this.renderer = new Renderer("game-canvas", SCREEN_WIDTH, SCREEN_HEIGHT);
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
@@ -47,6 +49,7 @@ export class Game {
       this.camera,
       this.mapManager,
     );
+    this.dialogueManager = new DialogueManager(this.input);
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
     };
@@ -123,6 +126,11 @@ export class Game {
 
   private update(delta: number) {
     this.renderer.updateAnimations(delta);
+
+    if (this.dialogueManager.isActive) {
+      this.dialogueManager.update(delta);
+      return;
+    }
 
     if (this.transitionManager.isLocked) {
       this.player.continueMove(delta);

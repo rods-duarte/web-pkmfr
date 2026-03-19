@@ -1,27 +1,134 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>WebPokemon Render Test</title>
     <style>
-        body {
-            background: #202020;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
+      @font-face {
+        font-family: "PokemonFireRed";
+        src: url("./fonts/pokemon_fire_red.ttf") format("truetype");
+      }
+
+      body {
+        background: #202020;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+      }
+
+      #game-container {
+        position: relative;
+        width: 240px;
+        height: 160px;
+        margin: 0 auto;
+        overflow: hidden;
+      }
+
+      #game-canvas {
+        display: block;
+        image-rendering: pixelated;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        background: #000;
+      }
+
+      #dialogue-ui {
+        position: absolute;
+        bottom: 0px;
+        left: 0px;
+        right: 0px;
+        height: 80px;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: flex-end;
+      }
+
+      #dialogue-box {
+        position: relative;
+        width: 240px;
+        height: 48px;
+        box-sizing: border-box;
+        background-image: url("./graphics/text_window/menu_message.png");
+        image-rendering: pixelated;
+        background-size: contain;
+      }
+
+      .text-container {
+        margin: 0;
+        padding: 6px 12px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .dialogue-line {
+        font-family: "PokemonFireRed";
+        font-size: 10px;
+        color: #3152ce;
+        text-shadow: 1px 1px 0px #d6d6ce;
+        letter-spacing: -0.6px;
+        word-spacing: 4px;
+        height: 16px;
+        display: flex;
+        align-items: center;
+        margin: 0 4px;
+      }
+
+      #line-1 {
+        transform: translateY(2px);
+      }
+
+
+      #dialogue-arrow {
+        width: 16px;
+        height: 16px;
+        background-image: url("./graphics/fonts/down_arrows.png");
+        background-size: 128px 16px;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+        animation: playArrowAnim 0.6s step-end infinite;
+        display: none;
+
+        vertical-align: baseline;
+        position: relative;
+        top: 2px;
+      }
+
+      @keyframes playArrowAnim {
+        0% {
+          background-position: 0 0;
         }
-        canvas {
-            image-rendering: pixelated; /* Importante para manter o visual retro nítido */
-            box-shadow: 0 0 20px rgba(0,0,0,0.5);
-            background: #000; /* Fundo preto caso falte tile */
+        25% {
+          background-position: -16px 0;
         }
+        50% {
+          background-position: -32px 0;
+        }
+        75% {
+          background-position: -16px 0;
+        }
+        100% {
+          background-position: 0 0;
+        }
+      }
     </style>
-</head>
-<body>
-    <canvas id="gameCanvas"></canvas>
+  </head>
+  <body>
+    <div id="game-container">
+      <canvas id="game-canvas"></canvas>
+      <div id="dialogue-ui" style="display: none">
+        <div id="dialogue-box">
+          <div class="text-container">
+            <div id="line-1" class="dialogue-line"></div>
+            <div id="line-2" class="dialogue-line"></div>
+          </div>
+          <span id="dialogue-arrow"></span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="./out.js"></script>
-</body>
+  </body>
 </html>

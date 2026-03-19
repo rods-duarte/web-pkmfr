@@ -423,27 +423,39 @@ var Camera = class {
 var InputHandler = class {
   constructor() {
     __publicField(this, "heldDirections", []);
-    __publicField(this, "keys", /* @__PURE__ */ new Set());
+    __publicField(this, "keysHeld", /* @__PURE__ */ new Set());
+    __publicField(this, "keysJustPressed", /* @__PURE__ */ new Set());
     window.addEventListener("keydown", (e) => this.onKeyDown(e));
     window.addEventListener("keyup", (e) => this.onKeyUp(e));
   }
   isKeyPressed(key) {
-    return this.keys.has(key);
+    return this.keysHeld.has(key);
+  }
+  isKeyJustPressed(key) {
+    if (this.keysJustPressed.has(key)) {
+      this.keysJustPressed.delete(key);
+      return true;
+    }
+    return false;
   }
   // Retorna a direção mais recentemente pressionada
   getDirection() {
     return this.heldDirections.length > 0 ? this.heldDirections[this.heldDirections.length - 1] : null;
   }
   onKeyDown(e) {
+    if (!e.repeat) {
+      this.keysJustPressed.add(e.key);
+    }
+    this.keysHeld.add(e.key);
     const dir = this.getDirectionFromKey(e.key);
-    this.keys.add(e.key);
     if (dir && !this.heldDirections.includes(dir)) {
       this.heldDirections.push(dir);
     }
   }
   onKeyUp(e) {
     const dir = this.getDirectionFromKey(e.key);
-    this.keys.delete(e.key);
+    this.keysHeld.delete(e.key);
+    this.keysJustPressed.delete(e.key);
     if (dir) {
       this.heldDirections = this.heldDirections.filter((d) => d !== dir);
     }
@@ -2359,6 +2371,125 @@ var TransitionManager = class {
   }
 };
 
+// src/dialogue-manager.ts
+var DialogueManager = class {
+  constructor(input) {
+    __publicField(this, "uiContainer");
+    __publicField(this, "line1Element");
+    __publicField(this, "line2Element");
+    __publicField(this, "arrowElement");
+    __publicField(this, "input");
+    __publicField(this, "pages", []);
+    __publicField(this, "currentPageIndex", 0);
+    __publicField(this, "currentCharIndex", 0);
+    __publicField(this, "isActive", false);
+    __publicField(this, "isTyping", false);
+    __publicField(this, "timeAccumulator", 0);
+    __publicField(this, "normalTypingSpeedMs", 60);
+    // velocidade de cada letra
+    __publicField(this, "fastTypingSpeedMs", 40);
+    // velocidade ao acelerar
+    __publicField(this, "onCompleteCallback", null);
+    this.input = input;
+    this.uiContainer = document.getElementById("dialogue-ui");
+    this.line1Element = document.getElementById("line-1");
+    this.line2Element = document.getElementById("line-2");
+    this.arrowElement = document.getElementById("dialogue-arrow");
+  }
+  startDialogue(pages, onComplete) {
+    if (this.isActive) return;
+    this.pages = pages;
+    this.currentPageIndex = 0;
+    this.onCompleteCallback = onComplete || null;
+    this.isActive = true;
+    this.uiContainer.style.display = "flex";
+    this.arrowElement.style.display = "none";
+    this.typeCurrentPage();
+  }
+  typeCurrentPage() {
+    this.isTyping = true;
+    this.currentCharIndex = 0;
+    this.timeAccumulator = 0;
+    this.line1Element.textContent = "";
+    this.line2Element.textContent = "";
+    this.arrowElement.style.display = "none";
+  }
+  finishTyping() {
+    this.isTyping = false;
+    const fullText = this.pages[this.currentPageIndex];
+    const lines = fullText.split("\n");
+    this.line1Element.textContent = lines[0] || "";
+    this.line2Element.textContent = lines[1] || "";
+    if (lines.length > 1) {
+      this.line2Element.appendChild(this.arrowElement);
+    } else {
+      this.line1Element.appendChild(this.arrowElement);
+    }
+    this.arrowElement.style.display = "block";
+  }
+  //   public goToNextPage(actionPressed: boolean) {
+  //     if (!this.isActive || !actionPressed) return;
+  //     if (this.isTyping) {
+  //       // speed up typing speed
+  //       this.typingSpeedMs = 5; // adjust this value as needed
+  //     } else {
+  //       this.currentPageIndex++;
+  //       if (this.currentPageIndex < this.pages.length) {
+  //         this.typeCurrentPage();
+  //       } else {
+  //         this.endDialogue();
+  //       }
+  //     }
+  //   }
+  endDialogue() {
+    this.isActive = false;
+    this.uiContainer.style.display = "none";
+    this.line1Element.textContent = "";
+    this.line2Element.textContent = "";
+    this.arrowElement.style.display = "none";
+    if (this.onCompleteCallback) {
+      this.onCompleteCallback();
+    }
+  }
+  update(delta) {
+    if (!this.isActive) return;
+    if (!this.isTyping) {
+      const advancePressed = this.input.isKeyJustPressed("z");
+      if (advancePressed) {
+        this.currentPageIndex++;
+        if (this.currentPageIndex < this.pages.length) {
+          this.typeCurrentPage();
+        } else {
+          this.endDialogue();
+        }
+      }
+      return;
+    }
+    const isHoldingAdvance = this.input.isKeyPressed("z");
+    const currentSpeed = isHoldingAdvance ? this.fastTypingSpeedMs : this.normalTypingSpeedMs;
+    this.timeAccumulator += delta;
+    let charsToAdd = 0;
+    while (this.timeAccumulator >= currentSpeed) {
+      this.timeAccumulator -= currentSpeed;
+      charsToAdd++;
+    }
+    if (charsToAdd > 0) {
+      const fullText = this.pages[this.currentPageIndex];
+      this.currentCharIndex += charsToAdd;
+      if (this.currentCharIndex > fullText.length) {
+        this.currentCharIndex = fullText.length;
+      }
+      const visibleText = fullText.substring(0, this.currentCharIndex);
+      const lines = visibleText.split("\n");
+      this.line1Element.textContent = lines[0] || "";
+      this.line2Element.textContent = lines[1] || "";
+      if (this.currentCharIndex >= fullText.length) {
+        this.finishTyping();
+      }
+    }
+  }
+};
+
 // src/game.ts
 var Game = class {
   constructor() {
@@ -2368,9 +2499,10 @@ var Game = class {
     __publicField(this, "player");
     __publicField(this, "mapManager");
     __publicField(this, "transitionManager");
+    __publicField(this, "dialogueManager");
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "effectManager", new EffectManager());
-    this.renderer = new Renderer("gameCanvas", SCREEN_WIDTH, SCREEN_HEIGHT);
+    this.renderer = new Renderer("game-canvas", SCREEN_WIDTH, SCREEN_HEIGHT);
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
@@ -2382,6 +2514,7 @@ var Game = class {
       this.camera,
       this.mapManager
     );
+    this.dialogueManager = new DialogueManager(this.input);
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
     };
@@ -2444,6 +2577,10 @@ var Game = class {
   }
   update(delta) {
     this.renderer.updateAnimations(delta);
+    if (this.dialogueManager.isActive) {
+      this.dialogueManager.update(delta);
+      return;
+    }
     if (this.transitionManager.isLocked) {
       this.player.continueMove(delta);
     } else {

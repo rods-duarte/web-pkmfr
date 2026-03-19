@@ -1,8 +1,9 @@
-import { Direction } from "./sprite-animator";
+import { Direction } from "../types";
 
 export class InputHandler {
     private heldDirections: Direction[] = [];
-    private keys: Set<string> = new Set();
+    private keysHeld: Set<string> = new Set();
+    private keysJustPressed: Set<string> = new Set();
 
     constructor() {
         window.addEventListener('keydown', (e) => this.onKeyDown(e));
@@ -10,7 +11,15 @@ export class InputHandler {
     }
     
     public isKeyPressed(key: string): boolean {
-        return this.keys.has(key);
+        return this.keysHeld.has(key);
+    }
+
+    public isKeyJustPressed(key: string): boolean {
+        if (this.keysJustPressed.has(key)) {
+            this.keysJustPressed.delete(key);
+            return true;
+        }
+        return false;
     }
 
     // Retorna a direção mais recentemente pressionada
@@ -19,9 +28,13 @@ export class InputHandler {
     }
 
     private onKeyDown(e: KeyboardEvent) {
+
+        if (!e.repeat) {
+            this.keysJustPressed.add(e.key);
+        }
+        this.keysHeld.add(e.key);
+
         const dir = this.getDirectionFromKey(e.key);
-        
-        this.keys.add(e.key);
         if (dir && !this.heldDirections.includes(dir)) {
             this.heldDirections.push(dir);
         }
@@ -30,7 +43,8 @@ export class InputHandler {
     private onKeyUp(e: KeyboardEvent) {
         const dir = this.getDirectionFromKey(e.key);
         
-        this.keys.delete(e.key);
+        this.keysHeld.delete(e.key);
+        this.keysJustPressed.delete(e.key);
         if (dir) {
             this.heldDirections = this.heldDirections.filter(d => d !== dir);
         }
