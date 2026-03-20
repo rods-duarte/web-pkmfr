@@ -1,7 +1,7 @@
 import { Direction, EntityState, PlacedMap, StairDirection, WorldCluster } from "../types";
 import { CharAnimator } from "./sprite-animator";
 import { AssetLoader } from "./asset-loader";
-import { InputHandler } from "./input";
+import { GameAction, InputHandler } from "./input";
 import { TILE_SIZE, WALK_SPEED, RUN_SPEED } from "./constants";
 import { Renderer } from "./renderer";
 import { Physics } from "./physics";
@@ -46,7 +46,7 @@ export class Player {
             // Vira o personagem para a direção desejada, mesmo que ele não possa se mover nessa direção
             if (this.facingDir !== dir) {
                 this.facingDir = dir;
-                const isRunning = this.input.isKeyPressed("Shift");
+                const isRunning = this.input.isActionHeld(GameAction.B);
                 this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
             }
 
@@ -76,7 +76,7 @@ export class Player {
 
     public continueMove(dt: number) {
         if (this.isAnimationOverride) return;
-        const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+        const isRunning = this.input.isActionHeld(GameAction.B) && this.isMoving;
         const speed = isRunning ? RUN_SPEED : WALK_SPEED;
 
         switch (this.moveDir) {
@@ -215,7 +215,7 @@ export class Player {
     }
 
     public getState(): EntityState | null {
-        const isRunning = this.isAnimationOverride ? this.isLockedRunning : (this.input.isKeyPressed("Shift") && this.isMoving);
+        const isRunning = this.isAnimationOverride ? this.isLockedRunning : (this.input.isActionHeld(GameAction.B) && this.isMoving);
         const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
         const { sx, sy, flip } = this.animator.getFrame();
 

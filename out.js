@@ -420,27 +420,46 @@ var Camera = class {
 };
 
 // src/input.ts
+var DefaultControls = {
+  ["UP" /* UP */]: ["ArrowUp"],
+  ["DOWN" /* DOWN */]: ["ArrowDown"],
+  ["LEFT" /* LEFT */]: ["ArrowLeft"],
+  ["RIGHT" /* RIGHT */]: ["ArrowRight"],
+  ["A" /* A */]: ["z"],
+  ["B" /* B */]: ["x"],
+  ["START" /* START */]: ["Enter"],
+  ["SELECT" /* SELECT */]: ["Shift"]
+};
 var InputHandler = class {
-  constructor() {
+  constructor(customControls) {
     __publicField(this, "heldDirections", []);
     __publicField(this, "keysHeld", /* @__PURE__ */ new Set());
     __publicField(this, "keysJustPressed", /* @__PURE__ */ new Set());
+    __publicField(this, "controlMap");
     window.addEventListener("keydown", (e) => this.onKeyDown(e));
     window.addEventListener("keyup", (e) => this.onKeyUp(e));
+    this.controlMap = customControls || DefaultControls;
   }
-  isKeyPressed(key) {
-    return this.keysHeld.has(key);
+  isActionHeld(action) {
+    const keys = this.controlMap[action];
+    return keys.some((key) => this.keysHeld.has(key));
   }
-  isKeyJustPressed(key) {
-    if (this.keysJustPressed.has(key)) {
-      this.keysJustPressed.delete(key);
-      return true;
+  isActionJustPressed(action) {
+    const keys = this.controlMap[action];
+    for (const key of keys) {
+      if (this.keysJustPressed.has(key)) {
+        this.keysJustPressed.delete(key);
+        return true;
+      }
     }
     return false;
   }
-  // Retorna a direção mais recentemente pressionada
   getDirection() {
-    return this.heldDirections.length > 0 ? this.heldDirections[this.heldDirections.length - 1] : null;
+    if (this.isActionHeld("UP" /* UP */)) return "up";
+    if (this.isActionHeld("DOWN" /* DOWN */)) return "down";
+    if (this.isActionHeld("LEFT" /* LEFT */)) return "left";
+    if (this.isActionHeld("RIGHT" /* RIGHT */)) return "right";
+    return null;
   }
   onKeyDown(e) {
     if (!e.repeat) {
@@ -1648,7 +1667,7 @@ var Player = class {
     if (dir) {
       if (this.facingDir !== dir) {
         this.facingDir = dir;
-        const isRunning = this.input.isKeyPressed("Shift");
+        const isRunning = this.input.isActionHeld("B" /* B */);
         this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
       }
       let nextX = this.x;
@@ -1670,7 +1689,7 @@ var Player = class {
   }
   continueMove(dt) {
     if (this.isAnimationOverride) return;
-    const isRunning = this.input.isKeyPressed("Shift") && this.isMoving;
+    const isRunning = this.input.isActionHeld("B" /* B */) && this.isMoving;
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
     switch (this.moveDir) {
       case "up":
@@ -1788,7 +1807,7 @@ var Player = class {
     this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
   }
   getState() {
-    const isRunning = this.isAnimationOverride ? this.isLockedRunning : this.input.isKeyPressed("Shift") && this.isMoving;
+    const isRunning = this.isAnimationOverride ? this.isLockedRunning : this.input.isActionHeld("B" /* B */) && this.isMoving;
     const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
     const { sx, sy, flip } = this.animator.getFrame();
     if (!spriteSheet) return null;
@@ -2454,7 +2473,7 @@ var DialogueManager = class {
   update(delta) {
     if (!this.isActive) return;
     if (!this.isTyping) {
-      const advancePressed = this.input.isKeyJustPressed("z");
+      const advancePressed = this.input.isActionJustPressed("A" /* A */);
       if (advancePressed) {
         this.currentPageIndex++;
         if (this.currentPageIndex < this.pages.length) {
@@ -2465,7 +2484,7 @@ var DialogueManager = class {
       }
       return;
     }
-    const isHoldingAdvance = this.input.isKeyPressed("z");
+    const isHoldingAdvance = this.input.isActionHeld("B" /* B */);
     const currentSpeed = isHoldingAdvance ? this.fastTypingSpeedMs : this.normalTypingSpeedMs;
     this.timeAccumulator += delta;
     let charsToAdd = 0;

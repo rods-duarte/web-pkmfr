@@ -1,30 +1,61 @@
 import { Direction } from "../types";
 
+export const enum GameAction {
+    UP = "UP",
+    DOWN = "DOWN",
+    LEFT = "LEFT",
+    RIGHT = "RIGHT",
+    A = "A",
+    B = "B",
+    START = "START",
+    SELECT = "SELECT"
+}
+
+export const DefaultControls: Record<GameAction, string[]> = {
+    [GameAction.UP]: ["ArrowUp"],
+    [GameAction.DOWN]: ["ArrowDown"],
+    [GameAction.LEFT]: ["ArrowLeft"],
+    [GameAction.RIGHT]: ["ArrowRight"],
+    [GameAction.A]: ["z"],
+    [GameAction.B]: ["x"],
+    [GameAction.START]: ["Enter"],
+    [GameAction.SELECT]: ["Shift"]
+}
+
 export class InputHandler {
     private heldDirections: Direction[] = [];
     private keysHeld: Set<string> = new Set();
     private keysJustPressed: Set<string> = new Set();
+    private controlMap: Record<GameAction, string[]>;
 
-    constructor() {
+    constructor(customControls?: Record<GameAction, string[]>) {
         window.addEventListener('keydown', (e) => this.onKeyDown(e));
         window.addEventListener('keyup', (e) => this.onKeyUp(e));
-    }
-    
-    public isKeyPressed(key: string): boolean {
-        return this.keysHeld.has(key);
+        this.controlMap = customControls || DefaultControls;
     }
 
-    public isKeyJustPressed(key: string): boolean {
-        if (this.keysJustPressed.has(key)) {
-            this.keysJustPressed.delete(key);
-            return true;
+    public isActionHeld(action: GameAction): boolean {
+        const keys = this.controlMap[action];
+        return keys.some(key => this.keysHeld.has(key));
+    }
+
+    public isActionJustPressed(action: GameAction): boolean {
+        const keys = this.controlMap[action];
+        for (const key of keys) {
+            if (this.keysJustPressed.has(key)) {
+                this.keysJustPressed.delete(key); // Evita múltiplas detecções para a mesma ação
+                return true;
+            }
         }
         return false;
     }
 
-    // Retorna a direção mais recentemente pressionada
-    public getDirection(): Direction | null {
-        return this.heldDirections.length > 0 ? this.heldDirections[this.heldDirections.length - 1] : null;
+    public getDirection(): "up" | "down" | "left" | "right" | null {
+        if (this.isActionHeld(GameAction.UP)) return "up";
+        if (this.isActionHeld(GameAction.DOWN)) return "down";
+        if (this.isActionHeld(GameAction.LEFT)) return "left";
+        if (this.isActionHeld(GameAction.RIGHT)) return "right";
+        return null;
     }
 
     private onKeyDown(e: KeyboardEvent) {

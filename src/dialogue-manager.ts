@@ -1,4 +1,4 @@
-import { InputHandler } from "./input";
+import { GameAction, InputHandler } from "./input";
 
 export class DialogueManager {
   private uiContainer: HTMLElement;
@@ -99,7 +99,7 @@ export class DialogueManager {
     if (!this.isActive) return;
 
     if (!this.isTyping) {
-      const advancePressed = this.input.isKeyJustPressed("z");
+      const advancePressed = this.input.isActionJustPressed(GameAction.A);
 
       if (advancePressed) {
         this.currentPageIndex++;
@@ -112,7 +112,7 @@ export class DialogueManager {
       return;
     }
 
-    const isHoldingAdvance = this.input.isKeyPressed("z");
+    const isHoldingAdvance = this.input.isActionHeld(GameAction.B);
     const currentSpeed = isHoldingAdvance ? this.fastTypingSpeedMs : this.normalTypingSpeedMs;
 
     this.timeAccumulator += delta;
