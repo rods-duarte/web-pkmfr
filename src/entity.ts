@@ -1,0 +1,319 @@
+import { Direction, EntityState, PlacedMap, StairDirection, WorldCluster } from "../types";
+import { AssetLoader } from "./asset-loader";
+import { RUN_SPEED, WALK_SPEED, TILE_SIZE } from "./constants";
+import { Physics } from "./physics";
+import { Renderer } from "./renderer";
+import { CharAnimator } from "./sprite-animator";
+
+export class Entity {
+  x = 0;
+  y = 0;
+  z = 0;
+  width = 16;
+  height = 16;
+  isMoving = false;
+  isVisible = true;
+  facingDir: Direction = "down";
+  animator: CharAnimator;
+  isInTallGrass = false;
+  
+  protected isRunning = false;
+  protected moveDir: Direction | null = null;
+  protected moveProgress = 0;
+  protected isAnimationOverride = false;
+  protected isLockedRunning = false;
+
+  protected defaultSpritesheet: HTMLImageElement | null = null;
+  protected runningSpritesheet: HTMLImageElement | null = null;
+
+  protected defaultSpritesheetPath: string;
+  protected runningSpritesheetPath: string;
+
+  constructor(
+    defaultSpritesheetPath: string,
+    runningSpritesheetPath: string = "",
+  ) {
+    this.defaultSpritesheetPath = defaultSpritesheetPath;
+    this.runningSpritesheetPath = runningSpritesheetPath;
+    this.animator = new CharAnimator();
+  }
+
+  public async loadSpritesheets(assetLoader: AssetLoader) {
+    if (this.defaultSpritesheetPath)
+      this.defaultSpritesheet = await assetLoader.loadSpriteSheet(
+        this.defaultSpritesheetPath,
+      );
+    if (this.runningSpritesheetPath)
+      this.runningSpritesheet = await assetLoader.loadSpriteSheet(
+        this.runningSpritesheetPath,
+      );
+  }
+
+  public startMove(dir: Direction) {
+    if (!dir) return;
+
+    // if (!this.canMove(dir)) return;
+
+    this.isMoving = true;
+    this.moveDir = dir;
+    this.facingDir = dir;
+    this.moveProgress = 0;
+
+    this.animator.onNewTile();
+  }
+
+  public continueMove(dt: number, isRunning: boolean = false) {
+    if (this.isAnimationOverride) return;
+
+    this.isRunning = isRunning;
+
+    const speed = isRunning ? RUN_SPEED : WALK_SPEED;
+
+    switch (this.moveDir) {
+      case "up":
+        this.y -= speed;
+        break;
+      case "down":
+        this.y += speed;
+        break;
+      case "left":
+        this.x -= speed;
+        break;
+      case "right":
+        this.x += speed;
+        break;
+    }
+    this.moveProgress += speed;
+
+    this.animator.update(
+      this.isMoving,
+      this.facingDir,
+      isRunning ? "run" : "walk",
+      this.moveProgress,
+    );
+
+    if (this.moveProgress >= TILE_SIZE) {
+      this.finishMove(isRunning);
+    }
+  }
+
+  protected finishMove(wasRunning: boolean = false) {
+    this.isMoving = false;
+    this.isRunning = false;
+    this.moveDir = null;
+    this.snapToGrid();
+    this.animator.update(false, this.facingDir, wasRunning ? "run" : "walk", 0);
+  }
+
+  public getState(): EntityState | null {
+    const spriteSheet = this.isRunning
+      ? this.runningSpritesheet
+      : this.defaultSpritesheet;
+    const { sx, sy, flip } = this.animator.getFrame();
+
+    if (!spriteSheet) return null;
+
+    return {
+      image: spriteSheet,
+      sx,
+      sy,
+      x: Math.round(this.x),
+      y: Math.round(this.y - 16 - this.z), // ajuste para alinhar os pés do personagem com o chão
+      width: 16,
+      height: 32,
+      flip,
+    };
+  }
+
+  protected snapToGrid() {
+    this.x = Math.round(this.x / TILE_SIZE) * TILE_SIZE;
+    this.y = Math.round(this.y / TILE_SIZE) * TILE_SIZE;
+  }
+
+  public forceMove(dir: Direction) {
+    this.moveDir = dir;
+    this.facingDir = dir;
+    this.isMoving = true;
+    this.moveProgress = 0;
+    this.animator.onNewTile();
+  }
+
+  public async forceStairMove(
+    stairDir: StairDirection,
+    variation: "entering" | "exiting" = "entering",
+    duration: number = 400,
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      const startX = this.x;
+      const startY = this.y;
+
+      const moveX = stairDir.includes("right") ? TILE_SIZE : -TILE_SIZE;
+      let moveY;
+      if (variation === "entering") {
+        moveY = stairDir.includes("down") ? TILE_SIZE / 4 : -TILE_SIZE / 2;
+      } else {
+        moveY = stairDir.includes("down") ? TILE_SIZE / 2 : -TILE_SIZE / 2;
+      }
+
+      this.facingDir = stairDir.includes("right") ? "right" : "left";
+      this.isLockedRunning = false;
+      this.isAnimationOverride = true;
+      this.isMoving = true;
+
+      const startTime = performance.now();
+
+      const animate = (timestamp: number) => {
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        this.x = startX + moveX * progress;
+        this.y = startY + moveY * progress;
+
+        const walkCycle = [0, 1, 2, 1];
+        const phase =
+          Math.floor(progress * walkCycle.length) % walkCycle.length;
+        this.animator.update(
+          true,
+          this.facingDir,
+          "walk",
+          phase * (TILE_SIZE / walkCycle.length),
+        );
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          this.x = startX + moveX;
+          this.y = startY + moveY;
+          this.isMoving = false;
+          this.isAnimationOverride = false;
+          this.animator.update(false, this.facingDir, "walk", 0);
+
+          resolve();
+        }
+      };
+
+      requestAnimationFrame(animate);
+    });
+  }
+
+  public async forceJump(
+    dir: Direction,
+    durationMs: number = 300,
+  ): Promise<void> {
+    return new Promise((resolve) => {
+      const startX = this.x;
+      const startY = this.y;
+
+      let moveX = 0;
+      let moveY = 0;
+
+      const jumpDistance = TILE_SIZE * 2;
+      if (dir === "up") moveY = -jumpDistance;
+      if (dir === "down") moveY = jumpDistance;
+      if (dir === "left") moveX = -jumpDistance;
+      if (dir === "right") moveX = jumpDistance;
+
+      this.facingDir = dir;
+      this.isLockedRunning = false;
+      this.isAnimationOverride = true;
+      this.isMoving = true;
+
+      const startTime = performance.now();
+
+      const animate = (timestamp: number) => {
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / durationMs, 1);
+
+        // Movimento horizontal linear
+        this.x = startX + moveX * progress;
+        this.y = startY + moveY * progress;
+
+        this.z = Math.sin(progress * Math.PI) * 16; // Movimento vertical em forma de arco
+
+        this.animator.update(true, this.facingDir, "jump", progress);
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          this.x = startX + moveX;
+          this.y = startY + moveY;
+          this.z = 0;
+          this.isMoving = false;
+          this.isAnimationOverride = false;
+          this.animator.update(false, this.facingDir, "walk", 0);
+          resolve();
+        }
+      };
+
+      requestAnimationFrame(animate);
+    });
+  }
+
+  protected canMoveInWorld(
+    worldCluster: WorldCluster,
+    targetGlobalX: number,
+    targetGlobalY: number,
+  ): boolean {
+    const targetMap = this.getMapForPosition(
+      worldCluster,
+      targetGlobalX,
+      targetGlobalY,
+    );
+
+    if (!targetMap) {
+      return false;
+    }
+
+    return this.checkCollision(targetMap, targetGlobalX, targetGlobalY);
+  }
+
+  protected getMapForPosition(
+    worldCluster: WorldCluster,
+    x: number,
+    y: number,
+  ): PlacedMap | undefined {
+    return worldCluster.maps.find((placedMap) => {
+      const mapPixelX = placedMap.x * 16;
+      const mapPixelY = placedMap.y * 16;
+      const mapPixelWidth = placedMap.map.width * 16;
+      const mapPixelHeight = placedMap.map.height * 16;
+
+      return (
+        x >= mapPixelX &&
+        x < mapPixelX + mapPixelWidth &&
+        y >= mapPixelY &&
+        y < mapPixelY + mapPixelHeight
+      );
+    });
+  }
+
+  protected checkCollision(
+    placedMap: PlacedMap,
+    globalX: number,
+    globalY: number,
+  ): boolean {
+    const map = placedMap.map;
+    const mapOriginX = placedMap.x * 16;
+    const mapOriginY = placedMap.y * 16;
+
+    const localX = Math.round(globalX - mapOriginX);
+    const localY = Math.round(globalY - mapOriginY);
+    const tileX = Math.floor(localX / TILE_SIZE);
+    const tileY = Math.floor(localY / TILE_SIZE);
+
+    if (tileX < 0 || tileY < 0 || tileX >= map.width || tileY >= map.height) {
+      return false;
+    }
+
+    const { id: metatileId, collision } = map.layout[tileY][tileX];
+
+    if (collision > 0) return false;
+
+    const def = Renderer.getMetatileDef(map, metatileId);
+    if (def && Physics.isTileSolid(def.behavior)) {
+      return false;
+    }
+
+    return true;
+  }
+}

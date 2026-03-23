@@ -514,103 +514,6 @@ var DOOR_ANIM_MAP = {
   684: { id: "oaks_lab" }
 };
 
-// src/sprite-animator.ts
-var CharAnimator = class {
-  constructor() {
-    __publicField(this, "isMoving", false);
-    __publicField(this, "direction", "down");
-    __publicField(this, "isRightFoot", false);
-    __publicField(this, "moveProgress", 0);
-    __publicField(this, "movementType", "walk");
-    __publicField(this, "idleSpriteIndices", {
-      "down": 0,
-      "up": 1,
-      "left": 2,
-      "right": 2
-    });
-  }
-  update(isMoving, direction, movementType, moveProgress) {
-    this.isMoving = isMoving;
-    this.direction = direction;
-    this.moveProgress = moveProgress;
-    this.movementType = movementType;
-    if (!this.isMoving) {
-      this.moveProgress = 0;
-    }
-  }
-  onNewTile() {
-    this.isRightFoot = !this.isRightFoot;
-  }
-  getFrame() {
-    const w = 16;
-    let spriteIndex = 0;
-    const idleSpriteIndex = this.idleSpriteIndices[this.direction];
-    if (!this.isMoving) {
-      spriteIndex = idleSpriteIndex;
-    } else {
-      if (this.movementType === "run") {
-        spriteIndex = this.getRunFrameIndex();
-      } else if (this.movementType === "jump") {
-        spriteIndex = this.getJumpFrameIndex();
-      } else {
-        const isStepping = this.moveProgress < TILE_SIZE / 2;
-        if (isStepping) {
-          spriteIndex = this.getWalkFrameIndex();
-        } else {
-          spriteIndex = idleSpriteIndex;
-        }
-      }
-    }
-    const flip = this.direction === "right";
-    return {
-      sx: spriteIndex * w,
-      sy: 0,
-      flip
-    };
-  }
-  getWalkFrameIndex() {
-    let spriteIndex = 0;
-    if (this.direction === "down") spriteIndex = this.isRightFoot ? 4 : 3;
-    else if (this.direction === "up") spriteIndex = this.isRightFoot ? 6 : 5;
-    else if (this.direction === "left") spriteIndex = this.isRightFoot ? 8 : 7;
-    else if (this.direction === "right") spriteIndex = this.isRightFoot ? 8 : 7;
-    return spriteIndex;
-  }
-  getRunFrameIndex() {
-    let spriteIndex = 0;
-    const isImpulsePhase = this.moveProgress < TILE_SIZE / 2;
-    if (isImpulsePhase) {
-      if (this.direction === "down") spriteIndex = 3;
-      else if (this.direction === "up") spriteIndex = 6;
-      else spriteIndex = 9;
-    } else {
-      const offset = this.isRightFoot ? 2 : 1;
-      if (this.direction === "down") spriteIndex = 3 + offset;
-      else if (this.direction === "up") spriteIndex = 6 + offset;
-      else spriteIndex = 9 + offset;
-    }
-    return spriteIndex;
-  }
-  getJumpFrameIndex() {
-    let phase = 0;
-    if (this.moveProgress < 0.33) phase = 0;
-    else if (this.moveProgress < 0.66) phase = 1;
-    else phase = 2;
-    if (phase === 2) return this.idleSpriteIndices[this.direction];
-    let isRightFoot;
-    if (phase === 0) {
-      isRightFoot = this.isRightFoot;
-    } else {
-      isRightFoot = !this.isRightFoot;
-    }
-    if (this.direction === "down") return isRightFoot ? 4 : 3;
-    else if (this.direction === "up") return isRightFoot ? 6 : 5;
-    else if (this.direction === "left") return isRightFoot ? 8 : 7;
-    else if (this.direction === "right") return isRightFoot ? 8 : 7;
-    return this.idleSpriteIndices[this.direction];
-  }
-};
-
 // src/drawer.ts
 var Drawer = class {
   static drawMetatile(fgCtx, bgCtx, map, globalMetatileID, x, y) {
@@ -1634,9 +1537,106 @@ __publicField(Physics, "BEHAVIORS", [
   //TODO ver o que mais tem
 ]);
 
-// src/player.ts
-var Player = class {
-  constructor(input) {
+// src/sprite-animator.ts
+var CharAnimator = class {
+  constructor() {
+    __publicField(this, "isMoving", false);
+    __publicField(this, "direction", "down");
+    __publicField(this, "isRightFoot", false);
+    __publicField(this, "moveProgress", 0);
+    __publicField(this, "movementType", "walk");
+    __publicField(this, "idleSpriteIndices", {
+      "down": 0,
+      "up": 1,
+      "left": 2,
+      "right": 2
+    });
+  }
+  update(isMoving, direction, movementType, moveProgress) {
+    this.isMoving = isMoving;
+    this.direction = direction;
+    this.moveProgress = moveProgress;
+    this.movementType = movementType;
+    if (!this.isMoving) {
+      this.moveProgress = 0;
+    }
+  }
+  onNewTile() {
+    this.isRightFoot = !this.isRightFoot;
+  }
+  getFrame() {
+    const w = 16;
+    let spriteIndex = 0;
+    const idleSpriteIndex = this.idleSpriteIndices[this.direction];
+    if (!this.isMoving) {
+      spriteIndex = idleSpriteIndex;
+    } else {
+      if (this.movementType === "run") {
+        spriteIndex = this.getRunFrameIndex();
+      } else if (this.movementType === "jump") {
+        spriteIndex = this.getJumpFrameIndex();
+      } else {
+        const isStepping = this.moveProgress < TILE_SIZE / 2;
+        if (isStepping) {
+          spriteIndex = this.getWalkFrameIndex();
+        } else {
+          spriteIndex = idleSpriteIndex;
+        }
+      }
+    }
+    const flip = this.direction === "right";
+    return {
+      sx: spriteIndex * w,
+      sy: 0,
+      flip
+    };
+  }
+  getWalkFrameIndex() {
+    let spriteIndex = 0;
+    if (this.direction === "down") spriteIndex = this.isRightFoot ? 4 : 3;
+    else if (this.direction === "up") spriteIndex = this.isRightFoot ? 6 : 5;
+    else if (this.direction === "left") spriteIndex = this.isRightFoot ? 8 : 7;
+    else if (this.direction === "right") spriteIndex = this.isRightFoot ? 8 : 7;
+    return spriteIndex;
+  }
+  getRunFrameIndex() {
+    let spriteIndex = 0;
+    const isImpulsePhase = this.moveProgress < TILE_SIZE / 2;
+    if (isImpulsePhase) {
+      if (this.direction === "down") spriteIndex = 3;
+      else if (this.direction === "up") spriteIndex = 6;
+      else spriteIndex = 9;
+    } else {
+      const offset = this.isRightFoot ? 2 : 1;
+      if (this.direction === "down") spriteIndex = 3 + offset;
+      else if (this.direction === "up") spriteIndex = 6 + offset;
+      else spriteIndex = 9 + offset;
+    }
+    return spriteIndex;
+  }
+  getJumpFrameIndex() {
+    let phase = 0;
+    if (this.moveProgress < 0.33) phase = 0;
+    else if (this.moveProgress < 0.66) phase = 1;
+    else phase = 2;
+    if (phase === 2) return this.idleSpriteIndices[this.direction];
+    let isRightFoot;
+    if (phase === 0) {
+      isRightFoot = this.isRightFoot;
+    } else {
+      isRightFoot = !this.isRightFoot;
+    }
+    if (this.direction === "down") return isRightFoot ? 4 : 3;
+    else if (this.direction === "up") return isRightFoot ? 6 : 5;
+    else if (this.direction === "left") return isRightFoot ? 8 : 7;
+    else if (this.direction === "right") return isRightFoot ? 8 : 7;
+    return this.idleSpriteIndices[this.direction];
+  }
+};
+
+// src/entity.ts
+var Entity = class {
+  constructor(defaultSpritesheetPath, runningSpritesheetPath = "") {
     __publicField(this, "x", 0);
     __publicField(this, "y", 0);
     __publicField(this, "z", 0);
@@ -1647,49 +1647,40 @@ var Player = class {
     __publicField(this, "facingDir", "down");
     __publicField(this, "animator");
     __publicField(this, "isInTallGrass", false);
-    __publicField(this, "onStepComplete");
-    __publicField(this, "onBump");
+    __publicField(this, "isRunning", false);
     __publicField(this, "moveDir", null);
     __publicField(this, "moveProgress", 0);
     __publicField(this, "isAnimationOverride", false);
     __publicField(this, "isLockedRunning", false);
-    __publicField(this, "input");
     __publicField(this, "defaultSpritesheet", null);
     __publicField(this, "runningSpritesheet", null);
-    __publicField(this, "defaultSpritesheetPath", "./graphics/object_events/pics/people/red_normal.png");
-    __publicField(this, "runningSpritesheetPath", "./graphics/object_events/pics/people/red_surf_run.png");
-    this.input = input;
+    __publicField(this, "defaultSpritesheetPath");
+    __publicField(this, "runningSpritesheetPath");
+    this.defaultSpritesheetPath = defaultSpritesheetPath;
+    this.runningSpritesheetPath = runningSpritesheetPath;
     this.animator = new CharAnimator();
   }
-  tryStartMove(worldCluster) {
-    if (this.isMoving) return;
-    const dir = this.input.getDirection();
-    if (dir) {
-      if (this.facingDir !== dir) {
-        this.facingDir = dir;
-        const isRunning = this.input.isActionHeld("B" /* B */);
-        this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
-      }
-      let nextX = this.x;
-      let nextY = this.y;
-      if (dir === "up") nextY -= TILE_SIZE;
-      if (dir === "down") nextY += TILE_SIZE;
-      if (dir === "left") nextX -= TILE_SIZE;
-      if (dir === "right") nextX += TILE_SIZE;
-      const targetGridX = Math.round(nextX / TILE_SIZE);
-      const targetGridY = Math.round(nextY / TILE_SIZE);
-      if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
-        this.startMove(dir);
-      } else {
-        if (this.onBump) {
-          this.onBump(targetGridX, targetGridY, dir);
-        }
-      }
-    }
+  async loadSpritesheets(assetLoader2) {
+    if (this.defaultSpritesheetPath)
+      this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(
+        this.defaultSpritesheetPath
+      );
+    if (this.runningSpritesheetPath)
+      this.runningSpritesheet = await assetLoader2.loadSpriteSheet(
+        this.runningSpritesheetPath
+      );
   }
-  continueMove(dt) {
+  startMove(dir) {
+    if (!dir) return;
+    this.isMoving = true;
+    this.moveDir = dir;
+    this.facingDir = dir;
+    this.moveProgress = 0;
+    this.animator.onNewTile();
+  }
+  continueMove(dt, isRunning = false) {
     if (this.isAnimationOverride) return;
-    const isRunning = this.input.isActionHeld("B" /* B */) && this.isMoving;
+    this.isRunning = isRunning;
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
     switch (this.moveDir) {
       case "up":
@@ -1706,18 +1697,42 @@ var Player = class {
         break;
     }
     this.moveProgress += speed;
-    this.animator.update(this.isMoving, this.facingDir, isRunning ? "run" : "walk", this.moveProgress);
+    this.animator.update(
+      this.isMoving,
+      this.facingDir,
+      isRunning ? "run" : "walk",
+      this.moveProgress
+    );
     if (this.moveProgress >= TILE_SIZE) {
-      this.isMoving = false;
-      this.moveDir = null;
-      this.snapToGrid();
-      this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
-      if (this.onStepComplete) {
-        const currentGridX = Math.floor(this.x / TILE_SIZE);
-        const currentGridY = Math.floor(this.y / TILE_SIZE);
-        this.onStepComplete(currentGridX, currentGridY);
-      }
+      this.finishMove(isRunning);
     }
+  }
+  finishMove(wasRunning = false) {
+    this.isMoving = false;
+    this.isRunning = false;
+    this.moveDir = null;
+    this.snapToGrid();
+    this.animator.update(false, this.facingDir, wasRunning ? "run" : "walk", 0);
+  }
+  getState() {
+    const spriteSheet = this.isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
+    const { sx, sy, flip } = this.animator.getFrame();
+    if (!spriteSheet) return null;
+    return {
+      image: spriteSheet,
+      sx,
+      sy,
+      x: Math.round(this.x),
+      y: Math.round(this.y - 16 - this.z),
+      // ajuste para alinhar os pés do personagem com o chão
+      width: 16,
+      height: 32,
+      flip
+    };
+  }
+  snapToGrid() {
+    this.x = Math.round(this.x / TILE_SIZE) * TILE_SIZE;
+    this.y = Math.round(this.y / TILE_SIZE) * TILE_SIZE;
   }
   forceMove(dir) {
     this.moveDir = dir;
@@ -1749,7 +1764,12 @@ var Player = class {
         this.y = startY + moveY * progress;
         const walkCycle = [0, 1, 2, 1];
         const phase = Math.floor(progress * walkCycle.length) % walkCycle.length;
-        this.animator.update(true, this.facingDir, "walk", phase * (TILE_SIZE / walkCycle.length));
+        this.animator.update(
+          true,
+          this.facingDir,
+          "walk",
+          phase * (TILE_SIZE / walkCycle.length)
+        );
         if (progress < 1) {
           requestAnimationFrame(animate);
         } else {
@@ -1802,29 +1822,69 @@ var Player = class {
       requestAnimationFrame(animate);
     });
   }
-  async loadSpritesheets(assetLoader2) {
-    this.defaultSpritesheet = await assetLoader2.loadSpriteSheet(this.defaultSpritesheetPath);
-    this.runningSpritesheet = await assetLoader2.loadSpriteSheet(this.runningSpritesheetPath);
+};
+
+// src/player.ts
+var Player = class extends Entity {
+  constructor(input) {
+    super(
+      "./graphics/object_events/pics/people/red_normal.png",
+      "./graphics/object_events/pics/people/red_surf_run.png"
+    );
+    __publicField(this, "onStepComplete");
+    __publicField(this, "onBump");
+    __publicField(this, "input");
+    this.input = input;
   }
-  getState() {
-    const isRunning = this.isAnimationOverride ? this.isLockedRunning : this.input.isActionHeld("B" /* B */) && this.isMoving;
-    const spriteSheet = isRunning ? this.runningSpritesheet : this.defaultSpritesheet;
-    const { sx, sy, flip } = this.animator.getFrame();
-    if (!spriteSheet) return null;
-    return {
-      image: spriteSheet,
-      sx,
-      sy,
-      x: Math.round(this.x),
-      y: Math.round(this.y - 16 - this.z),
-      // ajuste para alinhar os pés do personagem com o chão
-      width: 16,
-      height: 32,
-      flip
-    };
+  tryStartMove(worldCluster) {
+    if (this.isMoving) return;
+    const dir = this.input.getDirection();
+    if (dir) {
+      if (this.facingDir !== dir) {
+        this.facingDir = dir;
+        const isRunning = this.input.isActionHeld("B" /* B */);
+        this.animator.update(
+          false,
+          this.facingDir,
+          isRunning ? "run" : "walk",
+          0
+        );
+      }
+      let nextX = this.x;
+      let nextY = this.y;
+      if (dir === "up") nextY -= TILE_SIZE;
+      if (dir === "down") nextY += TILE_SIZE;
+      if (dir === "left") nextX -= TILE_SIZE;
+      if (dir === "right") nextX += TILE_SIZE;
+      const targetGridX = Math.round(nextX / TILE_SIZE);
+      const targetGridY = Math.round(nextY / TILE_SIZE);
+      if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
+        this.startMove(dir);
+      } else {
+        if (this.onBump) {
+          this.onBump(targetGridX, targetGridY, dir);
+        }
+      }
+    }
+  }
+  continueMove(dt) {
+    const isRunning = this.input.isActionHeld("B" /* B */) && this.isMoving;
+    super.continueMove(dt, isRunning);
+  }
+  finishMove(wasRunning = false) {
+    super.finishMove(wasRunning);
+    if (this.onStepComplete) {
+      const currentGridX = Math.round(this.x / TILE_SIZE);
+      const currentGridY = Math.round(this.y / TILE_SIZE);
+      this.onStepComplete(currentGridX, currentGridY);
+    }
   }
   canMoveInWorld(worldCluster, targetGlobalX, targetGlobalY) {
-    const targetMap = this.getMapForPosition(worldCluster, targetGlobalX, targetGlobalY);
+    const targetMap = this.getMapForPosition(
+      worldCluster,
+      targetGlobalX,
+      targetGlobalY
+    );
     if (!targetMap) {
       return false;
     }
@@ -1857,18 +1917,6 @@ var Player = class {
       return false;
     }
     return true;
-  }
-  startMove(dir) {
-    if (!dir) return;
-    this.isMoving = true;
-    this.moveDir = dir;
-    this.facingDir = dir;
-    this.moveProgress = 0;
-    this.animator.onNewTile();
-  }
-  snapToGrid() {
-    this.x = Math.round(this.x / TILE_SIZE) * TILE_SIZE;
-    this.y = Math.round(this.y / TILE_SIZE) * TILE_SIZE;
   }
 };
 
