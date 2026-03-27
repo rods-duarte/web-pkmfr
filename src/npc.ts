@@ -1,4 +1,4 @@
-import { Direction } from "../types";
+import { Direction, PlacedMap } from "../types";
 import { TILE_SIZE } from "./constants";
 import { Entity } from "./entity";
 

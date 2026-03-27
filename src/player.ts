@@ -8,6 +8,7 @@ import { TILE_SIZE } from "./constants";
 import { Renderer } from "./renderer";
 import { Physics } from "./physics";
 import { Entity } from "./entity";
+import EntityManager from "./entity-manager";
 
 export class Player extends Entity {
   onStepComplete?: (gridX: number, gridY: number) => void;
@@ -27,7 +28,7 @@ export class Player extends Entity {
     this.input = input;
   }
 
-  public tryStartMove(worldCluster: WorldCluster) {
+  public tryStartMove(worldCluster: WorldCluster, entityManager: EntityManager) {
     if (this.isMoving) return;
 
     const dir = this.input.getDirection();
@@ -56,7 +57,7 @@ export class Player extends Entity {
       const targetGridX = Math.round(nextX / TILE_SIZE);
       const targetGridY = Math.round(nextY / TILE_SIZE);
 
-      if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
+      if (this.canMoveInWorld(worldCluster, nextX, nextY) && !entityManager.getEntityAt(nextX, nextY)) {
         this.startMove(dir);
       } else {
         //TODO tocar som de batida

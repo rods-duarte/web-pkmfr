@@ -13,6 +13,7 @@ import { QuadrantAnim } from "./config/animations";
 import { NUM_TILES_IN_PRIMARY } from "./constants";
 import { Drawer } from "./drawer";
 import { EffectManager } from "./effects";
+import EntityManager from "./entity-manager";
 import { Player } from "./player";
 import { TileAnimator } from "./tile-animator";
 
@@ -25,16 +26,18 @@ export class Renderer {
   private offscreenBackground: HTMLCanvasElement;
   private offscreenForeground: HTMLCanvasElement;
   private activeAnimations: AnimatedTileInstance[] = [];
-  private fadeAlpha: number = 0; // 0 = totalmente transparente, 1 = totalmente opaco
+  private fadeAlpha: number = 0; // 0 = totalmente transparente, 1 = totalmente 
+  private entityManager: EntityManager;
 
   private canvasPool: HTMLCanvasElement[] = [];
 
-  constructor(canvasId: string, width: number, height: number) {
+  constructor(canvasId: string, width: number, height: number, entityManager: EntityManager) {
     const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
     canvas.width = width;
     canvas.height = height;
     this.ctx = canvas.getContext("2d")!;
     this.tileAnimator = new TileAnimator();
+    this.entityManager = entityManager;
 
     this.offscreenBackground = document.createElement("canvas");
     this.offscreenForeground = document.createElement("canvas");
@@ -246,12 +249,16 @@ export class Renderer {
         }
       }
 
-      const pState = player.getState();
-  
-      if (pState) {
+      const renderStates = [
+        player.getState(),
+        ...this.entityManager.getRenderStates(),
+      ]
+
+      
         this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-        Drawer.drawSprite(this.ctx, pState);
-      }
+        renderStates.sort((a, b) => a!.y - b!.y).forEach((eState) => {
+          Drawer.drawSprite(this.ctx, eState!);
+        })
   
       this.ctx.restore();
     }

@@ -1,4 +1,4 @@
-import { Direction, EntityState, PlacedMap, StairDirection, WorldCluster } from "../types";
+import { Direction, EntityState, MovementType, PlacedMap, StairDirection, WorldCluster } from "../types";
 import { AssetLoader } from "./asset-loader";
 import { RUN_SPEED, WALK_SPEED, TILE_SIZE } from "./constants";
 import { Physics } from "./physics";
@@ -16,11 +16,11 @@ export class Entity {
   facingDir: Direction = "down";
   animator: CharAnimator;
   isInTallGrass = false;
+  isAnimationOverride = false;
   
   protected isRunning = false;
   protected moveDir: Direction | null = null;
   protected moveProgress = 0;
-  protected isAnimationOverride = false;
   protected isLockedRunning = false;
 
   protected defaultSpritesheet: HTMLImageElement | null = null;
@@ -247,6 +247,32 @@ export class Entity {
 
       requestAnimationFrame(animate);
     });
+  }
+
+  public async playAnimationInPlace(animation: MovementType, speed: number, duration: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.isMoving = true;
+      this.isAnimationOverride = true;
+      const startTime = performance.now();
+      let fakeProgress = 0;
+
+      const animate = (timestamp: number) => {
+        const elapsed = timestamp - startTime;
+        fakeProgress += speed;
+
+        this.animator.update(true, this.facingDir, animation, fakeProgress);
+
+        if (elapsed < duration) {
+          requestAnimationFrame(animate);
+        } else {
+          this.isMoving = false;
+          this.isAnimationOverride = false;
+          this.animator.update(false, this.facingDir, "walk", 0);
+          resolve();
+        }
+      }
+      requestAnimationFrame(animate);
+    })
   }
 
   protected canMoveInWorld(

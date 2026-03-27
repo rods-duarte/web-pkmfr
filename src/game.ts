@@ -23,6 +23,7 @@ import { Physics } from "./physics";
 import { MapManager } from "./map";
 import { TransitionManager } from "./transitions";
 import { DialogueManager } from "./dialogue-manager";
+import EntityManager from "./entity-manager";
 
 export class Game {
   private renderer: Renderer;
@@ -32,15 +33,23 @@ export class Game {
   private mapManager: MapManager;
   private transitionManager: TransitionManager;
   private dialogueManager: DialogueManager;
+  private entityManager: EntityManager;
   private lastUpdateTime = 0;
 
   effectManager = new EffectManager();
 
   constructor() {
-    this.renderer = new Renderer("game-canvas", SCREEN_WIDTH, SCREEN_HEIGHT);
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
+    this.dialogueManager = new DialogueManager(this.input);
+    this.entityManager = new EntityManager(assetLoader);
+    this.renderer = new Renderer(
+      "game-canvas",
+      SCREEN_WIDTH,
+      SCREEN_HEIGHT,
+      this.entityManager,
+    );
     this.mapManager = new MapManager(this.renderer, this.player);
     this.transitionManager = new TransitionManager(
       this.renderer,
@@ -49,7 +58,6 @@ export class Game {
       this.camera,
       this.mapManager,
     );
-    this.dialogueManager = new DialogueManager(this.input);
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
     };
@@ -66,6 +74,7 @@ export class Game {
         this.mapManager.currentCenterId,
         this.renderer,
       );
+
       await this.player.loadSpritesheets(assetLoader);
       await this.renderer.loadAnimations(assetLoader);
       await this.preloadGlobalAssets();
@@ -87,6 +96,16 @@ export class Game {
       this.player.x = centerMapPixelX + playerLocalX;
       this.player.y = centerMapPixelY + playerLocalY;
       this.camera.follow(this.player.x + 8, this.player.y + 8);
+
+      if (this.mapManager.getCurrentPlayerMap()?.map.definition.object_events) {
+        console.log(
+          "🚀 ~ Game ~ start ~ this.mapManager.getCurrentPlayerMap()!.map.definition.object_events:",
+          this.mapManager.getCurrentPlayerMap()!.map.definition.object_events,
+        );
+        await this.entityManager.loadMapEntities(
+          this.mapManager.getCurrentPlayerMap()!,
+        );
+      }
 
       this.mapManager.updateNeighborCache();
 
@@ -137,12 +156,14 @@ export class Game {
     } else {
       if (!this.player.isMoving) {
         if (this.mapManager.currentWorld) {
-          this.player.tryStartMove(this.mapManager.currentWorld);
+          this.player.tryStartMove(this.mapManager.currentWorld, this.entityManager);
         }
       } else {
         this.player.continueMove(delta);
       }
     }
+
+    this.entityManager.update(delta);
 
     this.transitionManager.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
@@ -268,9 +289,11 @@ export class Game {
     const currentGridX = Math.round(this.player.x / 16);
     const currentGridY = Math.round(this.player.y / 16);
 
-    if (await this.checkCurrentTileBump(currentGridX, currentGridY, direction)) return;
+    if (await this.checkCurrentTileBump(currentGridX, currentGridY, direction))
+      return;
 
-    if (await this.checkTargetTileBump(targetGridX, targetGridY, direction)) return;
+    if (await this.checkTargetTileBump(targetGridX, targetGridY, direction))
+      return;
 
     const placedMap = this.mapManager.getMapAtGrid(currentGridX, currentGridY);
 
@@ -290,7 +313,9 @@ export class Game {
         );
 
         if (exitWarpEvent) {
-          await this.transitionManager.startExitTransition(exitWarpEvent).catch(error => this.handleTransitionError(error));
+          await this.transitionManager
+            .startExitTransition(exitWarpEvent)
+            .catch((error) => this.handleTransitionError(error));
           return;
         }
       }
@@ -330,10 +355,9 @@ export class Game {
         );
 
         if (stairWarpEvent) {
-            await this.transitionManager.startStairTransition(
-              stairWarpEvent,
-              stairDir,
-            ).catch(error => this.handleTransitionError(error));
+          await this.transitionManager
+            .startStairTransition(stairWarpEvent, stairDir)
+            .catch((error) => this.handleTransitionError(error));
         }
         return;
       }
@@ -352,28 +376,40 @@ export class Game {
           targetPlacedMap.map.layout[targetLocalY][targetLocalX].id;
         const doorConfig = DOOR_ANIM_MAP[metatileId];
 
-          await this.transitionManager.startDoorTransition(
+        await this.transitionManager
+          .startDoorTransition(
             targetGridX,
             targetGridY,
             enterWarpEvent,
             doorConfig,
-          ).catch(error => this.handleTransitionError(error));
+          )
+          .catch((error) => this.handleTransitionError(error));
       }
     }
   }
 
-  private async checkCurrentTileBump(gridX: number, gridY: number, direction: Direction): Promise<boolean> {
+  private async checkCurrentTileBump(
+    gridX: number,
+    gridY: number,
+    direction: Direction,
+  ): Promise<boolean> {
     const placedMap = this.mapManager.getMapAtGrid(gridX, gridY);
     if (!placedMap) return false;
 
-    const behaviorId = this.mapManager.getMetatileBehavior(placedMap, gridX, gridY);
+    const behaviorId = this.mapManager.getMetatileBehavior(
+      placedMap,
+      gridX,
+      gridY,
+    );
 
     // Warp de saidas
     const expectedExitDir = Physics.getArrowWarpDirection(behaviorId);
     if (expectedExitDir && expectedExitDir === direction) {
       const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
       if (warpEvent) {
-        await this.transitionManager.startExitTransition(warpEvent).catch(error => this.handleTransitionError(error));
+        await this.transitionManager
+          .startExitTransition(warpEvent)
+          .catch((error) => this.handleTransitionError(error));
         return true;
       }
     }
@@ -385,23 +421,33 @@ export class Game {
         (stairDir.includes("right") && direction === "right") ||
         (stairDir.includes("left") && direction === "left");
 
-        if (isHittingStairs) {
-          const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
-          if (warpEvent) {
-            await this.transitionManager.startStairTransition(warpEvent, stairDir).catch(error => this.handleTransitionError(error));
-            return true;
-          }
+      if (isHittingStairs) {
+        const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
+        if (warpEvent) {
+          await this.transitionManager
+            .startStairTransition(warpEvent, stairDir)
+            .catch((error) => this.handleTransitionError(error));
+          return true;
         }
+      }
     }
 
     return false;
   }
 
-  private async checkTargetTileBump(gridX: number, gridY: number, direction: Direction): Promise<boolean> {
+  private async checkTargetTileBump(
+    gridX: number,
+    gridY: number,
+    direction: Direction,
+  ): Promise<boolean> {
     const placedMap = this.mapManager.getMapAtGrid(gridX, gridY);
     if (!placedMap) return false;
 
-    const behaviorId = this.mapManager.getMetatileBehavior(placedMap, gridX, gridY);
+    const behaviorId = this.mapManager.getMetatileBehavior(
+      placedMap,
+      gridX,
+      gridY,
+    );
 
     // Portas
     if (Physics.isDoorWarp(behaviorId) && direction === "up") {
@@ -412,17 +458,14 @@ export class Game {
         const metatileId = placedMap.map.layout[localY][localX].id;
         const doorConfig = DOOR_ANIM_MAP[metatileId];
 
-        await this.transitionManager.startDoorTransition(
-          gridX,
-          gridY,
-          warpEvent,
-          doorConfig,
-        ).catch(error => this.handleTransitionError(error));
+        await this.transitionManager
+          .startDoorTransition(gridX, gridY, warpEvent, doorConfig)
+          .catch((error) => this.handleTransitionError(error));
         return true;
       }
     }
 
-    // Pulos 
+    // Pulos
     if (Physics.isLedge(behaviorId, direction)) {
       this.transitionManager.setLocked();
 
@@ -439,15 +482,21 @@ export class Game {
     }
 
     return false;
-  };
+  }
 
-  private getWarpEventAt(placedMap: PlacedMap, globalGridX: number, globalGridY: number): WarpEvent | null {
+  private getWarpEventAt(
+    placedMap: PlacedMap,
+    globalGridX: number,
+    globalGridY: number,
+  ): WarpEvent | null {
     const localX = globalGridX - placedMap.x;
     const localY = globalGridY - placedMap.y;
-    return placedMap.map.definition.warp_events?.find(
-      (we) => we.x === localX && we.y === localY,
-    ) || null;
-  };
+    return (
+      placedMap.map.definition.warp_events?.find(
+        (we) => we.x === localX && we.y === localY,
+      ) || null
+    );
+  }
 
   private handleTransitionError(error: any) {
     console.error("Transition error:", error);
