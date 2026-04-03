@@ -514,6 +514,70 @@ var DOOR_ANIM_MAP = {
   684: { id: "oaks_lab" }
 };
 
+// src/physics.ts
+var Physics = class {
+  static isTileSolid(behavior) {
+    return this.BEHAVIORS.includes(behavior);
+  }
+  static getArrowWarpDirection(behavior) {
+    switch (behavior) {
+      case MB_EAST_ARROW_WARP:
+        return "right";
+      // MB_EAST_ARROW_WARP
+      case MB_WEST_ARROW_WARP:
+        return "left";
+      // MB_WEST_ARROW_WARP
+      case MB_NORTH_ARROW_WARP:
+        return "up";
+      // MB_NORTH_ARROW_WARP
+      case MB_SOUTH_ARROW_WARP:
+        return "down";
+      // MB_SOUTH_ARROW_WARP
+      default:
+        return null;
+    }
+  }
+  static isDoorWarp(behavior) {
+    return behavior === MB_DOOR;
+  }
+  static getStairWarpDirection(behavior) {
+    switch (behavior) {
+      case MB_UP_LEFT_STAIR_WARP:
+        return "up-left";
+      case MB_UP_RIGHT_STAIR_WARP:
+        return "up-right";
+      case MB_DOWN_LEFT_STAIR_WARP:
+        return "down-left";
+      case MB_DOWN_RIGHT_STAIR_WARP:
+        return "down-right";
+      default:
+        return null;
+    }
+  }
+  static isLedge(behavior, direction) {
+    if (behavior === MB_JUMP_NORTH && direction === "up") return true;
+    if (behavior === MB_JUMP_SOUTH && direction === "down") return true;
+    if (behavior === MB_JUMP_EAST && direction === "right") return true;
+    if (behavior === MB_JUMP_WEST && direction === "left") return true;
+    return false;
+  }
+};
+__publicField(Physics, "BEHAVIORS", [
+  1,
+  // parede generica
+  16,
+  // agua (surfável)
+  48,
+  49,
+  50,
+  51,
+  // bloqueios
+  88,
+  89
+  // bloqueios de pulo
+  //TODO ver o que mais tem
+]);
+
 // src/drawer.ts
 var Drawer = class {
   static drawMetatile(fgCtx, bgCtx, map, globalMetatileID, x, y) {
@@ -1094,20 +1158,22 @@ var TileAnimator = class {
 
 // src/renderer.ts
 var Renderer = class {
-  constructor(canvasId, width, height) {
+  constructor(canvasId, width, height, entityManager) {
     __publicField(this, "tileAnimator");
     __publicField(this, "ctx");
     __publicField(this, "offscreenBackground");
     __publicField(this, "offscreenForeground");
     __publicField(this, "activeAnimations", []);
     __publicField(this, "fadeAlpha", 0);
-    // 0 = totalmente transparente, 1 = totalmente opaco
+    // 0 = totalmente transparente, 1 = totalmente
+    __publicField(this, "entityManager");
     __publicField(this, "canvasPool", []);
     const canvas = document.getElementById(canvasId);
     canvas.width = width;
     canvas.height = height;
     this.ctx = canvas.getContext("2d");
     this.tileAnimator = new TileAnimator();
+    this.entityManager = entityManager;
     this.offscreenBackground = document.createElement("canvas");
     this.offscreenForeground = document.createElement("canvas");
   }
@@ -1259,6 +1325,7 @@ var Renderer = class {
     this.ctx.save();
     this.renderActiveAnimations(camera);
     effectManager.draw(this.ctx, camera, "below");
+    const renderStates = this.entityManager.getRenderStates();
     if (player.isVisible) {
       if (player.z > 0) {
         const shadowImg = assetLoader.getSprite("shadow_medium");
@@ -1268,28 +1335,18 @@ var Renderer = class {
           this.ctx.drawImage(shadowImg, shadowX, shadowY);
         }
       }
-      const pState = player.getState();
-      if (pState) {
-        this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-        Drawer.drawSprite(this.ctx, pState);
-      }
-      this.ctx.restore();
+      renderStates.push(player.getState());
     }
+    this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+    renderStates.sort((a, b) => a.y - b.y).forEach((eState) => {
+      Drawer.drawSprite(this.ctx, eState);
+    });
+    this.ctx.restore();
     if (activeOverlay) {
       const img = assetLoader.getSprite(activeOverlay.id);
       const screenX = Math.floor(activeOverlay.x - camera.x);
       const screenY = Math.floor(activeOverlay.y - camera.y);
-      this.ctx.drawImage(
-        img,
-        0,
-        0,
-        16,
-        16,
-        screenX,
-        screenY,
-        16,
-        16
-      );
+      this.ctx.drawImage(img, 0, 0, 16, 16, screenX, screenY, 16, 16);
     }
     effectManager.draw(this.ctx, camera, "above");
     this.ctx.drawImage(
@@ -1304,7 +1361,13 @@ var Renderer = class {
       this.ctx.canvas.height
     );
     if (activeWarpArrow) {
-      Drawer.drawWarpArrow(this.ctx, activeWarpArrow.dir, activeWarpArrow.x, activeWarpArrow.y, camera);
+      Drawer.drawWarpArrow(
+        this.ctx,
+        activeWarpArrow.dir,
+        activeWarpArrow.x,
+        activeWarpArrow.y,
+        camera
+      );
     }
     if (this.fadeAlpha > 0) {
       this.ctx.fillStyle = `rgba(0, 0, 0, ${this.fadeAlpha})`;
@@ -1473,70 +1536,6 @@ var Renderer = class {
   }
 };
 
-// src/physics.ts
-var Physics = class {
-  static isTileSolid(behavior) {
-    return this.BEHAVIORS.includes(behavior);
-  }
-  static getArrowWarpDirection(behavior) {
-    switch (behavior) {
-      case MB_EAST_ARROW_WARP:
-        return "right";
-      // MB_EAST_ARROW_WARP
-      case MB_WEST_ARROW_WARP:
-        return "left";
-      // MB_WEST_ARROW_WARP
-      case MB_NORTH_ARROW_WARP:
-        return "up";
-      // MB_NORTH_ARROW_WARP
-      case MB_SOUTH_ARROW_WARP:
-        return "down";
-      // MB_SOUTH_ARROW_WARP
-      default:
-        return null;
-    }
-  }
-  static isDoorWarp(behavior) {
-    return behavior === MB_DOOR;
-  }
-  static getStairWarpDirection(behavior) {
-    switch (behavior) {
-      case MB_UP_LEFT_STAIR_WARP:
-        return "up-left";
-      case MB_UP_RIGHT_STAIR_WARP:
-        return "up-right";
-      case MB_DOWN_LEFT_STAIR_WARP:
-        return "down-left";
-      case MB_DOWN_RIGHT_STAIR_WARP:
-        return "down-right";
-      default:
-        return null;
-    }
-  }
-  static isLedge(behavior, direction) {
-    if (behavior === MB_JUMP_NORTH && direction === "up") return true;
-    if (behavior === MB_JUMP_SOUTH && direction === "down") return true;
-    if (behavior === MB_JUMP_EAST && direction === "right") return true;
-    if (behavior === MB_JUMP_WEST && direction === "left") return true;
-    return false;
-  }
-};
-__publicField(Physics, "BEHAVIORS", [
-  1,
-  // parede generica
-  16,
-  // agua (surfável)
-  48,
-  49,
-  50,
-  51,
-  // bloqueios
-  88,
-  89
-  // bloqueios de pulo
-  //TODO ver o que mais tem
-]);
-
 // src/sprite-animator.ts
 var CharAnimator = class {
   constructor() {
@@ -1636,7 +1635,8 @@ var CharAnimator = class {
 
 // src/entity.ts
 var Entity = class {
-  constructor(defaultSpritesheetPath, runningSpritesheetPath = "") {
+  constructor(id, defaultSpritesheetPath, runningSpritesheetPath = "") {
+    __publicField(this, "id");
     __publicField(this, "x", 0);
     __publicField(this, "y", 0);
     __publicField(this, "z", 0);
@@ -1647,15 +1647,16 @@ var Entity = class {
     __publicField(this, "facingDir", "down");
     __publicField(this, "animator");
     __publicField(this, "isInTallGrass", false);
+    __publicField(this, "isAnimationOverride", false);
     __publicField(this, "isRunning", false);
     __publicField(this, "moveDir", null);
     __publicField(this, "moveProgress", 0);
-    __publicField(this, "isAnimationOverride", false);
     __publicField(this, "isLockedRunning", false);
     __publicField(this, "defaultSpritesheet", null);
     __publicField(this, "runningSpritesheet", null);
     __publicField(this, "defaultSpritesheetPath");
     __publicField(this, "runningSpritesheetPath");
+    this.id = id;
     this.defaultSpritesheetPath = defaultSpritesheetPath;
     this.runningSpritesheetPath = runningSpritesheetPath;
     this.animator = new CharAnimator();
@@ -1677,6 +1678,25 @@ var Entity = class {
     this.facingDir = dir;
     this.moveProgress = 0;
     this.animator.onNewTile();
+  }
+  tryStartMove(dir, isRunning, worldCluster, entityManager) {
+    if (this.isMoving) return false;
+    if (!dir) return false;
+    if (this.facingDir !== dir) {
+      this.facingDir = dir;
+      this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+    }
+    let nextX = this.x;
+    let nextY = this.y;
+    if (dir === "up") nextY -= TILE_SIZE;
+    if (dir === "down") nextY += TILE_SIZE;
+    if (dir === "left") nextX -= TILE_SIZE;
+    if (dir === "right") nextX += TILE_SIZE;
+    if (this.canMoveInWorld(worldCluster, nextX, nextY) && !entityManager.getEntityAt(nextX, nextY)) {
+      this.startMove(dir);
+      return true;
+    }
+    return false;
   }
   continueMove(dt, isRunning = false) {
     if (this.isAnimationOverride) return;
@@ -1822,62 +1842,27 @@ var Entity = class {
       requestAnimationFrame(animate);
     });
   }
-};
-
-// src/player.ts
-var Player = class extends Entity {
-  constructor(input) {
-    super(
-      "./graphics/object_events/pics/people/red_normal.png",
-      "./graphics/object_events/pics/people/red_surf_run.png"
-    );
-    __publicField(this, "onStepComplete");
-    __publicField(this, "onBump");
-    __publicField(this, "input");
-    this.input = input;
-  }
-  tryStartMove(worldCluster) {
-    if (this.isMoving) return;
-    const dir = this.input.getDirection();
-    if (dir) {
-      if (this.facingDir !== dir) {
-        this.facingDir = dir;
-        const isRunning = this.input.isActionHeld("B" /* B */);
-        this.animator.update(
-          false,
-          this.facingDir,
-          isRunning ? "run" : "walk",
-          0
-        );
-      }
-      let nextX = this.x;
-      let nextY = this.y;
-      if (dir === "up") nextY -= TILE_SIZE;
-      if (dir === "down") nextY += TILE_SIZE;
-      if (dir === "left") nextX -= TILE_SIZE;
-      if (dir === "right") nextX += TILE_SIZE;
-      const targetGridX = Math.round(nextX / TILE_SIZE);
-      const targetGridY = Math.round(nextY / TILE_SIZE);
-      if (this.canMoveInWorld(worldCluster, nextX, nextY)) {
-        this.startMove(dir);
-      } else {
-        if (this.onBump) {
-          this.onBump(targetGridX, targetGridY, dir);
+  async playAnimationInPlace(animation, speed, duration) {
+    return new Promise((resolve) => {
+      this.isMoving = true;
+      this.isAnimationOverride = true;
+      const startTime = performance.now();
+      let fakeProgress = 0;
+      const animate = (timestamp) => {
+        const elapsed = timestamp - startTime;
+        fakeProgress += speed;
+        this.animator.update(true, this.facingDir, animation, fakeProgress);
+        if (elapsed < duration) {
+          requestAnimationFrame(animate);
+        } else {
+          this.isMoving = false;
+          this.isAnimationOverride = false;
+          this.animator.update(false, this.facingDir, "walk", 0);
+          resolve();
         }
-      }
-    }
-  }
-  continueMove(dt) {
-    const isRunning = this.input.isActionHeld("B" /* B */) && this.isMoving;
-    super.continueMove(dt, isRunning);
-  }
-  finishMove(wasRunning = false) {
-    super.finishMove(wasRunning);
-    if (this.onStepComplete) {
-      const currentGridX = Math.round(this.x / TILE_SIZE);
-      const currentGridY = Math.round(this.y / TILE_SIZE);
-      this.onStepComplete(currentGridX, currentGridY);
-    }
+      };
+      requestAnimationFrame(animate);
+    });
   }
   canMoveInWorld(worldCluster, targetGlobalX, targetGlobalY) {
     const targetMap = this.getMapForPosition(
@@ -1920,10 +1905,88 @@ var Player = class extends Entity {
   }
 };
 
+// src/player.ts
+var Player = class extends Entity {
+  constructor(input) {
+    super(
+      "PLAYER",
+      "./graphics/object_events/pics/people/red_normal.png",
+      "./graphics/object_events/pics/people/red_surf_run.png"
+    );
+    __publicField(this, "onStepComplete");
+    __publicField(this, "onBump");
+    __publicField(this, "input");
+    this.input = input;
+  }
+  tryInteract(entityManager, scriptRunner, currentMap) {
+    if (this.isMoving) return;
+    if (this.input.isActionJustPressed("A" /* A */)) {
+      let targetX = this.x;
+      let targetY = this.y;
+      if (this.facingDir === "up") targetY -= TILE_SIZE;
+      if (this.facingDir === "down") targetY += TILE_SIZE;
+      if (this.facingDir === "left") targetX -= TILE_SIZE;
+      if (this.facingDir === "right") targetX += TILE_SIZE;
+      const targetEntity = entityManager.getEntityAt(targetX, targetY);
+      if (targetEntity?.scriptId && targetEntity.scriptId !== "0x0") {
+        let gbaDir;
+        if (this.facingDir === "up") gbaDir = "DIR_NORTH";
+        else if (this.facingDir === "down") gbaDir = "DIR_SOUTH";
+        else if (this.facingDir === "left") gbaDir = "DIR_WEST";
+        else if (this.facingDir === "right") gbaDir = "DIR_EAST";
+        scriptRunner.setVariable("VAR_FACING", gbaDir);
+        scriptRunner.executeScript(targetEntity.scriptId, currentMap, targetEntity.id);
+        return true;
+      }
+    }
+    return false;
+  }
+  handlePlayerInputAndMove(worldCluster, entityManager) {
+    if (this.isMoving) return;
+    const dir = this.input.getDirection();
+    if (dir) {
+      const isRunning = this.input.isActionHeld("B" /* B */);
+      const hasMoved = this.tryStartMove(dir, isRunning, worldCluster, entityManager);
+      if (!hasMoved) {
+        let nextX = this.x;
+        let nextY = this.y;
+        if (dir === "up") nextY -= TILE_SIZE;
+        if (dir === "down") nextY += TILE_SIZE;
+        if (dir === "left") nextX -= TILE_SIZE;
+        if (dir === "right") nextX += TILE_SIZE;
+        const targetGridX = Math.round(nextX / TILE_SIZE);
+        const targetGridY = Math.round(nextY / TILE_SIZE);
+        if (this.onBump) {
+          this.onBump(targetGridX, targetGridY, dir);
+        }
+      }
+    }
+  }
+  continueMove(dt) {
+    const isRunning = this.input.isActionHeld("B" /* B */) && this.isMoving;
+    super.continueMove(dt, isRunning);
+  }
+  finishMove(wasRunning = false) {
+    super.finishMove(wasRunning);
+    if (this.onStepComplete) {
+      const currentGridX = Math.round(this.x / TILE_SIZE);
+      const currentGridY = Math.round(this.y / TILE_SIZE);
+      this.onStepComplete(currentGridX, currentGridY);
+    }
+  }
+};
+
 // src/effects.ts
 var EffectManager = class {
   constructor() {
     __publicField(this, "activeEffects", []);
+    __publicField(this, "emotionEffectYOffset", {
+      "exclamation": 0,
+      "double_exclamation": 16,
+      "x": 32,
+      "smile": 48,
+      "question": 64
+    });
     __publicField(this, "behaviorToEffect", {
       [MB_TALL_GRASS]: {
         id: "grass_rustle",
@@ -1942,7 +2005,6 @@ var EffectManager = class {
       durationPerFrameMs: 100,
       holdLastFrame: true,
       frameOffsetY: 0,
-      yDrawOffset: 0,
       layer: "below"
     });
   }
@@ -1953,11 +2015,15 @@ var EffectManager = class {
       frameHeight: 16,
       totalFrames: 1,
       durationPerFrameMs: 100,
+      sheetAxis: "y",
       ...effect,
       currentFrame: effect.currentFrame ?? 0,
       layer: effect.layer ?? "above",
       elapsedMs: 0,
-      isFinished: false
+      isFinished: false,
+      currentYDrawOffset: 0,
+      trajectoryIndex: 0,
+      trajectoryElapsedMs: 0
     });
   }
   spawnStepEffect(behaviorId, pixelX, pixelY) {
@@ -2034,6 +2100,31 @@ var EffectManager = class {
       frameOffsetY: 0
     });
   }
+  spawnEmoticonEffect(entityX, entityY, type) {
+    const emoticonX = entityX;
+    const emoticonY = entityY - 16 - 8;
+    const img = assetLoader.getSprite("emoticons");
+    if (!img) {
+      console.error("Sprite 'emoticons' not found.");
+      return;
+    }
+    const config = {
+      id: "emoticons",
+      x: emoticonX,
+      y: emoticonY,
+      sprite: img,
+      frameOffsetY: this.emotionEffectYOffset[type],
+      frameWidth: 16,
+      frameHeight: 16,
+      totalFrames: 3,
+      durationPerFrameMs: 100,
+      holdLastFrame: true,
+      holdLastFrameDurationMs: 800,
+      sheetAxis: "x",
+      yTrajectory: [{ targetOffset: -16, durationMs: 100 }, { targetOffset: 0, durationMs: 100 }]
+    };
+    this.spawnEffect(config);
+  }
   clearEffects() {
     this.activeEffects = [];
   }
@@ -2044,19 +2135,46 @@ var EffectManager = class {
   update(delta) {
     for (const effect of this.activeEffects) {
       if (effect.isFinished) continue;
+      if (effect.yTrajectory && effect.trajectoryIndex < effect.yTrajectory.length) {
+        effect.trajectoryElapsedMs += delta;
+        const currentStep = effect.yTrajectory[effect.trajectoryIndex];
+        const startOffset = effect.trajectoryIndex === 0 ? 0 : effect.yTrajectory[effect.trajectoryIndex - 1].targetOffset;
+        const progress = Math.min(effect.trajectoryElapsedMs / currentStep.durationMs, 1);
+        effect.currentYDrawOffset = startOffset + (currentStep.targetOffset - startOffset) * progress;
+        if (progress >= 1) {
+          effect.trajectoryIndex++;
+          effect.trajectoryElapsedMs = 0;
+        }
+      }
       effect.elapsedMs += delta;
       if (effect.elapsedMs >= effect.durationPerFrameMs) {
         effect.elapsedMs -= effect.durationPerFrameMs;
         if (effect.reverse) {
           if (effect.currentFrame > 0) {
             effect.currentFrame--;
-          } else if (!effect.holdLastFrame) {
+          } else if (effect.holdLastFrame) {
+            if (effect.holdLastFrameDurationMs) {
+              setTimeout(() => {
+                effect.isFinished = true;
+              }, effect.holdLastFrameDurationMs);
+              effect.holdLastFrameDurationMs = void 0;
+            }
+          } else {
             effect.isFinished = true;
           }
         } else {
           if (effect.currentFrame < effect.totalFrames - 1) {
             effect.currentFrame++;
-          } else if (!effect.holdLastFrame) {
+          } else if (effect.holdLastFrame) {
+            if (effect.holdLastFrameDurationMs) {
+              if (effect.holdLastFrameDurationMs) {
+                setTimeout(() => {
+                  effect.isFinished = true;
+                }, effect.holdLastFrameDurationMs);
+                effect.holdLastFrameDurationMs = void 0;
+              }
+            }
+          } else {
             effect.isFinished = true;
           }
         }
@@ -2067,17 +2185,18 @@ var EffectManager = class {
   draw(ctx, camera, targetLayer) {
     for (const effect of this.activeEffects) {
       if (effect.layer !== targetLayer) continue;
-      const drawY = effect.y + (effect.yDrawOffset || 0);
+      const drawY = effect.y + (effect.currentYDrawOffset || 0);
       const screenX = effect.x - camera.x;
       const screenY = drawY - camera.y;
       if (screenX < -effect.frameWidth || screenX > camera.width || screenY < -effect.frameHeight || screenY > camera.height) {
         continue;
       }
       const offsetY = effect.frameOffsetY || 0;
-      const srcY = (effect.currentFrame + offsetY) * effect.frameHeight;
+      const srcX = effect.sheetAxis === "x" ? effect.currentFrame * effect.frameWidth : 0;
+      const srcY = effect.sheetAxis === "y" ? effect.currentFrame * effect.frameHeight + offsetY : offsetY;
       ctx.drawImage(
         effect.sprite,
-        0,
+        srcX,
         srcY,
         effect.frameWidth,
         effect.frameHeight,
@@ -2152,16 +2271,30 @@ var MapManager = class {
       }
     }
   }
+  async loadMapData(destMapId) {
+    const newCluster = await assetLoader.loadWorldCluster(destMapId, this.renderer);
+    this.currentWorld = newCluster;
+    this.currentCenterId = destMapId;
+    const destPlacedMap = newCluster.maps.find(
+      (pm) => pm.map.definition.id === destMapId
+    );
+    if (!destPlacedMap) {
+      console.error(`Destination map ${destMapId} not found in loaded cluster`);
+    }
+    return { newCluster, destPlacedMap };
+  }
 };
 
 // src/transitions.ts
 var TransitionManager = class {
-  constructor(renderer, effectManager, player, camera, mapManager) {
+  constructor(renderer, effectManager, player, camera, mapManager, entityManager, scriptRunner) {
     this.renderer = renderer;
     this.effectManager = effectManager;
     this.player = player;
     this.camera = camera;
     this.mapManager = mapManager;
+    this.entityManager = entityManager;
+    this.scriptRunner = scriptRunner;
     __publicField(this, "isTransitioning", false);
     __publicField(this, "isControlLocked", false);
   }
@@ -2191,17 +2324,8 @@ var TransitionManager = class {
     this.effectManager.spawnDoorCloseEffect(doorPixelX, doorPixelY, doorConfig);
     await this.delay(doorDelay);
     await this.renderer.fadeOut(400);
-    const newCluster = await assetLoader.loadWorldCluster(
-      warpEvent.dest_map,
-      this.renderer
-    );
-    this.mapManager.currentWorld = newCluster;
-    this.mapManager.currentCenterId = warpEvent.dest_map;
-    this.renderer.setWorld(newCluster, 0);
-    const destPlacedMap = newCluster.maps.find(
-      (m) => m.map.definition.id === warpEvent.dest_map
-    );
-    if (!destPlacedMap) {
+    const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
+    if (!destPlacedMap || !newCluster) {
       console.error(
         `Destination map ${warpEvent.dest_map} not found in loaded cluster`
       );
@@ -2219,8 +2343,8 @@ var TransitionManager = class {
     const spawnGridY = targetWarp.y + destPlacedMap.y;
     this.player.x = spawnGridX * 16;
     this.player.y = spawnGridY * 16;
-    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
+    await this.setupMapState(newCluster, destPlacedMap);
     this.player.isVisible = true;
     await this.renderer.fadeIn(400);
     this.isControlLocked = false;
@@ -2232,32 +2356,19 @@ var TransitionManager = class {
     this.isTransitioning = true;
     this.isControlLocked = true;
     await this.renderer.fadeOut(400);
-    const newCluster = await assetLoader.loadWorldCluster(
-      warpEvent.dest_map,
-      this.renderer
-    );
-    this.mapManager.currentWorld = newCluster;
-    this.mapManager.currentCenterId = warpEvent.dest_map;
-    this.renderer.setWorld(newCluster, 0, this.camera);
-    const destPlacedMap = newCluster.maps.find(
-      (pm) => pm.map.definition.id === warpEvent.dest_map
-    );
-    if (!destPlacedMap) {
-      console.error(
-        `Destination map ${warpEvent.dest_map} not found in loaded cluster`
-      );
-      this.isTransitioning = false;
-      this.isControlLocked = false;
+    const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
+    if (!destPlacedMap || !newCluster) {
+      this.setUnlocked();
       return;
     }
+    await this.setupMapState(newCluster, destPlacedMap);
     const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
     const targetWarp = destPlacedMap.map.definition.warp_events[targetWarpIndex];
     if (!targetWarp) {
       console.error(
         `Target warp ${warpEvent.dest_warp_id} not found in destination map ${warpEvent.dest_map}`
       );
-      this.isTransitioning = false;
-      this.isControlLocked = false;
+      this.setUnlocked();
       return;
     }
     const spawnGridX = targetWarp.x + destPlacedMap.x;
@@ -2265,7 +2376,6 @@ var TransitionManager = class {
     this.player.x = spawnGridX * 16;
     this.player.y = spawnGridY * 16;
     this.player.isVisible = false;
-    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
     const destMetatileId = destPlacedMap.map.layout[targetWarp.y][targetWarp.x].id;
     let doorConfig = void 0;
@@ -2307,34 +2417,33 @@ var TransitionManager = class {
   }
   async startStairTransition(warpEvent, stairDir) {
     if (this.isTransitioning || this.isControlLocked) return;
-    this.isTransitioning = true;
-    this.isControlLocked = true;
+    this.setLocked();
     try {
       await Promise.all([
         this.renderer.fadeOut(400),
         this.player.forceStairMove(stairDir, "entering", 600)
       ]);
-      const newCluster = await assetLoader.loadWorldCluster(
-        warpEvent.dest_map,
-        this.renderer
-      );
-      this.mapManager.currentWorld = newCluster;
-      this.mapManager.currentCenterId = warpEvent.dest_map;
-      this.renderer.setWorld(newCluster, 0);
-      const destPlacedMap = newCluster.maps.find(
-        (pm) => pm.map.definition.id === warpEvent.dest_map
-      );
-      if (!destPlacedMap) return;
+      const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
+      if (!destPlacedMap || !newCluster) {
+        console.error(
+          `Destination map ${warpEvent.dest_map} not found in loaded cluster`
+        );
+        this.setUnlocked();
+        return;
+      }
+      await this.setupMapState(newCluster, destPlacedMap);
       const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
       const targetWarp = destPlacedMap.map.definition.warp_events[targetWarpIndex];
-      if (!targetWarp) throw new Error(`Warp de destino ${warpEvent.dest_warp_id} n\xE3o encontrado!`);
+      if (!targetWarp)
+        throw new Error(
+          `Warp de destino ${warpEvent.dest_warp_id} n\xE3o encontrado!`
+        );
       const spawnGridX = targetWarp.x + destPlacedMap.x;
       const spawnGridY = targetWarp.y + destPlacedMap.y;
       const spawnOffsetX = stairDir.includes("right") ? -16 : 16;
       const spawnOffsetY = stairDir.includes("up") ? 8 : -8;
       this.player.x = spawnGridX * 16 + spawnOffsetX;
       this.player.y = spawnGridY * 16 + spawnOffsetY;
-      this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
       this.camera.follow(this.player.x + 8, this.player.y + 8);
       await Promise.all([
         this.renderer.fadeIn(400),
@@ -2385,14 +2494,8 @@ var TransitionManager = class {
     try {
       const oldMapOriginX = newMapPlaced.x * 16;
       const oldMapOriginY = newMapPlaced.y * 16;
-      const nextWorld = await assetLoader.loadWorldCluster(
-        newCenterId,
-        this.renderer
-      );
-      const nextMapEntry = nextWorld.maps.find(
-        (pm) => pm.map.definition.id === newCenterId
-      );
-      if (!nextMapEntry) {
+      const { destPlacedMap: nextMapEntry, newCluster } = await this.mapManager.loadMapData(newCenterId);
+      if (!nextMapEntry || !newCluster) {
         console.error(
           `New center map ${newCenterId} not found in loaded world cluster`
         );
@@ -2403,16 +2506,11 @@ var TransitionManager = class {
       const newMapOriginY = nextMapEntry.y * 16;
       const worldShiftX = newMapOriginX - oldMapOriginX;
       const worldShiftY = newMapOriginY - oldMapOriginY;
-      this.mapManager.currentCenterId = newCenterId;
-      this.mapManager.currentWorld = nextWorld;
       this.player.x += worldShiftX;
       this.player.y += worldShiftY;
-      this.camera.setMapSize(
-        this.mapManager.currentWorld.width * 16,
-        this.mapManager.currentWorld.height * 16
-      );
+      this.entityManager.shiftAllEntities(worldShiftX, worldShiftY);
       this.camera.follow(this.player.x + 8, this.player.y + 8);
-      this.renderer.setWorld(nextWorld, 0, this.camera);
+      await this.setupMapState(newCluster, nextMapEntry);
       this.mapManager.updateNeighborCache();
     } catch (error) {
       console.error("Failed to switch maps:", error);
@@ -2420,6 +2518,26 @@ var TransitionManager = class {
       this.isTransitioning = false;
       const now = Date.now();
       console.log("DEMOROU", (now - timestamp) / 1e3, "SEGUNDOS.");
+    }
+  }
+  async setupMapState(newCluster, destPlacedMap) {
+    console.log("\u{1F680} ~ TransitionManager ~ setupMapState ~ newCluster:", newCluster);
+    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+    this.camera.follow(this.player.x + 8, this.player.y + 8);
+    this.renderer.setWorld(newCluster, 0, this.camera);
+    this.mapManager.updateNeighborCache();
+    await this.entityManager.syncClusterEntities(newCluster);
+    const mapName = destPlacedMap.map.definition.name;
+    if (mapName) {
+      const transitionScript = `${mapName}_OnTransition`;
+      try {
+        await this.scriptRunner.executeScript(transitionScript, destPlacedMap);
+      } catch (error) {
+        console.warn(
+          `[Transition] Failed to execute transition script ${transitionScript}:`,
+          error
+        );
+      }
     }
   }
   get isLocked() {
@@ -2472,6 +2590,11 @@ var DialogueManager = class {
     this.uiContainer.style.display = "flex";
     this.arrowElement.style.display = "none";
     this.typeCurrentPage();
+  }
+  async startDialogueAsync(pages) {
+    return new Promise((resolve) => {
+      this.startDialogue(pages, resolve);
+    });
   }
   typeCurrentPage() {
     this.isTyping = true;
@@ -2557,6 +2680,629 @@ var DialogueManager = class {
   }
 };
 
+// src/npc.ts
+var NPC = class extends Entity {
+  constructor(defaultSpritesheetPath, scriptId, id, movementType, mapName, movementRangeX = 0, movementRangeY = 0) {
+    super(id, defaultSpritesheetPath);
+    __publicField(this, "scriptId");
+    __publicField(this, "mapName");
+    __publicField(this, "movementType");
+    __publicField(this, "movementRangeX");
+    __publicField(this, "movementRangeY");
+    __publicField(this, "spawnGridX", 0);
+    __publicField(this, "spawnGridY", 0);
+    __publicField(this, "movementTypeFunctions", {
+      "MOVEMENT_TYPE_WANDER_AROUND": this.wanderAround.bind(this),
+      "MOVEMENT_TYPE_LOOK_AROUND": this.lookAround.bind(this),
+      "MOVEMENT_TYPE_FACE_DOWN": () => {
+      },
+      // Tipo de movimento passivo, nao precisa de logica aqui
+      "MOVEMENT_TYPE_FACE_UP": () => {
+      }
+    });
+    __publicField(this, "actionTimer", 0);
+    __publicField(this, "isLocked", false);
+    this.scriptId = scriptId;
+    this.mapName = mapName;
+    this.movementRangeX = movementRangeX;
+    this.movementRangeY = movementRangeY;
+    this.setMovementType(movementType);
+  }
+  spawnAt(gridX, gridY) {
+    this.spawnGridX = gridX;
+    this.spawnGridY = gridY;
+    this.x = gridX * TILE_SIZE;
+    this.y = gridY * TILE_SIZE;
+    this.snapToGrid();
+  }
+  facePlayer(playerFacingDir) {
+    if (playerFacingDir === "up") this.facingDir = "down";
+    else if (playerFacingDir === "down") this.facingDir = "up";
+    else if (playerFacingDir === "left") this.facingDir = "right";
+    else if (playerFacingDir === "right") this.facingDir = "left";
+    this.animator.update(false, this.facingDir, "walk", 0);
+  }
+  updateBehavior(dt, worldCluster, entityManager) {
+    if (this.isMoving || this.isLocked) return;
+    this.actionTimer -= dt;
+    if (this.actionTimer <= 0) {
+      this.decideNextAction(worldCluster, entityManager);
+      this.resetActionTimer();
+    }
+  }
+  decideNextAction(worldCluster, entityManager) {
+    const dirs = ["up", "down", "left", "right"];
+    const randomDir = dirs[Math.floor(Math.random() * dirs.length)];
+    this.movementTypeFunctions[this.movementType]?.(randomDir, false, worldCluster, entityManager);
+  }
+  resetActionTimer() {
+    this.actionTimer = 1500 + Math.random() * 3e3;
+  }
+  isWithinMovementRange(dir) {
+    let nextGridX = Math.round(this.x / TILE_SIZE);
+    let nextGridY = Math.round(this.y / TILE_SIZE);
+    if (dir === "up") nextGridY -= 1;
+    else if (dir === "down") nextGridY += 1;
+    else if (dir === "left") nextGridX -= 1;
+    else if (dir === "right") nextGridX += 1;
+    const minX = this.spawnGridX - this.movementRangeX;
+    const maxX = this.spawnGridX + this.movementRangeX;
+    const minY = this.spawnGridY - this.movementRangeY;
+    const maxY = this.spawnGridY + this.movementRangeY;
+    return nextGridX >= minX && nextGridX <= maxX && nextGridY >= minY && nextGridY <= maxY;
+  }
+  wanderAround(dir, isRunning, worldCluster, entityManager) {
+    if (Math.random() > 0.5) {
+      if (this.isWithinMovementRange(dir)) {
+        const hasMoved = this.tryStartMove(dir, isRunning, worldCluster, entityManager);
+        if (!hasMoved) {
+          this.facingDir = dir;
+          this.animator.update(false, this.facingDir, "walk", 0);
+        }
+      } else {
+        this.facingDir = dir;
+        this.animator.update(false, this.facingDir, "walk", 0);
+      }
+    } else {
+      this.facingDir = dir;
+      this.animator.update(false, this.facingDir, "walk", 0);
+    }
+  }
+  lookAround(dir, isRunning, worldCluster, entityManager) {
+    this.facingDir = dir;
+    this.animator.update(false, this.facingDir, "walk", 0);
+  }
+  faceDown(dir, isRunning, worldCluster, entityManager) {
+    this.facingDir = "down";
+    this.animator.update(false, this.facingDir, "walk", 0);
+  }
+  faceUp(dir, isRunning, worldCluster, entityManager) {
+    this.facingDir = "up";
+    this.animator.update(false, this.facingDir, "walk", 0);
+  }
+  lock() {
+    this.isLocked = true;
+  }
+  unlock() {
+    this.isLocked = false;
+  }
+  updateSpawnAnchor() {
+    this.spawnGridX = Math.round(this.x / TILE_SIZE);
+    this.spawnGridY = Math.round(this.y / TILE_SIZE);
+  }
+  setMovementType(movementType) {
+    this.movementType = movementType;
+    switch (movementType) {
+      case "MOVEMENT_TYPE_FACE_DOWN":
+        this.facingDir = "down";
+        break;
+      case "MOVEMENT_TYPE_FACE_UP":
+        this.facingDir = "up";
+        break;
+    }
+    if (this.animator) {
+      this.animator.update(false, this.facingDir, "walk", 0);
+    }
+  }
+};
+
+// src/entity-manager.ts
+var EntityManager = class {
+  constructor(assetLoader2) {
+    __publicField(this, "entities", /* @__PURE__ */ new Map());
+    __publicField(this, "assetLoader");
+    __publicField(this, "graphicsMap", {
+      "OBJ_EVENT_GFX_WOMAN_1": "graphics/object_events/pics/people/woman_1.png",
+      "OBJ_EVENT_GFX_FAT_MAN": "graphics/object_events/pics/people/fat_man.png",
+      "OBJ_EVENT_GFX_PROF_OAK": "graphics/object_events/pics/people/prof_oak.png"
+    });
+    this.assetLoader = assetLoader2;
+  }
+  getEntityById(id) {
+    return this.entities.get(id);
+  }
+  getAllEntities() {
+    return Array.from(this.entities.values());
+  }
+  async syncClusterEntities(newCluster) {
+    const loadPromises = [];
+    const activeMapNames = new Set(newCluster.maps.map((pm) => pm.map.definition.name));
+    for (const [localId, entity] of this.entities.entries()) {
+      if (entity instanceof NPC && !activeMapNames.has(entity.mapName)) {
+        this.entities.delete(localId);
+      }
+    }
+    for (const placedMap of newCluster.maps) {
+      const mapName = placedMap.map.definition.name;
+      for (const object of placedMap.map.definition.object_events) {
+        const localId = object.local_id;
+        if (this.entities.has(localId)) continue;
+        const spritePath = this.getSpritePath(object.graphics_id);
+        const npc = new NPC(spritePath, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
+        npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
+        loadPromises.push(npc.loadSpritesheets(this.assetLoader));
+        this.entities.set(localId, npc);
+      }
+    }
+    await Promise.all(loadPromises).then(() => console.log("Entities synced successfully", this.entities)).catch((err) => console.error("Error syncing entities", err));
+  }
+  shiftAllEntities(shiftX, shiftY) {
+    for (const entity of this.entities.values()) {
+      entity.x += shiftX;
+      entity.y += shiftY;
+      if (entity instanceof NPC) {
+        entity.spawnGridX = Math.round(entity.x / 16);
+        entity.spawnGridY = Math.round(entity.y / 16);
+      }
+    }
+  }
+  update(delta, worldCluster) {
+    for (const entity of this.entities.values()) {
+      if (entity instanceof NPC && !entity.isMoving) {
+        entity.updateBehavior(delta, worldCluster, this);
+      }
+      if (entity.isMoving && !entity.isAnimationOverride) {
+        entity.continueMove(delta, false);
+      }
+    }
+  }
+  getRenderStates(isRunning = false) {
+    const states = [];
+    for (const entity of this.entities.values()) {
+      if (entity.isVisible) {
+        const state = entity.getState();
+        if (state) states.push(state);
+      }
+    }
+    return states;
+  }
+  clear() {
+    this.entities.clear();
+  }
+  getEntityAt(globalX, globalY) {
+    for (const entity of this.entities.values()) {
+      if (!entity.isVisible) continue;
+      if (Math.round(entity.x) === Math.round(globalX) && Math.round(entity.y) === Math.round(globalY)) {
+        return entity;
+      }
+    }
+    return void 0;
+  }
+  getSpritePath(graphicsId) {
+    return this.graphicsMap[graphicsId] || "graphics/object_events/pics/people/prof_oak.png";
+  }
+};
+
+// src/script-runner.ts
+var ScriptRunner = class {
+  constructor(assetLoader2, entityManager, dialogueManager, effectManager) {
+    __publicField(this, "currentScriptSrc", null);
+    __publicField(this, "currentScriptJson", null);
+    __publicField(this, "currentPlacedMap", null);
+    __publicField(this, "currentTextSrc", null);
+    __publicField(this, "currentTextJson", null);
+    __publicField(this, "globalScriptSrc", "output/scripts/global_scripts.json");
+    __publicField(this, "globalScriptJson", null);
+    __publicField(this, "globalTextSrc", "output/text/global_text.json");
+    __publicField(this, "globalTextJson", null);
+    __publicField(this, "entityManager");
+    __publicField(this, "dialogueManager");
+    __publicField(this, "effectManager");
+    __publicField(this, "assetLoader");
+    __publicField(this, "variables", {});
+    __publicField(this, "activeEntityId", null);
+    __publicField(this, "isRunning", false);
+    __publicField(this, "movementCommands", {
+      walk_left: async (entity) => await this.stepAndWait(entity, "left"),
+      walk_right: async (entity) => await this.stepAndWait(entity, "right"),
+      walk_up: async (entity) => await this.stepAndWait(entity, "up"),
+      walk_down: async (entity) => await this.stepAndWait(entity, "down"),
+      walk_in_place_faster_right: async (entity) => {
+        entity.facingDir = "right";
+        await entity.playAnimationInPlace("walk", RUN_SPEED, 300);
+      },
+      walk_in_place_faster_left: async (entity) => {
+        entity.facingDir = "left";
+        await entity.playAnimationInPlace("walk", RUN_SPEED, 300);
+      },
+      walk_in_place_faster_down: async (entity) => {
+        entity.facingDir = "down";
+        await entity.playAnimationInPlace("walk", RUN_SPEED, 300);
+      },
+      walk_in_place_faster_up: async (entity) => {
+        entity.facingDir = "up";
+        await entity.playAnimationInPlace("walk", RUN_SPEED, 300);
+      },
+      walk_in_place_left: async (entity) => {
+        entity.facingDir = "left";
+        await entity.playAnimationInPlace("walk", WALK_SPEED, 300);
+      },
+      walk_in_place_right: async (entity) => {
+        entity.facingDir = "right";
+        await entity.playAnimationInPlace("walk", WALK_SPEED, 300);
+      },
+      walk_in_place_up: async (entity) => {
+        entity.facingDir = "up";
+        await entity.playAnimationInPlace("walk", WALK_SPEED, 300);
+      },
+      walk_in_place_down: async (entity) => {
+        entity.facingDir = "down";
+        await entity.playAnimationInPlace("walk", WALK_SPEED, 300);
+      },
+      face_left: async (entity) => {
+        entity.facingDir = "left";
+        entity.animator.update(false, "left", "walk", 0);
+      },
+      face_player: async (entity) => {
+        if (entity instanceof NPC) {
+          const gbaDir = this.variables["VAR_FACING"];
+          let playerFacingDir = "down";
+          if (gbaDir === "DIR_NORTH") playerFacingDir = "up";
+          else if (gbaDir === "DIR_SOUTH") playerFacingDir = "down";
+          else if (gbaDir === "DIR_WEST") playerFacingDir = "left";
+          else if (gbaDir === "DIR_EAST") playerFacingDir = "right";
+          entity.facePlayer(playerFacingDir);
+        }
+      },
+      step_end: async () => {
+      },
+      delay_16: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 16 * (1e3 / 60)));
+      },
+      emote_exclamation_mark: async (entity) => {
+        if (entity instanceof NPC) {
+          this.effectManager.spawnEmoticonEffect(
+            entity.x,
+            entity.y,
+            "exclamation"
+          );
+        }
+      }
+    });
+    __publicField(this, "scriptCommands", {
+      call_if_eq: async (varName, expectedValue, callbackScript) => {
+        const currentValue = String(this.variables[varName] ?? "0");
+        if (currentValue === expectedValue) {
+          await this.executeScript(callbackScript);
+        }
+      },
+      call_if_ne: async (varName, unexpectedValue, callbackScript) => {
+        const currentValue = String(this.variables[varName] ?? "0");
+        if (currentValue !== String(unexpectedValue)) {
+          await this.executeScript(callbackScript);
+        }
+      },
+      call_if_set: async (flagName, callbackScript) => {
+        const currentValue = String(this.variables[flagName] ?? "0");
+        if (currentValue === "1" || currentValue.toLowerCase() === "true") {
+          await this.executeScript(callbackScript);
+        }
+      },
+      return: async () => {
+        throw new Error("RETURN_COMMAND");
+      },
+      end: async () => {
+        throw new Error("END_COMMAND");
+      },
+      goto_if_eq: async (varName, expectedValue, targetScript) => {
+        const currentValue = String(this.variables[varName] ?? "0");
+        if (currentValue === String(expectedValue)) {
+          await this.executeScript(targetScript);
+          throw new Error("GOTO_JUMP");
+        }
+      },
+      goto_if_set: async (flagName, targetScript) => {
+        const currentValue = String(this.variables[flagName] ?? "0");
+        if (currentValue === "1" || currentValue.toLowerCase() === "true") {
+          await this.executeScript(targetScript);
+          throw new Error("GOTO_JUMP");
+        }
+      },
+      setflag: async (flagName) => {
+        this.variables[flagName] = "1";
+      },
+      setworldmapflag: async (flagName) => {
+        this.variables[flagName] = "1";
+      },
+      setvar: async (varName, value) => {
+        this.variables[varName] = value;
+      },
+      msgbox: async (textId, boxType = "MSGBOX_DEFAULT") => {
+        let rawText = this.currentTextJson?.[textId] || this.globalTextJson?.[textId] || `Text not found: ${textId}`;
+        const pages = rawText.split("|||");
+        switch (boxType) {
+          case "MSGBOX_NPC": {
+            const activeEntity = this.activeEntityId ? this.entityManager.getEntityById(this.activeEntityId) : null;
+            await this.scriptCommands.lock();
+            if (activeEntity instanceof NPC) {
+              await this.movementCommands.face_player(activeEntity);
+            }
+            await this.dialogueManager.startDialogueAsync(pages);
+            await this.scriptCommands.release();
+            break;
+          }
+          case "MSGBOX_SIGN":
+            await this.scriptCommands.lockall();
+            await this.dialogueManager.startDialogueAsync(pages);
+            await this.scriptCommands.releaseall();
+            break;
+          case "MSGBOX_YESNO":
+            console.warn(
+              "Yes/No box type not implemented yet, defaulting to regular message box"
+            );
+            break;
+          case "MSGBOX_DEFAULT":
+          default:
+            await this.dialogueManager.startDialogueAsync(pages);
+            break;
+        }
+      },
+      setobjectxyperm: async (localId, x, y) => {
+        const entity = this.entityManager.getEntityById(localId);
+        if (!entity) {
+          console.warn(`Entity not found for setobjectxyperm: ${localId}`);
+          return;
+        }
+        if (!this.currentPlacedMap) {
+          console.warn(`No current map context for setobjectxyperm command`);
+          return;
+        }
+        console.log(
+          `Entity ${localId} moved from (${entity.x}, ${entity.y}) to (${x}, ${y})`
+        );
+        const parsedX = parseInt(x);
+        const parsedY = parseInt(y);
+        const worldGridX = this.currentPlacedMap.x + parsedX;
+        const worldGridY = this.currentPlacedMap.y + parsedY;
+        entity.x = worldGridX * TILE_SIZE;
+        entity.y = worldGridY * TILE_SIZE;
+        if (entity instanceof NPC) {
+          entity.updateSpawnAnchor();
+        }
+      },
+      copyobjectxytoperm: async (entityId) => {
+        const entity = this.entityManager.getEntityById(entityId);
+        if (!entity) {
+          console.warn(`Entity not found for copyobjectxytoperm: ${entityId}`);
+          return;
+        }
+        if (entity instanceof NPC) {
+          entity.updateSpawnAnchor();
+        }
+      },
+      setobjectmovementtype: async (localId, movementType) => {
+        const entity = this.entityManager.getEntityById(localId);
+        if (!entity) {
+          console.warn(`Entity not found for setobjectmovementtype: ${localId}`);
+          return;
+        }
+        if (entity instanceof NPC) {
+          entity.setMovementType(movementType);
+          console.log(`Entity ${localId} movement type set to ${movementType}`);
+          return;
+        }
+      },
+      lock: async () => {
+        if (this.activeEntityId) {
+          const entity = this.entityManager.getEntityById(this.activeEntityId);
+          if (entity instanceof NPC) {
+            entity.lock();
+          }
+        }
+      },
+      lockall: async () => {
+        const allEntities = this.entityManager.getAllEntities();
+        for (const entity of allEntities) {
+          if (entity instanceof NPC) {
+            entity.lock();
+          }
+        }
+        this.isRunning = true;
+      },
+      release: async () => {
+        if (this.activeEntityId) {
+          const entity = this.entityManager.getEntityById(this.activeEntityId);
+          if (entity instanceof NPC) {
+            entity.unlock();
+          }
+        }
+      },
+      releaseall: async () => {
+        const allEntities = this.entityManager.getAllEntities();
+        for (const entity of allEntities) {
+          if (entity instanceof NPC) {
+            entity.unlock();
+          }
+        }
+      },
+      applymovement: async (entityId, movementScriptId) => {
+        const targetEntity = this.entityManager.getEntityById(entityId);
+        if (!targetEntity) {
+          console.warn(`Entity not found: ${entityId}`);
+          return;
+        }
+        const movementArray = this.currentScriptJson?.[movementScriptId] || this.globalScriptJson?.[movementScriptId];
+        if (!movementArray) {
+          console.warn(`Movement script not found: ${movementScriptId}`);
+          return;
+        }
+        for (const step of movementArray) {
+          const moveFunc = this.movementCommands[step.command];
+          if (moveFunc) {
+            await moveFunc(targetEntity);
+          } else {
+            console.warn(`Unknown movement command in script: ${step.command}`);
+          }
+        }
+      }
+    });
+    this.assetLoader = assetLoader2;
+    this.entityManager = entityManager;
+    this.dialogueManager = dialogueManager;
+    this.effectManager = effectManager;
+  }
+  async executeMovement(entity, movementCommand) {
+    const commandFunction = this.movementCommands[movementCommand];
+    if (commandFunction) {
+      await commandFunction(entity);
+    } else {
+      console.warn(`Unknown movement command: ${movementCommand}`);
+    }
+  }
+  async executeScript(script, placedMapContext, entityId) {
+    const previousPlacedMap = this.currentPlacedMap;
+    const previousEntityId = this.activeEntityId;
+    try {
+      if (!this.currentPlacedMap) {
+        this.currentPlacedMap = placedMapContext || null;
+      }
+      if (!this.activeEntityId) {
+        this.activeEntityId = entityId || null;
+      }
+      if (!this.globalScriptJson) {
+        try {
+          const [globalScriptJson, globalTextJson] = await Promise.all([
+            this.assetLoader.loadJSON(this.globalScriptSrc),
+            this.assetLoader.loadJSON(this.globalTextSrc)
+          ]);
+          this.globalScriptJson = globalScriptJson;
+          this.globalTextJson = globalTextJson;
+        } catch (error) {
+          console.error("Failed to load global scripts or text", error);
+          return;
+        }
+      }
+      if (!this.currentScriptSrc) {
+        if (!placedMapContext) {
+          console.error("Current map is required to resolve script path");
+          return;
+        }
+        this.currentScriptSrc = `${placedMapContext.map.definition.name}_scripts.json`;
+        this.currentTextSrc = `${placedMapContext.map.definition.name}_text.json`;
+        try {
+          const promises = [
+            this.assetLoader.loadJSON("output/scripts/" + this.currentScriptSrc),
+            this.assetLoader.loadJSON("output/text/" + this.currentTextSrc)
+          ];
+          const [scriptJson, textJson] = await Promise.all(promises);
+          this.currentScriptJson = scriptJson;
+          this.currentTextJson = textJson;
+        } catch (error) {
+          console.error(`Failed to load script: ${this.currentScriptSrc}`, error);
+          this.currentScriptSrc = null;
+          return;
+        }
+      }
+      if (!this.currentScriptJson) {
+        console.error("No script JSON loaded");
+        return;
+      }
+      this.isRunning = true;
+      const currentScript = this.currentScriptJson?.[script] || this.globalScriptJson?.[script];
+      if (!currentScript) {
+        console.error(`Script not found: ${script}`);
+        this.isRunning = false;
+        return;
+      }
+      try {
+        await this.executeNode(script);
+      } catch (e) {
+        if (e.message === "GOTO_JUMP" || e.message === "RETURN_COMMAND") {
+          return;
+        } else if (e.message === "END_COMMAND") {
+          throw e;
+        } else {
+          console.error(`Error executing script ${script}:`, e);
+        }
+      }
+    } finally {
+      this.isRunning = false;
+      this.currentPlacedMap = previousPlacedMap;
+      this.activeEntityId = previousEntityId;
+    }
+  }
+  async stepAndWait(entity, dir) {
+    entity.forceMove(dir);
+    while (entity.isMoving) {
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+  }
+  clearMapContext() {
+    this.currentPlacedMap = null;
+    this.currentScriptSrc = null;
+    this.currentScriptJson = null;
+    this.currentTextSrc = null;
+    this.currentTextJson = null;
+    for (const key in this.variables) {
+      if (key.includes("TEMP")) delete this.variables[key];
+    }
+  }
+  async executeNode(scriptId) {
+    console.log(`[ScriptRunner] Executing script: ${scriptId} with context:`, {
+      currentPlacedMap: this.currentPlacedMap,
+      activeEntityId: this.activeEntityId
+    });
+    const currentScript = this.currentScriptJson?.[scriptId] || this.globalScriptJson?.[scriptId];
+    if (!currentScript) {
+      console.error(`Script not found: ${scriptId}`);
+      return;
+    }
+    try {
+      for (const node of currentScript) {
+        const command = this.scriptCommands[node.command];
+        if (!command) {
+          console.warn(`Unknown command in script: ${node.command}`);
+          continue;
+        }
+        console.log(
+          `[ScriptRunner] Executing command: ${node.command} with args: ${node.args}`
+        );
+        await command(...node.args || []);
+      }
+    } catch (e) {
+      if (e.message === "GOTO_JUMP" || e.message === "RETURN_COMMAND") {
+        return;
+      } else if (e.message === "END_COMMAND") {
+        throw e;
+      } else {
+        console.error(`Error executing script ${scriptId}:`, e);
+      }
+    }
+  }
+  // Helper method to set variables from outside the script runner, e.g. set VAR_FACING to the player's current facing direction before calling a script that checks that variable
+  setVariable(varName, value) {
+    this.variables[varName] = value;
+  }
+  async initGlobals() {
+    this.globalScriptJson = await this.assetLoader.loadJSON(
+      "output/scripts/global_scripts.json"
+    );
+    this.globalTextJson = await this.assetLoader.loadJSON(
+      "output/scripts/global_texts.json"
+    );
+  }
+};
+
 // src/game.ts
 var Game = class {
   constructor() {
@@ -2567,21 +3313,37 @@ var Game = class {
     __publicField(this, "mapManager");
     __publicField(this, "transitionManager");
     __publicField(this, "dialogueManager");
+    __publicField(this, "entityManager");
+    __publicField(this, "scriptRunner");
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "effectManager", new EffectManager());
-    this.renderer = new Renderer("game-canvas", SCREEN_WIDTH, SCREEN_HEIGHT);
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
+    this.dialogueManager = new DialogueManager(this.input);
+    this.entityManager = new EntityManager(assetLoader);
+    this.renderer = new Renderer(
+      "game-canvas",
+      SCREEN_WIDTH,
+      SCREEN_HEIGHT,
+      this.entityManager
+    );
     this.mapManager = new MapManager(this.renderer, this.player);
+    this.scriptRunner = new ScriptRunner(
+      assetLoader,
+      this.entityManager,
+      this.dialogueManager,
+      this.effectManager
+    );
     this.transitionManager = new TransitionManager(
       this.renderer,
       this.effectManager,
       this.player,
       this.camera,
-      this.mapManager
+      this.mapManager,
+      this.entityManager,
+      this.scriptRunner
     );
-    this.dialogueManager = new DialogueManager(this.input);
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
     };
@@ -2614,7 +3376,27 @@ var Game = class {
       this.player.x = centerMapPixelX + playerLocalX;
       this.player.y = centerMapPixelY + playerLocalY;
       this.camera.follow(this.player.x + 8, this.player.y + 8);
+      if (this.mapManager.getCurrentPlayerMap()?.map.definition.object_events) {
+        console.log(
+          "\u{1F680} ~ Game ~ start ~ this.mapManager.getCurrentPlayerMap()!.map.definition.object_events:",
+          this.mapManager.getCurrentPlayerMap().map.definition.object_events
+        );
+        await this.entityManager.syncClusterEntities(this.mapManager.currentWorld);
+      }
       this.mapManager.updateNeighborCache();
+      const currentMap = this.mapManager.getCurrentPlayerMap();
+      const mapName = currentMap?.map.definition.name;
+      if (mapName) {
+        const transitionScript = `${mapName}_OnTransition`;
+        try {
+          await this.scriptRunner.executeScript(transitionScript, currentMap);
+        } catch (error) {
+          console.warn(
+            `[Transition] Failed to execute transition script ${transitionScript}:`,
+            error
+          );
+        }
+      }
       console.log("Game initialized successfully");
       requestAnimationFrame((timestamp) => this.loop(timestamp));
     } catch (error) {
@@ -2652,12 +3434,25 @@ var Game = class {
       this.player.continueMove(delta);
     } else {
       if (!this.player.isMoving) {
-        if (this.mapManager.currentWorld) {
-          this.player.tryStartMove(this.mapManager.currentWorld);
+        if (!this.scriptRunner.isRunning) {
+          const interacted = this.player.tryInteract(
+            this.entityManager,
+            this.scriptRunner,
+            this.mapManager.getCurrentPlayerMap()
+          );
+          if (!interacted && this.mapManager.currentWorld) {
+            this.player.handlePlayerInputAndMove(
+              this.mapManager.currentWorld,
+              this.entityManager
+            );
+          }
         }
       } else {
         this.player.continueMove(delta);
       }
+    }
+    if (this.mapManager.currentWorld) {
+      this.entityManager.update(delta, this.mapManager.currentWorld);
     }
     this.transitionManager.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
@@ -2737,6 +3532,10 @@ var Game = class {
       "shadow_medium",
       "./graphics/field_effects/pics/shadow_medium.png"
     );
+    await assetLoader.preloadSprite(
+      "emoticons",
+      "./graphics/misc/emoticons.png"
+    );
     const doorPreloadPromises = [];
     const uniqueDoors = /* @__PURE__ */ new Set();
     for (const key in DOOR_ANIM_MAP) {
@@ -2760,8 +3559,10 @@ var Game = class {
     );
     const currentGridX = Math.round(this.player.x / 16);
     const currentGridY = Math.round(this.player.y / 16);
-    if (await this.checkCurrentTileBump(currentGridX, currentGridY, direction)) return;
-    if (await this.checkTargetTileBump(targetGridX, targetGridY, direction)) return;
+    if (await this.checkCurrentTileBump(currentGridX, currentGridY, direction))
+      return;
+    if (await this.checkTargetTileBump(targetGridX, targetGridY, direction))
+      return;
     const placedMap = this.mapManager.getMapAtGrid(currentGridX, currentGridY);
     if (placedMap) {
       const currentBehaviorId2 = this.mapManager.getMetatileBehavior(
@@ -2810,10 +3611,7 @@ var Game = class {
           (we) => we.x === localX && we.y === localY
         );
         if (stairWarpEvent) {
-          await this.transitionManager.startStairTransition(
-            stairWarpEvent,
-            stairDir
-          ).catch((error) => this.handleTransitionError(error));
+          await this.transitionManager.startStairTransition(stairWarpEvent, stairDir).catch((error) => this.handleTransitionError(error));
         }
         return;
       }
@@ -2839,7 +3637,11 @@ var Game = class {
   async checkCurrentTileBump(gridX, gridY, direction) {
     const placedMap = this.mapManager.getMapAtGrid(gridX, gridY);
     if (!placedMap) return false;
-    const behaviorId = this.mapManager.getMetatileBehavior(placedMap, gridX, gridY);
+    const behaviorId = this.mapManager.getMetatileBehavior(
+      placedMap,
+      gridX,
+      gridY
+    );
     const expectedExitDir = Physics.getArrowWarpDirection(behaviorId);
     if (expectedExitDir && expectedExitDir === direction) {
       const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
@@ -2864,7 +3666,11 @@ var Game = class {
   async checkTargetTileBump(gridX, gridY, direction) {
     const placedMap = this.mapManager.getMapAtGrid(gridX, gridY);
     if (!placedMap) return false;
-    const behaviorId = this.mapManager.getMetatileBehavior(placedMap, gridX, gridY);
+    const behaviorId = this.mapManager.getMetatileBehavior(
+      placedMap,
+      gridX,
+      gridY
+    );
     if (Physics.isDoorWarp(behaviorId) && direction === "up") {
       const warpEvent = this.getWarpEventAt(placedMap, gridX, gridY);
       if (warpEvent) {
@@ -2872,12 +3678,7 @@ var Game = class {
         const localY = gridY - placedMap.y;
         const metatileId = placedMap.map.layout[localY][localX].id;
         const doorConfig = DOOR_ANIM_MAP[metatileId];
-        await this.transitionManager.startDoorTransition(
-          gridX,
-          gridY,
-          warpEvent,
-          doorConfig
-        ).catch((error) => this.handleTransitionError(error));
+        await this.transitionManager.startDoorTransition(gridX, gridY, warpEvent, doorConfig).catch((error) => this.handleTransitionError(error));
         return true;
       }
     }
@@ -2911,3 +3712,6 @@ var Game = class {
 // src/index.ts
 var game = new Game();
 game.start();
+//! Control flow exception to signal a return from the current script
+//! Control flow exception to signal the end of the current script
+//! Control flow exception to prevent executing further commands in the current script after a jump

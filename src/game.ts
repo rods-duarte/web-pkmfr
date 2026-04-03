@@ -2,10 +2,8 @@ import {
   Direction,
   PlacedMap,
   TerrainOverlay,
-  VisualEffectConfig,
   WarpArrow,
   WarpEvent,
-  WorldCluster,
 } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
@@ -24,6 +22,7 @@ import { MapManager } from "./map";
 import { TransitionManager } from "./transitions";
 import { DialogueManager } from "./dialogue-manager";
 import EntityManager from "./entity-manager";
+import ScriptRunner from "./script-runner";
 
 export class Game {
   private renderer: Renderer;
@@ -34,6 +33,7 @@ export class Game {
   private transitionManager: TransitionManager;
   private dialogueManager: DialogueManager;
   private entityManager: EntityManager;
+  private scriptRunner: ScriptRunner;
   private lastUpdateTime = 0;
 
   effectManager = new EffectManager();
@@ -51,12 +51,20 @@ export class Game {
       this.entityManager,
     );
     this.mapManager = new MapManager(this.renderer, this.player);
+    this.scriptRunner = new ScriptRunner(
+      assetLoader,
+      this.entityManager,
+      this.dialogueManager,
+      this.effectManager
+    );
     this.transitionManager = new TransitionManager(
       this.renderer,
       this.effectManager,
       this.player,
       this.camera,
       this.mapManager,
+      this.entityManager,
+      this.scriptRunner,
     );
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
@@ -102,12 +110,24 @@ export class Game {
           "🚀 ~ Game ~ start ~ this.mapManager.getCurrentPlayerMap()!.map.definition.object_events:",
           this.mapManager.getCurrentPlayerMap()!.map.definition.object_events,
         );
-        await this.entityManager.loadMapEntities(
-          this.mapManager.getCurrentPlayerMap()!,
-        );
+        await this.entityManager.syncClusterEntities(this.mapManager.currentWorld);
       }
 
       this.mapManager.updateNeighborCache();
+
+      const currentMap = this.mapManager.getCurrentPlayerMap();
+      const mapName = currentMap?.map.definition.name;
+      if (mapName) {
+        const transitionScript = `${mapName}_OnTransition`;
+        try {
+          await this.scriptRunner.executeScript(transitionScript, currentMap);
+        } catch (error) {
+          console.warn(
+            `[Transition] Failed to execute transition script ${transitionScript}:`,
+            error,
+          );
+        }
+      }
 
       console.log("Game initialized successfully");
       requestAnimationFrame((timestamp) => this.loop(timestamp));
@@ -155,15 +175,28 @@ export class Game {
       this.player.continueMove(delta);
     } else {
       if (!this.player.isMoving) {
-        if (this.mapManager.currentWorld) {
-          this.player.tryStartMove(this.mapManager.currentWorld, this.entityManager);
+        if (!this.scriptRunner.isRunning) {
+          const interacted = this.player.tryInteract(
+            this.entityManager,
+            this.scriptRunner,
+            this.mapManager.getCurrentPlayerMap()!,
+          );
+
+          if (!interacted && this.mapManager.currentWorld) {
+            this.player.handlePlayerInputAndMove(
+              this.mapManager.currentWorld,
+              this.entityManager,
+            );
+          }
         }
       } else {
         this.player.continueMove(delta);
       }
     }
 
-    this.entityManager.update(delta);
+    if (this.mapManager.currentWorld) {
+      this.entityManager.update(delta, this.mapManager.currentWorld);
+    }
 
     this.transitionManager.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
@@ -255,6 +288,11 @@ export class Game {
       "shadow_medium",
       "./graphics/field_effects/pics/shadow_medium.png",
     );
+    
+    await assetLoader.preloadSprite(
+      "emoticons",
+      "./graphics/misc/emoticons.png",
+    )
 
     const doorPreloadPromises = [];
 

@@ -1,4 +1,4 @@
-import { ObjectEvent, PlacedMap } from "../types";
+import { ObjectEvent, PlacedMap, WorldCluster } from "../types";
 import { AssetLoader } from "./asset-loader";
 import { Entity } from "./entity";
 import { NPC } from "./npc";
@@ -20,27 +20,64 @@ export default class EntityManager {
         return this.entities.get(id);
     }
 
-    public async loadMapEntities(placedMap: PlacedMap): Promise<void> {
-        this.clear();
-
-        const loadPromises = [];
-        for (const object of placedMap.map.definition.object_events) {
-            const localId = object.local_id;
-            const spritePath = this.getSpritePath(object.graphics_id);
-
-            const npc = new NPC(spritePath, object.script, object.movement_type);
-            
-            npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
-
-            loadPromises.push(npc.loadSpritesheets(this.assetLoader));
-
-            this.entities.set(localId, npc);
-        }
-        await Promise.all(loadPromises).then(() => console.log("Entities loaded successfully", this.entities)).catch((err) => console.error("Error loading entities", err));
+    public getAllEntities(): Entity[] {
+        return Array.from(this.entities.values());
     }
 
-    public update(delta: number) {
+    public async syncClusterEntities(newCluster: WorldCluster): Promise<void> {
+        const loadPromises = [];
+
+        const activeMapNames = new Set(newCluster.maps.map(pm => pm.map.definition.name));
+
+        // clean up entities that are not in active maps
+        for (const [localId, entity] of this.entities.entries()) {
+            if (entity instanceof NPC && !activeMapNames.has(entity.mapName)) {
+                this.entities.delete(localId);
+            }
+        }
+
+        for (const placedMap of newCluster.maps) {
+            const mapName = placedMap.map.definition.name;
+
+            for (const object of placedMap.map.definition.object_events) {
+                const localId = object.local_id;
+
+                if (this.entities.has(localId)) continue; 
+
+                const spritePath = this.getSpritePath(object.graphics_id);
+
+                const npc = new NPC(spritePath, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
+
+                npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
+                
+                loadPromises.push(npc.loadSpritesheets(this.assetLoader));
+                this.entities.set(localId, npc);
+            }
+        }
+
+        await Promise.all(loadPromises).then(() => console.log("Entities synced successfully", this.entities)).catch((err) => console.error("Error syncing entities", err));
+    }
+
+    public shiftAllEntities(shiftX: number, shiftY: number) {
         for (const entity of this.entities.values()) {
+            entity.x += shiftX;
+            entity.y += shiftY;
+            
+            if (entity instanceof NPC) {
+                entity.spawnGridX = Math.round(entity.x / 16);
+                entity.spawnGridY = Math.round(entity.y / 16);
+            }
+        }
+
+    }
+
+    public update(delta: number, worldCluster: WorldCluster) {
+        for (const entity of this.entities.values()) {
+
+            if (entity instanceof NPC && !entity.isMoving) {
+                entity.updateBehavior(delta, worldCluster, this);
+            }
+
             if (entity.isMoving && !entity.isAnimationOverride) {
                 entity.continueMove(delta, false);
             }

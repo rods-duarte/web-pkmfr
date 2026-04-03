@@ -3,14 +3,17 @@ import {
   VisualEffectConfig,
   PlacedMap,
   StairDirection,
+  WorldCluster,
 } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { DOOR_ANIM_MAP } from "./constants";
 import { EffectManager } from "./effects";
+import EntityManager from "./entity-manager";
 import { MapManager } from "./map";
 import { Player } from "./player";
 import { Renderer } from "./renderer";
+import ScriptRunner from "./script-runner";
 
 export class TransitionManager {
   private isTransitioning: boolean = false;
@@ -22,6 +25,8 @@ export class TransitionManager {
     private player: Player,
     private camera: Camera,
     private mapManager: MapManager,
+    private entityManager: EntityManager,
+    private scriptRunner: ScriptRunner,
   ) {}
 
   public async startDoorTransition(
@@ -68,19 +73,9 @@ export class TransitionManager {
 
     await this.renderer.fadeOut(400);
 
-    const newCluster = await assetLoader.loadWorldCluster(
-      warpEvent.dest_map,
-      this.renderer,
-    );
-    this.mapManager.currentWorld = newCluster;
-    this.mapManager.currentCenterId = warpEvent.dest_map;
+    const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
 
-    this.renderer.setWorld(newCluster, 0);
-    const destPlacedMap = newCluster.maps.find(
-      (m) => m.map.definition.id === warpEvent.dest_map,
-    );
-
-    if (!destPlacedMap) {
+    if (!destPlacedMap || !newCluster) {
       console.error(
         `Destination map ${warpEvent.dest_map} not found in loaded cluster`,
       );
@@ -104,8 +99,8 @@ export class TransitionManager {
     this.player.x = spawnGridX * 16;
     this.player.y = spawnGridY * 16;
 
-    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
+    await this.setupMapState(newCluster, destPlacedMap);
 
     this.player.isVisible = true;
     await this.renderer.fadeIn(400);
@@ -122,27 +117,14 @@ export class TransitionManager {
 
     await this.renderer.fadeOut(400);
 
-    const newCluster = await assetLoader.loadWorldCluster(
-      warpEvent.dest_map,
-      this.renderer,
-    );
-    this.mapManager.currentWorld = newCluster;
-    this.mapManager.currentCenterId = warpEvent.dest_map;
+    const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
 
-    this.renderer.setWorld(newCluster, 0, this.camera);
-
-    const destPlacedMap = newCluster.maps.find(
-      (pm) => pm.map.definition.id === warpEvent.dest_map,
-    );
-
-    if (!destPlacedMap) {
-      console.error(
-        `Destination map ${warpEvent.dest_map} not found in loaded cluster`,
-      );
-      this.isTransitioning = false;
-      this.isControlLocked = false;
+    if (!destPlacedMap || !newCluster) {
+      this.setUnlocked();
       return;
     }
+    
+    await this.setupMapState(newCluster, destPlacedMap);
 
     const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
     const targetWarp =
@@ -152,8 +134,7 @@ export class TransitionManager {
       console.error(
         `Target warp ${warpEvent.dest_warp_id} not found in destination map ${warpEvent.dest_map}`,
       );
-      this.isTransitioning = false;
-      this.isControlLocked = false;
+      this.setUnlocked();
       return;
     }
 
@@ -163,8 +144,6 @@ export class TransitionManager {
     this.player.x = spawnGridX * 16;
     this.player.y = spawnGridY * 16;
     this.player.isVisible = false;
-
-    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
 
     const destMetatileId =
@@ -227,56 +206,56 @@ export class TransitionManager {
     stairDir: StairDirection,
   ) {
     if (this.isTransitioning || this.isControlLocked) return;
-    this.isTransitioning = true;
-    this.isControlLocked = true;
+    this.setLocked();
 
     try {
-        await Promise.all([
-            this.renderer.fadeOut(400),
-            this.player.forceStairMove(stairDir, 'entering', 600)
-        ]);
+      await Promise.all([
+        this.renderer.fadeOut(400),
+        this.player.forceStairMove(stairDir, "entering", 600),
+      ]);
 
-        const newCluster = await assetLoader.loadWorldCluster(
-          warpEvent.dest_map,
-          this.renderer,
+      const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
+      
+      if (!destPlacedMap || !newCluster) {
+        console.error(
+          `Destination map ${warpEvent.dest_map} not found in loaded cluster`,
         );
-        this.mapManager.currentWorld = newCluster;
-        this.mapManager.currentCenterId = warpEvent.dest_map;
-        this.renderer.setWorld(newCluster, 0);
-    
-        const destPlacedMap = newCluster.maps.find(
-          (pm) => pm.map.definition.id === warpEvent.dest_map,
+        this.setUnlocked();
+        return;
+      }
+      await this.setupMapState(newCluster, destPlacedMap);
+
+      const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
+      const targetWarp =
+        destPlacedMap.map.definition.warp_events[targetWarpIndex];
+
+      if (!targetWarp)
+        throw new Error(
+          `Warp de destino ${warpEvent.dest_warp_id} não encontrado!`,
         );
-        if (!destPlacedMap) return;
-    
-        const targetWarpIndex = parseInt(warpEvent.dest_warp_id, 10);
-        const targetWarp =
-          destPlacedMap.map.definition.warp_events[targetWarpIndex];
-        
-        if (!targetWarp) throw new Error(`Warp de destino ${warpEvent.dest_warp_id} não encontrado!`);
-    
-        const spawnGridX = targetWarp.x + destPlacedMap.x;
-        const spawnGridY = targetWarp.y + destPlacedMap.y;
-        
-        const spawnOffsetX = stairDir.includes("right") ? -16 : 16;
-        const spawnOffsetY = stairDir.includes("up") ? 8 : -8;
-    
-        this.player.x = spawnGridX * 16 + spawnOffsetX;
-        this.player.y = spawnGridY * 16 + spawnOffsetY;
-        
-        this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
-        this.camera.follow(this.player.x + 8, this.player.y + 8);
-    
-        await Promise.all([
-          this.renderer.fadeIn(400),
-          this.player.forceStairMove(stairDir, 'exiting',400)
-        ]);
+
+      const spawnGridX = targetWarp.x + destPlacedMap.x;
+      const spawnGridY = targetWarp.y + destPlacedMap.y;
+
+      const spawnOffsetX = stairDir.includes("right") ? -16 : 16;
+      const spawnOffsetY = stairDir.includes("up") ? 8 : -8;
+
+      this.player.x = spawnGridX * 16 + spawnOffsetX;
+      this.player.y = spawnGridY * 16 + spawnOffsetY;
+
+      this.camera.follow(this.player.x + 8, this.player.y + 8);
+      
+      await Promise.all([
+        this.renderer.fadeIn(400),
+        this.player.forceStairMove(stairDir, "exiting", 400),
+      ]);
+
 
     } catch (error) {
-        console.error("Erro durante transição de escada:", error);
-        await this.renderer.fadeIn(200); // Garante que a tela volte a ser visível mesmo se algo der errado
+      console.error("Erro durante transição de escada:", error);
+      await this.renderer.fadeIn(200); // Garante que a tela volte a ser visível mesmo se algo der errado
     } finally {
-        this.setUnlocked();
+      this.setUnlocked();
     }
   }
 
@@ -345,16 +324,9 @@ export class TransitionManager {
       const oldMapOriginX = newMapPlaced.x * 16;
       const oldMapOriginY = newMapPlaced.y * 16;
 
-      const nextWorld = await assetLoader.loadWorldCluster(
-        newCenterId,
-        this.renderer,
-      );
+      const { destPlacedMap: nextMapEntry, newCluster } = await this.mapManager.loadMapData(newCenterId);
 
-      const nextMapEntry = nextWorld.maps.find(
-        (pm) => pm.map.definition.id === newCenterId,
-      );
-
-      if (!nextMapEntry) {
+      if (!nextMapEntry || !newCluster) {
         console.error(
           `New center map ${newCenterId} not found in loaded world cluster`,
         );
@@ -368,19 +340,13 @@ export class TransitionManager {
       const worldShiftX = newMapOriginX - oldMapOriginX;
       const worldShiftY = newMapOriginY - oldMapOriginY;
 
-      this.mapManager.currentCenterId = newCenterId;
-      this.mapManager.currentWorld = nextWorld;
-
       this.player.x += worldShiftX;
       this.player.y += worldShiftY;
 
-      this.camera.setMapSize(
-        this.mapManager.currentWorld.width * 16,
-        this.mapManager.currentWorld.height * 16,
-      );
-      this.camera.follow(this.player.x + 8, this.player.y + 8);
+      this.entityManager.shiftAllEntities(worldShiftX, worldShiftY);
 
-      this.renderer.setWorld(nextWorld, 0, this.camera);
+      this.camera.follow(this.player.x + 8, this.player.y + 8);
+      await this.setupMapState(newCluster, nextMapEntry);
 
       this.mapManager.updateNeighborCache();
     } catch (error) {
@@ -389,6 +355,34 @@ export class TransitionManager {
       this.isTransitioning = false;
       const now = Date.now();
       console.log("DEMOROU", (now - timestamp) / 1000, "SEGUNDOS.");
+    }
+  }
+
+  private async setupMapState(
+    newCluster: WorldCluster,
+    destPlacedMap: PlacedMap,
+  ) {
+    console.log("🚀 ~ TransitionManager ~ setupMapState ~ newCluster:", newCluster)
+    // Agora sim! O player já foi movido, a câmera não vai bugar!
+    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+    this.camera.follow(this.player.x + 8, this.player.y + 8);
+
+    this.renderer.setWorld(newCluster, 0, this.camera);
+    this.mapManager.updateNeighborCache();
+
+    await this.entityManager.syncClusterEntities(newCluster);
+
+    const mapName = destPlacedMap.map.definition.name;
+    if (mapName) {
+      const transitionScript = `${mapName}_OnTransition`;
+      try {
+        await this.scriptRunner.executeScript(transitionScript, destPlacedMap);
+      } catch (error) {
+        console.warn(
+          `[Transition] Failed to execute transition script ${transitionScript}:`,
+          error,
+        );
+      }
     }
   }
 

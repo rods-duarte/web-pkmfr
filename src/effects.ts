@@ -1,10 +1,17 @@
-import { StairDirection, VisualEffect, VisualEffectConfig, WarpEvent } from "../types";
+import { EmotionEffectType, StairDirection, VisualEffect, VisualEffectConfig, WarpEvent } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
 import { MB_TALL_GRASS } from "./constants";
 
 export class EffectManager {
   private activeEffects: VisualEffect[] = [];
+  private emotionEffectYOffset: Record<EmotionEffectType, number> = {
+    "exclamation": 0,
+    "double_exclamation": 16,
+    "x": 32,
+    "smile": 48,
+    "question": 64,
+  }
   public behaviorToEffect: Record<string, VisualEffectConfig> = {
     [MB_TALL_GRASS]: {
       id: "grass_rustle",
@@ -24,7 +31,6 @@ export class EffectManager {
     durationPerFrameMs: 100,
     holdLastFrame: true,
     frameOffsetY: 0,
-    yDrawOffset: 0,
     layer: "below",
   };
 
@@ -42,11 +48,16 @@ export class EffectManager {
       frameHeight: 16,
       totalFrames: 1,
       durationPerFrameMs: 100,
+      sheetAxis: "y",
       ...effect,
       currentFrame: effect.currentFrame ?? 0,
       layer: effect.layer ?? "above",
       elapsedMs: 0,
       isFinished: false,
+
+      currentYDrawOffset: 0,
+      trajectoryIndex: 0,
+      trajectoryElapsedMs: 0,
     } as VisualEffect);
   }
 
@@ -140,6 +151,34 @@ export class EffectManager {
     });
   }
 
+  public spawnEmoticonEffect(entityX: number, entityY: number, type: EmotionEffectType) {
+    const emoticonX = entityX;
+    const emoticonY = entityY - 16 - 8; // Aparece acima da entidade com um pequeno offset
+    const img = assetLoader.getSprite("emoticons");
+
+    if (!img) {
+      console.error("Sprite 'emoticons' not found.");
+      return;
+    }
+    const config: VisualEffectConfig & { x: number; y: number, sprite: HTMLImageElement } = {
+      id: "emoticons",
+      x: emoticonX,
+      y: emoticonY,
+      sprite: img,
+      frameOffsetY: this.emotionEffectYOffset[type],
+      frameWidth: 16,
+      frameHeight: 16,
+      totalFrames: 3,
+      durationPerFrameMs: 100,
+      holdLastFrame: true,
+      holdLastFrameDurationMs: 800,
+      sheetAxis: "x",
+      yTrajectory: [{ targetOffset: -16, durationMs: 100 }, { targetOffset: 0, durationMs: 100 }],
+    }
+
+    this.spawnEffect(config);
+  }
+
   public clearEffects() {
     this.activeEffects = [];
   }
@@ -152,6 +191,24 @@ export class EffectManager {
     for (const effect of this.activeEffects) {
       if (effect.isFinished) continue;
 
+      // Logica para efeitos com trajetória Y customizada
+      if (effect.yTrajectory && effect.trajectoryIndex < effect.yTrajectory.length) {
+        effect.trajectoryElapsedMs += delta;
+        const currentStep = effect.yTrajectory[effect.trajectoryIndex];
+
+        const startOffset = effect.trajectoryIndex === 0 ? 0 : effect.yTrajectory[effect.trajectoryIndex - 1].targetOffset;
+
+        const progress = Math.min(effect.trajectoryElapsedMs / currentStep.durationMs, 1);
+
+        effect.currentYDrawOffset = startOffset + ((currentStep.targetOffset - startOffset) * progress);
+
+        if (progress >= 1) {
+          effect.trajectoryIndex++;
+          effect.trajectoryElapsedMs = 0;
+        }
+      }      
+
+      // Logica para avançar os frames do sprite
       effect.elapsedMs += delta;
 
       if (effect.elapsedMs >= effect.durationPerFrameMs) {
@@ -160,13 +217,29 @@ export class EffectManager {
         if (effect.reverse) {
           if (effect.currentFrame > 0) {
             effect.currentFrame--;
-          } else if (!effect.holdLastFrame) {
+          } else if (effect.holdLastFrame) {
+            if (effect.holdLastFrameDurationMs) {
+                setTimeout(() => {
+                  effect.isFinished = true;
+                }, effect.holdLastFrameDurationMs);
+                effect.holdLastFrameDurationMs = undefined; // Garantir que só conte uma vez
+              }
+          } else {
             effect.isFinished = true;
           }
         } else {
           if (effect.currentFrame < effect.totalFrames - 1) {
             effect.currentFrame++;
-          } else if (!effect.holdLastFrame) {
+          } else if (effect.holdLastFrame) {
+            if (effect.holdLastFrameDurationMs) {
+              if (effect.holdLastFrameDurationMs) {
+                setTimeout(() => {
+                  effect.isFinished = true;
+                }, effect.holdLastFrameDurationMs);
+                effect.holdLastFrameDurationMs = undefined; // Garantir que só conte uma vez
+              }
+            }
+          } else {
             effect.isFinished = true;
           }
         }
@@ -184,7 +257,7 @@ export class EffectManager {
     for (const effect of this.activeEffects) {
       if (effect.layer !== targetLayer) continue;
 
-      const drawY = effect.y + (effect.yDrawOffset || 0);
+      const drawY = effect.y + (effect.currentYDrawOffset || 0);
       const screenX = effect.x - camera.x;
       const screenY = drawY - camera.y;
 
@@ -198,11 +271,13 @@ export class EffectManager {
       }
 
       const offsetY = effect.frameOffsetY || 0;
-      const srcY = (effect.currentFrame + offsetY) * effect.frameHeight;
+
+      const srcX = effect.sheetAxis === "x" ? effect.currentFrame * effect.frameWidth : 0;
+      const srcY = effect.sheetAxis === "y" ? effect.currentFrame * effect.frameHeight + offsetY : offsetY;
 
       ctx.drawImage(
         effect.sprite,
-        0,
+        srcX,
         srcY,
         effect.frameWidth,
         effect.frameHeight,

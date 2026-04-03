@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import { ensureDirAndSaveFile } from './helper';
 import { MapDefinition, MapDefinitionRaw, MapLayoutsTable } from '../types';
+import { parseGbaScript, parseGbaText } from './parser';
 
 export async function extractMapData(mapPath: string): Promise<MapDefinition> {
     const gameMap = JSON.parse(fs.readFileSync(mapPath, 'utf-8')) as MapDefinitionRaw;
@@ -123,6 +124,56 @@ export function extractMap(path: string, width: number, height: number, outputPa
     }
 
     ensureDirAndSaveFile(outputPath, JSON.stringify(mapMatrix, null, 2));
+}
+
+export function extractGlobalScripts() {
+    console.log("Extraindo scripts globais...");
+    const scriptFiles = fs.readdirSync('./data/scripts').filter(file => file.endsWith('.inc'));
+
+    if (scriptFiles.length === 0) {
+        console.warn("Nenhum arquivo de script encontrado na pasta './data/scripts'. Certifique-se de que os arquivos .inc de script estejam presentes para extrair os scripts globais.");
+        return;
+    }
+    
+    let allScripts = {};
+
+    for (const file of scriptFiles) {
+        const content = fs.readFileSync(`./data/scripts/${file}`, 'utf-8');
+        const scriptJson = parseGbaScript(content);
+        allScripts = { ...allScripts, ...scriptJson };
+    }
+    ensureDirAndSaveFile(`output/scripts/global_scripts.json`, JSON.stringify(allScripts, null, 2));
+}
+
+export function extractGlobalText() {
+    console.log("Extraindo textos globais...");
+    const textFiles = fs.readdirSync('./data/text').filter(file => file.endsWith('.inc'));
+
+    if (textFiles.length === 0) {
+        console.warn("Nenhum arquivo de texto encontrado na pasta './data/text'. Certifique-se de que os arquivos .inc de texto estejam presentes para extrair os textos globais.");
+        return;
+    }
+
+    let allText = {};
+
+    for (const file of textFiles) {
+        const content = fs.readFileSync(`./data/text/${file}`, 'utf-8');
+        const textJson = parseGbaText(content);
+        allText = { ...allText, ...textJson };
+    }
+    ensureDirAndSaveFile(`output/text/global_text.json`, JSON.stringify(allText, null, 2));
+}
+
+export async function extractMapScript(scriptPath: string, outputPath: string) {
+    const scriptContent = fs.readFileSync(scriptPath, 'utf-8');
+    const scriptJson = parseGbaScript(scriptContent);
+    ensureDirAndSaveFile(outputPath, JSON.stringify(scriptJson, null, 2));
+}
+
+export async function extractMapText(textPath: string, outputPath: string) {
+    const textContent = fs.readFileSync(textPath, 'utf-8');
+    const textJson = parseGbaText(textContent);
+    ensureDirAndSaveFile(outputPath, JSON.stringify(textJson, null, 2));
 }
 
 function tilesetIdToFolderName(id: string): string { // eg: MAP_ROUTE1

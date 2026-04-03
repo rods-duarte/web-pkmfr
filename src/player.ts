@@ -1,5 +1,6 @@
 import {
   Direction,
+  GameMap,
   PlacedMap,
   WorldCluster,
 } from "../types";
@@ -9,6 +10,8 @@ import { Renderer } from "./renderer";
 import { Physics } from "./physics";
 import { Entity } from "./entity";
 import EntityManager from "./entity-manager";
+import ScriptRunner from "./script-runner";
+import { NPC } from "./npc";
 
 export class Player extends Entity {
   onStepComplete?: (gridX: number, gridY: number) => void;
@@ -22,46 +25,72 @@ export class Player extends Entity {
 
   constructor(input: InputHandler) {
     super(
+      "PLAYER",
       "./graphics/object_events/pics/people/red_normal.png",
       "./graphics/object_events/pics/people/red_surf_run.png",
     );
     this.input = input;
   }
 
-  public tryStartMove(worldCluster: WorldCluster, entityManager: EntityManager) {
+  public tryInteract(entityManager: EntityManager, scriptRunner: ScriptRunner, currentMap: PlacedMap) {
+    if (this.isMoving) return;
+
+    if (this.input.isActionJustPressed(GameAction.A)) {
+      let targetX = this.x;
+      let targetY = this.y;
+
+      if (this.facingDir === "up") targetY -= TILE_SIZE;
+      if (this.facingDir === "down") targetY += TILE_SIZE;
+      if (this.facingDir === "left") targetX -= TILE_SIZE;
+      if (this.facingDir === "right") targetX += TILE_SIZE;
+
+      const targetEntity = entityManager.getEntityAt(targetX, targetY) as NPC | undefined;
+
+      if (targetEntity?.scriptId && targetEntity.scriptId !== "0x0") {
+
+        let gbaDir;
+        if (this.facingDir === "up") gbaDir = "DIR_NORTH";
+        else if (this.facingDir === "down") gbaDir = "DIR_SOUTH";
+        else if (this.facingDir === "left") gbaDir = "DIR_WEST";
+        else if (this.facingDir === "right") gbaDir = "DIR_EAST";
+
+        scriptRunner.setVariable("VAR_FACING", gbaDir);
+        scriptRunner.executeScript(targetEntity.scriptId, currentMap, targetEntity.id);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  public handlePlayerInputAndMove(worldCluster: WorldCluster, entityManager: EntityManager) {
     if (this.isMoving) return;
 
     const dir = this.input.getDirection();
-
+    
     if (dir) {
-      // Vira o personagem para a direção desejada, mesmo que ele não possa se mover nessa direção
-      if (this.facingDir !== dir) {
-        this.facingDir = dir;
-        const isRunning = this.input.isActionHeld(GameAction.B);
-        this.animator.update(
-          false,
-          this.facingDir,
-          isRunning ? "run" : "walk",
-          0,
-        );
-      }
+      const isRunning = this.input.isActionHeld(GameAction.B);
 
-      let nextX = this.x;
-      let nextY = this.y;
+      // A MÁGICA: O Player usa a física herdada da Entity!
+      // Ele já vira pro lado certo lá dentro e tenta andar.
+      const hasMoved = this.tryStartMove(dir, isRunning, worldCluster, entityManager);
 
-      if (dir === "up") nextY -= TILE_SIZE;
-      if (dir === "down") nextY += TILE_SIZE;
-      if (dir === "left") nextX -= TILE_SIZE;
-      if (dir === "right") nextX += TILE_SIZE;
+      // Se a Entity retornou 'false', significa que o caminho estava bloqueado
+      if (!hasMoved) {
+        // Calcula o bloco da frente apenas para o evento de colisão
+        let nextX = this.x;
+        let nextY = this.y;
 
-      const targetGridX = Math.round(nextX / TILE_SIZE);
-      const targetGridY = Math.round(nextY / TILE_SIZE);
+        if (dir === "up") nextY -= TILE_SIZE;
+        if (dir === "down") nextY += TILE_SIZE;
+        if (dir === "left") nextX -= TILE_SIZE;
+        if (dir === "right") nextX += TILE_SIZE;
 
-      if (this.canMoveInWorld(worldCluster, nextX, nextY) && !entityManager.getEntityAt(nextX, nextY)) {
-        this.startMove(dir);
-      } else {
-        //TODO tocar som de batida
-        //TODO animação de batida
+        const targetGridX = Math.round(nextX / TILE_SIZE);
+        const targetGridY = Math.round(nextY / TILE_SIZE);
+
+        // TODO: tocar som de batida
+        // TODO: animação de batida
 
         if (this.onBump) {
           this.onBump(targetGridX, targetGridY, dir);

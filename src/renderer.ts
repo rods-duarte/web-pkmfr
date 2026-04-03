@@ -26,12 +26,17 @@ export class Renderer {
   private offscreenBackground: HTMLCanvasElement;
   private offscreenForeground: HTMLCanvasElement;
   private activeAnimations: AnimatedTileInstance[] = [];
-  private fadeAlpha: number = 0; // 0 = totalmente transparente, 1 = totalmente 
+  private fadeAlpha: number = 0; // 0 = totalmente transparente, 1 = totalmente
   private entityManager: EntityManager;
 
   private canvasPool: HTMLCanvasElement[] = [];
 
-  constructor(canvasId: string, width: number, height: number, entityManager: EntityManager) {
+  constructor(
+    canvasId: string,
+    width: number,
+    height: number,
+    entityManager: EntityManager,
+  ) {
     const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
     canvas.width = width;
     canvas.height = height;
@@ -212,7 +217,13 @@ export class Renderer {
     processChunk();
   }
 
-  public render(camera: Camera, player: Player, effectManager: EffectManager, activeOverlay: TerrainOverlay | null, activeWarpArrow: WarpArrow | null) {
+  public render(
+    camera: Camera,
+    player: Player,
+    effectManager: EffectManager,
+    activeOverlay: TerrainOverlay | null,
+    activeWarpArrow: WarpArrow | null,
+  ) {
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
 
     // draw background
@@ -233,13 +244,12 @@ export class Renderer {
     // draw active animations on top of background but below player and foreground
     this.renderActiveAnimations(camera);
 
-    
     // draw effects (e.g: door opening) below player
     effectManager.draw(this.ctx, camera, "below");
 
-    // draw player
+    // draw player and entities
+    const renderStates = this.entityManager.getRenderStates();
     if (player.isVisible) {
-
       if (player.z > 0) {
         const shadowImg = assetLoader.getSprite("shadow_medium");
         if (shadowImg) {
@@ -249,30 +259,25 @@ export class Renderer {
         }
       }
 
-      const renderStates = [
-        player.getState(),
-        ...this.entityManager.getRenderStates(),
-      ]
-
-      
-        this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-        renderStates.sort((a, b) => a!.y - b!.y).forEach((eState) => {
-          Drawer.drawSprite(this.ctx, eState!);
-        })
-  
-      this.ctx.restore();
+      renderStates.push(player.getState()!);
     }
 
-    // draw player overlay  
+    this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+    renderStates
+      .sort((a, b) => a!.y - b!.y)
+      .forEach((eState) => {
+        Drawer.drawSprite(this.ctx, eState!);
+      });
+
+    this.ctx.restore();
+
+    // draw player overlay
     if (activeOverlay) {
       const img = assetLoader.getSprite(activeOverlay.id);
       const screenX = Math.floor(activeOverlay.x - camera.x);
       const screenY = Math.floor(activeOverlay.y - camera.y);
 
-      this.ctx.drawImage(
-        img, 0, 0, 16, 16, screenX, screenY, 16, 16
-      )
-
+      this.ctx.drawImage(img, 0, 0, 16, 16, screenX, screenY, 16, 16);
     }
 
     // draw effects (e.g: grass rustle) above player
@@ -292,7 +297,13 @@ export class Renderer {
     );
 
     if (activeWarpArrow) {
-      Drawer.drawWarpArrow(this.ctx, activeWarpArrow.dir, activeWarpArrow.x, activeWarpArrow.y, camera);
+      Drawer.drawWarpArrow(
+        this.ctx,
+        activeWarpArrow.dir,
+        activeWarpArrow.x,
+        activeWarpArrow.y,
+        camera,
+      );
     }
 
     // draw fade effect
@@ -300,7 +311,6 @@ export class Renderer {
       this.ctx.fillStyle = `rgba(0, 0, 0, ${this.fadeAlpha})`;
       this.ctx.fillRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
     }
-
   }
 
   public fadeOut(ms: number): Promise<void> {

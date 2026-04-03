@@ -97,4 +97,20 @@ export class MapManager {
       }
     }
   }
+
+  public async loadMapData(destMapId: string) {
+    const newCluster = await assetLoader.loadWorldCluster(destMapId, this.renderer);
+    this.currentWorld = newCluster;
+    this.currentCenterId = destMapId;
+
+    const destPlacedMap = newCluster.maps.find(
+      (pm) => pm.map.definition.id === destMapId,
+    );
+
+    if (!destPlacedMap) {
+      console.error(`Destination map ${destMapId} not found in loaded cluster`);
+    }
+
+    return { newCluster, destPlacedMap };
+  }
 }

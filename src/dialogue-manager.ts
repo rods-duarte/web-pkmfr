@@ -42,6 +42,12 @@ export class DialogueManager {
     this.typeCurrentPage();
   }
 
+  public async startDialogueAsync(pages: string[]): Promise<void> {
+    return new Promise((resolve) => {
+      this.startDialogue(pages, resolve);
+    })
+  }
+
   private typeCurrentPage() {
     this.isTyping = true;
     this.currentCharIndex = 0;

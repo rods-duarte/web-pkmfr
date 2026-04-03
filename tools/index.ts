@@ -1,6 +1,6 @@
 import path from 'path';
 import { readdir } from 'fs/promises';
-import { extractMapData } from './extract';
+import { extractGlobalScripts, extractGlobalText, extractMapData, extractMapScript, extractMapText } from './extract';
 import { MapDefinition } from '../types';
 import * as fs from 'fs';
 import { ensureDirAndSaveFile } from './helper';
@@ -9,6 +9,8 @@ import { ensureDirAndSaveFile } from './helper';
 async function init() {
     const mapsDir = './data/maps';
     await walkMaps(mapsDir);
+    extractGlobalScripts();
+    extractGlobalText();
     await idToNameMapping('./output/maps');
 }
 
@@ -17,13 +19,31 @@ async function walkMaps(dir: string) {
     const entries = await readdir(dir, { withFileTypes: true});
 
     for (const entry of entries) {
-        const fullPath = path.join(dir, entry.name);
+        const mapFolderPath = path.join(dir, entry.name);
 
         if (entry.isDirectory()) {
-            await walkMaps(fullPath);
-        } else if (entry.isFile() && entry.name === "map.json") {
-            console.log(`--------------------------- Processando mapa: ${fullPath} --------------------------`);
-            await extractMapData(fullPath);
+            console.log(`---------------------------- Extracting data for map in folder: ${mapFolderPath} ----------------------------`);
+            const mapJsonPath = path.join(mapFolderPath, 'map.json');
+            const scriptsPath = path.join(mapFolderPath, 'scripts.inc');
+            const textPath = path.join(mapFolderPath, 'text.inc');
+
+            
+            if (fs.existsSync(mapJsonPath)) {
+                
+                const map = await extractMapData(mapJsonPath);
+
+                if (fs.existsSync(scriptsPath)) {
+                    await extractMapScript(scriptsPath, `output/scripts/${map.name}_scripts.json`);
+                } else {
+                    console.warn(`Script file not found for map ${map.name} at path ${scriptsPath}`);
+                }
+
+                if (fs.existsSync(textPath)) {
+                    await extractMapText(textPath, `output/text/${map.name}_text.json`);
+                } else {
+                    console.warn(`Text file not found for map ${map.name} at path ${textPath}`);
+                }
+            }
         }
     }
 }

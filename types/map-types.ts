@@ -1,3 +1,5 @@
+import { NPCMovementType } from "./common-types";
+
 export interface MapDefinitionRaw {
   id: string;
   name: string;
@@ -35,14 +37,14 @@ export interface MapConnection {
 
 export interface ObjectEvent {
   local_id: string;
-  type: "object"; // pode virar union no futuro
+  type: "object"; 
   graphics_id: string;
 
   x: number;
   y: number;
   elevation: number;
 
-  movement_type: string;
+  movement_type: NPCMovementType;
   movement_range_x: number;
   movement_range_y: number;
 

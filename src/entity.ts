@@ -1,11 +1,20 @@
-import { Direction, EntityState, MovementType, PlacedMap, StairDirection, WorldCluster } from "../types";
+import {
+  Direction,
+  EntityState,
+  MovementType,
+  PlacedMap,
+  StairDirection,
+  WorldCluster,
+} from "../types";
 import { AssetLoader } from "./asset-loader";
 import { RUN_SPEED, WALK_SPEED, TILE_SIZE } from "./constants";
+import EntityManager from "./entity-manager";
 import { Physics } from "./physics";
 import { Renderer } from "./renderer";
 import { CharAnimator } from "./sprite-animator";
 
 export class Entity {
+  id: string;
   x = 0;
   y = 0;
   z = 0;
@@ -17,7 +26,7 @@ export class Entity {
   animator: CharAnimator;
   isInTallGrass = false;
   isAnimationOverride = false;
-  
+
   protected isRunning = false;
   protected moveDir: Direction | null = null;
   protected moveProgress = 0;
@@ -30,9 +39,11 @@ export class Entity {
   protected runningSpritesheetPath: string;
 
   constructor(
+    id: string,
     defaultSpritesheetPath: string,
     runningSpritesheetPath: string = "",
   ) {
+    this.id = id;
     this.defaultSpritesheetPath = defaultSpritesheetPath;
     this.runningSpritesheetPath = runningSpritesheetPath;
     this.animator = new CharAnimator();
@@ -60,6 +71,38 @@ export class Entity {
     this.moveProgress = 0;
 
     this.animator.onNewTile();
+  }
+
+  public tryStartMove(
+    dir: Direction,
+    isRunning: boolean,
+    worldCluster: WorldCluster,
+    entityManager: EntityManager,
+  ): boolean {
+    if (this.isMoving) return false;
+    if (!dir) return false;
+
+    // Vira o personagem
+    if (this.facingDir !== dir) {
+      this.facingDir = dir;
+      this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
+    }
+
+    let nextX = this.x;
+    let nextY = this.y;
+
+    if (dir === "up") nextY -= TILE_SIZE;
+    if (dir === "down") nextY += TILE_SIZE;
+    if (dir === "left") nextX -= TILE_SIZE;
+    if (dir === "right") nextX += TILE_SIZE;
+
+    // Tenta andar
+    if (this.canMoveInWorld(worldCluster, nextX, nextY) && !entityManager.getEntityAt(nextX, nextY)) {
+      this.startMove(dir);
+      return true; // Sucesso! Conseguiu dar o passo.
+    }
+
+    return false; // Falha! Bateu em uma parede ou NPC.
   }
 
   public continueMove(dt: number, isRunning: boolean = false) {
@@ -249,7 +292,11 @@ export class Entity {
     });
   }
 
-  public async playAnimationInPlace(animation: MovementType, speed: number, duration: number): Promise<void> {
+  public async playAnimationInPlace(
+    animation: MovementType,
+    speed: number,
+    duration: number,
+  ): Promise<void> {
     return new Promise((resolve) => {
       this.isMoving = true;
       this.isAnimationOverride = true;
@@ -270,9 +317,9 @@ export class Entity {
           this.animator.update(false, this.facingDir, "walk", 0);
           resolve();
         }
-      }
+      };
       requestAnimationFrame(animate);
-    })
+    });
   }
 
   protected canMoveInWorld(

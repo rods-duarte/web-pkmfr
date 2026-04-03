@@ -17,6 +17,108 @@ function ensureDirAndSaveFile(path2, data) {
   fs.writeFileSync(path2, data);
 }
 
+// tools/parser.ts
+function parseGbaScript(rawScript) {
+  const scriptJson = {};
+  const aliases = {};
+  const macros = {};
+  let currentLabel = null;
+  let currentMacro = null;
+  const lines = rawScript.split(/\r?\n/);
+  for (const element of lines) {
+    let line = element.split("@")[0].trim();
+    if (!line) continue;
+    if (line.startsWith(".byte") || line.startsWith(".2byte") || line.startsWith(".4byte")) {
+      continue;
+    }
+    if (line.startsWith(".equ")) {
+      const content = line.replace(".equ", "").trim();
+      const parts = content.split(",");
+      if (parts.length >= 2) {
+        const key = parts[0].trim();
+        const value = parts[1].trim();
+        aliases[key] = value;
+      }
+      continue;
+    }
+    if (line.startsWith(".macro")) {
+      const macroName = line.replace(".macro", "").trim();
+      currentMacro = macroName;
+      macros[currentMacro] = [];
+      continue;
+    }
+    if (line.startsWith(".endm")) {
+      currentMacro = null;
+      continue;
+    }
+    if (line.endsWith("::")) {
+      currentLabel = line.replace("::", "").trim();
+      scriptJson[currentLabel] = [];
+      continue;
+    }
+    if (currentLabel || currentMacro) {
+      const firstSpaceIndex = line.search(/\s/);
+      let command = line;
+      let argsString = "";
+      if (firstSpaceIndex !== -1) {
+        command = line.substring(0, firstSpaceIndex).trim();
+        argsString = line.substring(firstSpaceIndex + 1).trim();
+      }
+      if (macros[command]) {
+        const expandedCommands = JSON.parse(JSON.stringify(macros[command]));
+        if (currentMacro) {
+          macros[currentMacro].push(...expandedCommands);
+        } else if (currentLabel) {
+          scriptJson[currentLabel].push(...expandedCommands);
+        }
+        continue;
+      }
+      const commandNode = { command };
+      if (argsString.length > 0) {
+        const rawArgs = argsString.split(",");
+        const cleanArgs = rawArgs.map((arg) => {
+          let cleanArg = arg.trim();
+          return aliases[cleanArg] || cleanArg;
+        });
+        commandNode.args = cleanArgs;
+      }
+      if (currentMacro) {
+        macros[currentMacro].push(commandNode);
+      } else if (currentLabel) {
+        scriptJson[currentLabel].push(commandNode);
+      }
+    }
+  }
+  return scriptJson;
+}
+function parseGbaText(raw) {
+  const textMap = {};
+  let currentLabel = null;
+  const lines = raw.split(/\r?\n/);
+  for (const element of lines) {
+    let line = element.split("@")[0].trim();
+    if (!line) continue;
+    if (line.endsWith("::")) {
+      currentLabel = line.replace("::", "").trim();
+      textMap[currentLabel] = "";
+      continue;
+    }
+    if (currentLabel && line.startsWith(".string")) {
+      const firstQuote = line.indexOf('"');
+      const lastQuote = line.lastIndexOf('"');
+      if (firstQuote !== -1 && lastQuote !== -1 && lastQuote > firstQuote) {
+        let stringContent = line.substring(firstQuote + 1, lastQuote);
+        stringContent = stringContent.replace(/\\n/g, "\n");
+        stringContent = stringContent.replace(/\\p/g, "|||");
+        stringContent = stringContent.replace(/\\l/g, "|||");
+        stringContent = stringContent.replace(/\$/g, "");
+        textMap[currentLabel] += stringContent;
+      }
+    }
+  }
+  return textMap;
+}
+
 // tools/extract.ts
 async function extractMapData(mapPath) {
   const gameMap = JSON.parse(fs2.readFileSync(mapPath, "utf-8"));
@@ -113,6 +215,36 @@ function extractMap(path2, width, height, outputPath) {
   }
   ensureDirAndSaveFile(outputPath, JSON.stringify(mapMatrix, null, 2));
 }
+function extractGlobalScripts() {
+  const scriptFiles = fs2.readdirSync("./data/scripts").filter((file) => file.endsWith(".inc"));
+  let allScripts = {};
+  for (const file of scriptFiles) {
+    const content = fs2.readFileSync(`./data/scripts/${file}`, "utf-8");
+    const scriptJson = parseGbaScript(content);
+    allScripts = { ...allScripts, ...scriptJson };
+  }
+  ensureDirAndSaveFile(`output/scripts/global_scripts.json`, JSON.stringify(allScripts, null, 2));
+}
+function extractGlobalText() {
+  const textFiles = fs2.readdirSync("./data/text").filter((file) => file.endsWith(".inc"));
+  let allText = {};
+  for (const file of textFiles) {
+    const content = fs2.readFileSync(`./data/text/${file}`, "utf-8");
+    const textJson = parseGbaText(content);
+    allText = { ...allText, ...textJson };
+  }
+  ensureDirAndSaveFile(`output/text/global_text.json`, JSON.stringify(allText, null, 2));
+}
+async function extractMapScript(scriptPath, outputPath) {
+  const scriptContent = fs2.readFileSync(scriptPath, "utf-8");
+  const scriptJson = parseGbaScript(scriptContent);
+  ensureDirAndSaveFile(outputPath, JSON.stringify(scriptJson, null, 2));
+}
+async function extractMapText(textPath, outputPath) {
+  const textContent = fs2.readFileSync(textPath, "utf-8");
+  const textJson = parseGbaText(textContent);
+  ensureDirAndSaveFile(outputPath, JSON.stringify(textJson, null, 2));
+}
 function tilesetIdToFolderName(id) {
   return id.replace(/^gTileset_/, "").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([a-zA-Z])([0-9])/g, "$1_$2").toLowerCase();
 }
@@ -122,17 +254,32 @@ import * as fs3 from "fs";
 async function init() {
   const mapsDir = "./data/maps";
   await walkMaps(mapsDir);
+  extractGlobalScripts();
+  extractGlobalText();
   await idToNameMapping("./output/maps");
 }
 async function walkMaps(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
+    const mapFolderPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      await walkMaps(fullPath);
-    } else if (entry.isFile() && entry.name === "map.json") {
-      console.log(`--------------------------- Processando mapa: ${fullPath} --------------------------`);
-      await extractMapData(fullPath);
+      console.log(`---------------------------- Extracting data for map in folder: ${mapFolderPath} ----------------------------`);
+      const mapJsonPath = path.join(mapFolderPath, "map.json");
+      const scriptsPath = path.join(mapFolderPath, "scripts.inc");
+      const textPath = path.join(mapFolderPath, "text.inc");
+      if (fs3.existsSync(mapJsonPath)) {
+        const map = await extractMapData(mapJsonPath);
+        if (fs3.existsSync(scriptsPath)) {
+          await extractMapScript(scriptsPath, `output/scripts/${map.name}_scripts.json`);
+        } else {
+          console.warn(`Script file not found for map ${map.name} at path ${scriptsPath}`);
+        }
+        if (fs3.existsSync(textPath)) {
+          await extractMapText(textPath, `output/text/${map.name}_text.json`);
+        } else {
+          console.warn(`Text file not found for map ${map.name} at path ${textPath}`);
+        }
+      }
     }
   }
 }
