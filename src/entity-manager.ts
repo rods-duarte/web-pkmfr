@@ -1,11 +1,16 @@
 import { WorldCluster } from "../types";
-import { AssetLoader } from "./asset-loader";
+import { assetLoader, AssetLoader } from "./asset-loader";
+import { Camera } from "./camera";
+import { TILE_SIZE } from "./constants";
+import { Drawer } from "./drawer";
 import { Entity } from "./entity";
 import { NPC } from "./npc";
+import { Player } from "./player";
 
 export default class EntityManager {
     private entities: Map<string, Entity> = new Map();
     private isFrozen = false;
+    private player: Player;
     private assetLoader: AssetLoader;
     private graphicsMap: Record<string, string> = {
             "OBJ_EVENT_GFX_WOMAN_1": "graphics/object_events/pics/people/woman_1.png",
@@ -13,16 +18,21 @@ export default class EntityManager {
             "OBJ_EVENT_GFX_PROF_OAK": "graphics/object_events/pics/people/prof_oak.png"
         }
 
-    constructor(assetLoader: AssetLoader) {
+    constructor(assetLoader: AssetLoader, player: Player) {
         this.assetLoader = assetLoader;
+        this.player = player;
     }
 
     public getEntityById(id: string): Entity | undefined {
         return this.entities.get(id);
     }
 
+    public getPlayer(): Player {
+        return this.player;
+    }
+
     public getAllEntities(): Entity[] {
-        return Array.from(this.entities.values());
+        return [this.player, ...Array.from(this.entities.values())]
     }
 
     public async syncClusterEntities(newCluster: WorldCluster): Promise<void> {
@@ -60,16 +70,15 @@ export default class EntityManager {
     }
 
     public shiftAllEntities(shiftX: number, shiftY: number) {
-        for (const entity of this.entities.values()) {
+        for (const entity of this.getAllEntities()) {
             entity.x += shiftX;
             entity.y += shiftY;
             
             if (entity instanceof NPC) {
-                entity.spawnGridX = Math.round(entity.x / 16);
-                entity.spawnGridY = Math.round(entity.y / 16);
+                entity.spawnGridX = Math.round(entity.x / TILE_SIZE);
+                entity.spawnGridY = Math.round(entity.y / TILE_SIZE);
             }
         }
-
     }
 
     public update(delta: number, worldCluster: WorldCluster) {
@@ -87,9 +96,34 @@ export default class EntityManager {
         }
     }
 
+    public draw(ctx: CanvasRenderingContext2D, camera: Camera) {
+        // draw player and entities
+            const renderStates = this.getRenderStates();
+            if (this.player.isVisible) {
+              
+              if (this.player.z > 0) {
+                const shadowImg = assetLoader.getSprite("shadow_medium");
+                if (shadowImg) {
+                  const shadowX = Math.floor(this.player.x - camera.x);
+                  const shadowY = Math.floor(this.player.y - camera.y) + 8;
+                  ctx.drawImage(shadowImg, shadowX, shadowY);
+                }
+              }
+            }
+        
+            ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+            renderStates
+              .sort((a, b) => a!.y - b!.y)
+              .forEach((eState) => {
+                Drawer.drawSprite(ctx, eState!);
+              });
+        
+            ctx.restore();
+    }
+
     public getRenderStates(isRunning: boolean = false) {
         const states = [];
-        for (const entity of this.entities.values()) {
+        for (const entity of this.getAllEntities()) {
             if (entity.isVisible) {
                 const state = entity.getState();
                 if (state) states.push(state);
@@ -111,7 +145,7 @@ export default class EntityManager {
     }
 
     public getEntityAt(globalX: number, globalY: number): Entity | undefined {
-        for (const entity of this.entities.values()) {
+        for (const entity of this.getAllEntities()) {
             if (!entity.isVisible) continue;
 
             if (Math.round(entity.x) === Math.round(globalX) && Math.round(entity.y) === Math.round(globalY)) {

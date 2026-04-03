@@ -337,9 +337,6 @@ export class TransitionManager {
       const worldShiftX = newMapOriginX - oldMapOriginX;
       const worldShiftY = newMapOriginY - oldMapOriginY;
 
-      this.player.x += worldShiftX;
-      this.player.y += worldShiftY;
-
       this.entityManager.shiftAllEntities(worldShiftX, worldShiftY);
 
       this.camera.follow(this.player.x + 8, this.player.y + 8);

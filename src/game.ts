@@ -43,7 +43,7 @@ export class Game {
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
     this.dialogueManager = new DialogueManager(this.input);
-    this.entityManager = new EntityManager(assetLoader);
+    this.entityManager = new EntityManager(assetLoader, this.player);
     this.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,

@@ -1325,23 +1325,7 @@ var Renderer = class {
     this.ctx.save();
     this.renderActiveAnimations(camera);
     effectManager.draw(this.ctx, camera, "below");
-    const renderStates = this.entityManager.getRenderStates();
-    if (player.isVisible) {
-      if (player.z > 0) {
-        const shadowImg = assetLoader.getSprite("shadow_medium");
-        if (shadowImg) {
-          const shadowX = Math.floor(player.x - camera.x);
-          const shadowY = Math.floor(player.y - camera.y) + 8;
-          this.ctx.drawImage(shadowImg, shadowX, shadowY);
-        }
-      }
-      renderStates.push(player.getState());
-    }
-    this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-    renderStates.sort((a, b) => a.y - b.y).forEach((eState) => {
-      Drawer.drawSprite(this.ctx, eState);
-    });
-    this.ctx.restore();
+    this.entityManager.draw(this.ctx, camera);
     if (activeOverlay) {
       const img = assetLoader.getSprite(activeOverlay.id);
       const screenX = Math.floor(activeOverlay.x - camera.x);
@@ -2306,8 +2290,8 @@ var TransitionManager = class {
     if (this.isTransitioning || this.isControlLocked) return;
     this.isTransitioning = true;
     this.isControlLocked = true;
-    const doorPixelX = gridX * 16;
-    const doorPixelY = gridY * 16;
+    const doorPixelX = gridX * TILE_SIZE;
+    const doorPixelY = gridY * TILE_SIZE;
     this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
     const isDelayDefined = doorConfig.totalFrames && doorConfig.durationPerFrameMs;
     if (!isDelayDefined) {
@@ -2341,8 +2325,8 @@ var TransitionManager = class {
     }
     const spawnGridX = targetWarp.x + destPlacedMap.x;
     const spawnGridY = targetWarp.y + destPlacedMap.y;
-    this.player.x = spawnGridX * 16;
-    this.player.y = spawnGridY * 16;
+    this.player.x = spawnGridX * TILE_SIZE;
+    this.player.y = spawnGridY * TILE_SIZE;
     this.camera.follow(this.player.x + 8, this.player.y + 8);
     await this.setupMapState(newCluster, destPlacedMap);
     this.player.isVisible = true;
@@ -2372,8 +2356,8 @@ var TransitionManager = class {
     }
     const spawnGridX = targetWarp.x + destPlacedMap.x;
     const spawnGridY = targetWarp.y + destPlacedMap.y;
-    this.player.x = spawnGridX * 16;
-    this.player.y = spawnGridY * 16;
+    this.player.x = spawnGridX * TILE_SIZE;
+    this.player.y = spawnGridY * TILE_SIZE;
     this.player.isVisible = false;
     this.camera.follow(this.player.x + 8, this.player.y + 8);
     const destMetatileId = destPlacedMap.map.layout[targetWarp.y][targetWarp.x].id;
@@ -2386,8 +2370,8 @@ var TransitionManager = class {
       };
     }
     await this.renderer.fadeIn(400);
-    const doorPixelX = spawnGridX * 16;
-    const doorPixelY = spawnGridY * 16;
+    const doorPixelX = spawnGridX * TILE_SIZE;
+    const doorPixelY = spawnGridY * TILE_SIZE;
     if (doorConfig) {
       this.effectManager.spawnDoorOpenEffect(
         doorPixelX,
@@ -2438,10 +2422,10 @@ var TransitionManager = class {
         );
       const spawnGridX = targetWarp.x + destPlacedMap.x;
       const spawnGridY = targetWarp.y + destPlacedMap.y;
-      const spawnOffsetX = stairDir.includes("right") ? -16 : 16;
+      const spawnOffsetX = stairDir.includes("right") ? -TILE_SIZE : TILE_SIZE;
       const spawnOffsetY = stairDir.includes("up") ? 8 : -8;
-      this.player.x = spawnGridX * 16 + spawnOffsetX;
-      this.player.y = spawnGridY * 16 + spawnOffsetY;
+      this.player.x = spawnGridX * TILE_SIZE + spawnOffsetX;
+      this.player.y = spawnGridY * TILE_SIZE + spawnOffsetY;
       this.camera.follow(this.player.x + 8, this.player.y + 8);
       await Promise.all([
         this.renderer.fadeIn(400),
@@ -2490,8 +2474,8 @@ var TransitionManager = class {
     const timestamp = Date.now();
     this.isTransitioning = true;
     try {
-      const oldMapOriginX = newMapPlaced.x * 16;
-      const oldMapOriginY = newMapPlaced.y * 16;
+      const oldMapOriginX = newMapPlaced.x * TILE_SIZE;
+      const oldMapOriginY = newMapPlaced.y * TILE_SIZE;
       const { destPlacedMap: nextMapEntry, newCluster } = await this.mapManager.loadMapData(newCenterId);
       if (!nextMapEntry || !newCluster) {
         console.error(
@@ -2500,12 +2484,10 @@ var TransitionManager = class {
         this.isTransitioning = false;
         return;
       }
-      const newMapOriginX = nextMapEntry.x * 16;
-      const newMapOriginY = nextMapEntry.y * 16;
+      const newMapOriginX = nextMapEntry.x * TILE_SIZE;
+      const newMapOriginY = nextMapEntry.y * TILE_SIZE;
       const worldShiftX = newMapOriginX - oldMapOriginX;
       const worldShiftY = newMapOriginY - oldMapOriginY;
-      this.player.x += worldShiftX;
-      this.player.y += worldShiftY;
       this.entityManager.shiftAllEntities(worldShiftX, worldShiftY);
       this.camera.follow(this.player.x + 8, this.player.y + 8);
       await this.setupMapState(newCluster, nextMapEntry);
@@ -2520,7 +2502,7 @@ var TransitionManager = class {
   }
   async setupMapState(newCluster, destPlacedMap) {
     console.log("\u{1F680} ~ TransitionManager ~ setupMapState ~ newCluster:", newCluster);
-    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+    this.camera.setMapSize(newCluster.width * TILE_SIZE, newCluster.height * TILE_SIZE);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
     this.renderer.setWorld(newCluster, 0, this.camera);
     this.mapManager.updateNeighborCache();
@@ -2808,9 +2790,10 @@ var NPC = class extends Entity {
 
 // src/entity-manager.ts
 var EntityManager = class {
-  constructor(assetLoader2) {
+  constructor(assetLoader2, player) {
     __publicField(this, "entities", /* @__PURE__ */ new Map());
     __publicField(this, "isFrozen", false);
+    __publicField(this, "player");
     __publicField(this, "assetLoader");
     __publicField(this, "graphicsMap", {
       "OBJ_EVENT_GFX_WOMAN_1": "graphics/object_events/pics/people/woman_1.png",
@@ -2818,12 +2801,16 @@ var EntityManager = class {
       "OBJ_EVENT_GFX_PROF_OAK": "graphics/object_events/pics/people/prof_oak.png"
     });
     this.assetLoader = assetLoader2;
+    this.player = player;
   }
   getEntityById(id) {
     return this.entities.get(id);
   }
+  getPlayer() {
+    return this.player;
+  }
   getAllEntities() {
-    return Array.from(this.entities.values());
+    return [this.player, ...Array.from(this.entities.values())];
   }
   async syncClusterEntities(newCluster) {
     const loadPromises = [];
@@ -2848,12 +2835,12 @@ var EntityManager = class {
     await Promise.all(loadPromises).then(() => console.log("Entities synced successfully", this.entities)).catch((err) => console.error("Error syncing entities", err));
   }
   shiftAllEntities(shiftX, shiftY) {
-    for (const entity of this.entities.values()) {
+    for (const entity of this.getAllEntities()) {
       entity.x += shiftX;
       entity.y += shiftY;
       if (entity instanceof NPC) {
-        entity.spawnGridX = Math.round(entity.x / 16);
-        entity.spawnGridY = Math.round(entity.y / 16);
+        entity.spawnGridX = Math.round(entity.x / TILE_SIZE);
+        entity.spawnGridY = Math.round(entity.y / TILE_SIZE);
       }
     }
   }
@@ -2868,9 +2855,27 @@ var EntityManager = class {
       }
     }
   }
+  draw(ctx, camera) {
+    const renderStates = this.getRenderStates();
+    if (this.player.isVisible) {
+      if (this.player.z > 0) {
+        const shadowImg = assetLoader.getSprite("shadow_medium");
+        if (shadowImg) {
+          const shadowX = Math.floor(this.player.x - camera.x);
+          const shadowY = Math.floor(this.player.y - camera.y) + 8;
+          ctx.drawImage(shadowImg, shadowX, shadowY);
+        }
+      }
+    }
+    ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
+    renderStates.sort((a, b) => a.y - b.y).forEach((eState) => {
+      Drawer.drawSprite(ctx, eState);
+    });
+    ctx.restore();
+  }
   getRenderStates(isRunning = false) {
     const states = [];
-    for (const entity of this.entities.values()) {
+    for (const entity of this.getAllEntities()) {
       if (entity.isVisible) {
         const state = entity.getState();
         if (state) states.push(state);
@@ -2888,7 +2893,7 @@ var EntityManager = class {
     this.isFrozen = false;
   }
   getEntityAt(globalX, globalY) {
-    for (const entity of this.entities.values()) {
+    for (const entity of this.getAllEntities()) {
       if (!entity.isVisible) continue;
       if (Math.round(entity.x) === Math.round(globalX) && Math.round(entity.y) === Math.round(globalY)) {
         return entity;
@@ -3329,7 +3334,7 @@ var Game = class {
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
     this.dialogueManager = new DialogueManager(this.input);
-    this.entityManager = new EntityManager(assetLoader);
+    this.entityManager = new EntityManager(assetLoader, this.player);
     this.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,

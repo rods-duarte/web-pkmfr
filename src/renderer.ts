@@ -248,29 +248,8 @@ export class Renderer {
     effectManager.draw(this.ctx, camera, "below");
 
     // draw player and entities
-    const renderStates = this.entityManager.getRenderStates();
-    if (player.isVisible) {
-      if (player.z > 0) {
-        const shadowImg = assetLoader.getSprite("shadow_medium");
-        if (shadowImg) {
-          const shadowX = Math.floor(player.x - camera.x);
-          const shadowY = Math.floor(player.y - camera.y) + 8;
-          this.ctx.drawImage(shadowImg, shadowX, shadowY);
-        }
-      }
-
-      renderStates.push(player.getState()!);
-    }
-
-    this.ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
-    renderStates
-      .sort((a, b) => a!.y - b!.y)
-      .forEach((eState) => {
-        Drawer.drawSprite(this.ctx, eState!);
-      });
-
-    this.ctx.restore();
-
+    this.entityManager.draw(this.ctx, camera);
+    
     // draw player overlay
     if (activeOverlay) {
       const img = assetLoader.getSprite(activeOverlay.id);
