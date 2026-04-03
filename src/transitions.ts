@@ -5,9 +5,8 @@ import {
   StairDirection,
   WorldCluster,
 } from "../types";
-import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
-import { DOOR_ANIM_MAP } from "./constants";
+import { DOOR_ANIM_MAP, TILE_SIZE } from "./constants";
 import { EffectManager } from "./effects";
 import EntityManager from "./entity-manager";
 import { MapManager } from "./map";
@@ -43,8 +42,8 @@ export class TransitionManager {
     this.isTransitioning = true;
     this.isControlLocked = true;
 
-    const doorPixelX = gridX * 16;
-    const doorPixelY = gridY * 16;
+    const doorPixelX = gridX * TILE_SIZE;
+    const doorPixelY = gridY * TILE_SIZE;
 
     this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
     const isDelayDefined =
@@ -96,8 +95,8 @@ export class TransitionManager {
     const spawnGridX = targetWarp.x + destPlacedMap.x;
     const spawnGridY = targetWarp.y + destPlacedMap.y;
 
-    this.player.x = spawnGridX * 16;
-    this.player.y = spawnGridY * 16;
+    this.player.x = spawnGridX * TILE_SIZE;
+    this.player.y = spawnGridY * TILE_SIZE;
 
     this.camera.follow(this.player.x + 8, this.player.y + 8);
     await this.setupMapState(newCluster, destPlacedMap);
@@ -112,8 +111,7 @@ export class TransitionManager {
 
   public async startExitTransition(warpEvent: WarpEvent) {
     if (this.isTransitioning || this.isControlLocked) return;
-    this.isTransitioning = true;
-    this.isControlLocked = true;
+    this.setLocked();
 
     await this.renderer.fadeOut(400);
 
@@ -141,8 +139,8 @@ export class TransitionManager {
     const spawnGridX = targetWarp.x + destPlacedMap.x;
     const spawnGridY = targetWarp.y + destPlacedMap.y;
 
-    this.player.x = spawnGridX * 16;
-    this.player.y = spawnGridY * 16;
+    this.player.x = spawnGridX * TILE_SIZE;
+    this.player.y = spawnGridY * TILE_SIZE;
     this.player.isVisible = false;
     this.camera.follow(this.player.x + 8, this.player.y + 8);
 
@@ -162,8 +160,8 @@ export class TransitionManager {
 
     await this.renderer.fadeIn(400);
 
-    const doorPixelX = spawnGridX * 16;
-    const doorPixelY = spawnGridY * 16;
+    const doorPixelX = spawnGridX * TILE_SIZE;
+    const doorPixelY = spawnGridY * TILE_SIZE;
 
     if (doorConfig) {
       this.effectManager.spawnDoorOpenEffect(
@@ -197,8 +195,7 @@ export class TransitionManager {
     }
 
     this.effectManager.clearEffects();
-    this.isControlLocked = false;
-    this.isTransitioning = false;
+    this.setUnlocked();
   }
 
   public async startStairTransition(
@@ -237,11 +234,11 @@ export class TransitionManager {
       const spawnGridX = targetWarp.x + destPlacedMap.x;
       const spawnGridY = targetWarp.y + destPlacedMap.y;
 
-      const spawnOffsetX = stairDir.includes("right") ? -16 : 16;
+      const spawnOffsetX = stairDir.includes("right") ? -TILE_SIZE : TILE_SIZE;
       const spawnOffsetY = stairDir.includes("up") ? 8 : -8;
 
-      this.player.x = spawnGridX * 16 + spawnOffsetX;
-      this.player.y = spawnGridY * 16 + spawnOffsetY;
+      this.player.x = spawnGridX * TILE_SIZE + spawnOffsetX;
+      this.player.y = spawnGridY * TILE_SIZE + spawnOffsetY;
 
       this.camera.follow(this.player.x + 8, this.player.y + 8);
       
@@ -321,8 +318,8 @@ export class TransitionManager {
     this.isTransitioning = true;
 
     try {
-      const oldMapOriginX = newMapPlaced.x * 16;
-      const oldMapOriginY = newMapPlaced.y * 16;
+      const oldMapOriginX = newMapPlaced.x * TILE_SIZE;
+      const oldMapOriginY = newMapPlaced.y * TILE_SIZE;
 
       const { destPlacedMap: nextMapEntry, newCluster } = await this.mapManager.loadMapData(newCenterId);
 
@@ -334,8 +331,8 @@ export class TransitionManager {
         return;
       }
 
-      const newMapOriginX = nextMapEntry.x * 16;
-      const newMapOriginY = nextMapEntry.y * 16;
+      const newMapOriginX = nextMapEntry.x * TILE_SIZE;
+      const newMapOriginY = nextMapEntry.y * TILE_SIZE;
 
       const worldShiftX = newMapOriginX - oldMapOriginX;
       const worldShiftY = newMapOriginY - oldMapOriginY;
@@ -364,7 +361,7 @@ export class TransitionManager {
   ) {
     console.log("🚀 ~ TransitionManager ~ setupMapState ~ newCluster:", newCluster)
     // Agora sim! O player já foi movido, a câmera não vai bugar!
-    this.camera.setMapSize(newCluster.width * 16, newCluster.height * 16);
+    this.camera.setMapSize(newCluster.width * TILE_SIZE, newCluster.height * TILE_SIZE);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
 
     this.renderer.setWorld(newCluster, 0, this.camera);
@@ -393,11 +390,13 @@ export class TransitionManager {
   public setUnlocked() {
     this.isTransitioning = false;
     this.isControlLocked = false;
+    this.entityManager.unfreeze();
   }
 
   public setLocked() {
     this.isTransitioning = true;
     this.isControlLocked = true;
+    this.entityManager.freeze();
   }
 
   private delay(ms: number): Promise<void> {

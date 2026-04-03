@@ -1,10 +1,11 @@
-import { ObjectEvent, PlacedMap, WorldCluster } from "../types";
+import { WorldCluster } from "../types";
 import { AssetLoader } from "./asset-loader";
 import { Entity } from "./entity";
 import { NPC } from "./npc";
 
 export default class EntityManager {
     private entities: Map<string, Entity> = new Map();
+    private isFrozen = false;
     private assetLoader: AssetLoader;
     private graphicsMap: Record<string, string> = {
             "OBJ_EVENT_GFX_WOMAN_1": "graphics/object_events/pics/people/woman_1.png",
@@ -72,6 +73,8 @@ export default class EntityManager {
     }
 
     public update(delta: number, worldCluster: WorldCluster) {
+        if (this.isFrozen) return;
+
         for (const entity of this.entities.values()) {
 
             if (entity instanceof NPC && !entity.isMoving) {
@@ -97,6 +100,14 @@ export default class EntityManager {
 
     public clear() {
         this.entities.clear();
+    }
+
+    public freeze() {
+        this.isFrozen = true;
+    }
+
+    public unfreeze() {
+        this.isFrozen = false;
     }
 
     public getEntityAt(globalX: number, globalY: number): Entity | undefined {

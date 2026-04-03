@@ -2353,8 +2353,7 @@ var TransitionManager = class {
   }
   async startExitTransition(warpEvent) {
     if (this.isTransitioning || this.isControlLocked) return;
-    this.isTransitioning = true;
-    this.isControlLocked = true;
+    this.setLocked();
     await this.renderer.fadeOut(400);
     const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
     if (!destPlacedMap || !newCluster) {
@@ -2412,8 +2411,7 @@ var TransitionManager = class {
       await this.delay(doorDelay);
     }
     this.effectManager.clearEffects();
-    this.isControlLocked = false;
-    this.isTransitioning = false;
+    this.setUnlocked();
   }
   async startStairTransition(warpEvent, stairDir) {
     if (this.isTransitioning || this.isControlLocked) return;
@@ -2546,10 +2544,12 @@ var TransitionManager = class {
   setUnlocked() {
     this.isTransitioning = false;
     this.isControlLocked = false;
+    this.entityManager.unfreeze();
   }
   setLocked() {
     this.isTransitioning = true;
     this.isControlLocked = true;
+    this.entityManager.freeze();
   }
   delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -2810,6 +2810,7 @@ var NPC = class extends Entity {
 var EntityManager = class {
   constructor(assetLoader2) {
     __publicField(this, "entities", /* @__PURE__ */ new Map());
+    __publicField(this, "isFrozen", false);
     __publicField(this, "assetLoader");
     __publicField(this, "graphicsMap", {
       "OBJ_EVENT_GFX_WOMAN_1": "graphics/object_events/pics/people/woman_1.png",
@@ -2857,6 +2858,7 @@ var EntityManager = class {
     }
   }
   update(delta, worldCluster) {
+    if (this.isFrozen) return;
     for (const entity of this.entities.values()) {
       if (entity instanceof NPC && !entity.isMoving) {
         entity.updateBehavior(delta, worldCluster, this);
@@ -2878,6 +2880,12 @@ var EntityManager = class {
   }
   clear() {
     this.entities.clear();
+  }
+  freeze() {
+    this.isFrozen = true;
+  }
+  unfreeze() {
+    this.isFrozen = false;
   }
   getEntityAt(globalX, globalY) {
     for (const entity of this.entities.values()) {
