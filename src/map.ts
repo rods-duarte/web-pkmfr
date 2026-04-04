@@ -113,4 +113,23 @@ export class MapManager {
 
     return { newCluster, destPlacedMap };
   }
+
+  static async getDisplayNameForMap(placedMap: PlacedMap): Promise<string> {
+    const regionSectionId = placedMap.map.definition.region_map_section;
+
+    if (!regionSectionId) {
+      console.warn(`Map ${placedMap.map.definition.id} does not have a region map section defined.`);
+      return placedMap.map.definition.name;
+    }
+
+    const sectionsFile = await assetLoader.loadJSON("data/region_map/region_map_sections.json") as any;
+
+    if (!sectionsFile) {
+      console.warn(`Failed to load region map sections data.`);
+      return placedMap.map.definition.name;
+    }
+
+    const section = sectionsFile.map_sections.find((s: any) => s.id === regionSectionId);
+    return section ? section.name : placedMap.map.definition.name;
+  }
 }

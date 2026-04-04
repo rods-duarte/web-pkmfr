@@ -125,6 +125,7 @@ var AssetLoader = class {
     __publicField(this, "individualTilesetCache", /* @__PURE__ */ new Map());
     __publicField(this, "spriteCache", /* @__PURE__ */ new Map());
     __publicField(this, "mapCache", /* @__PURE__ */ new Map());
+    __publicField(this, "jsonCache", /* @__PURE__ */ new Map());
     __publicField(this, "idToNameMap", null);
   }
   async loadWorldCluster(centerMapId, render, maxDepth = 1) {
@@ -205,7 +206,9 @@ var AssetLoader = class {
   getSprite(key) {
     const img = this.spriteCache.get(key);
     if (!img) {
-      console.warn(`[Loader Warning] Sprite '${key}' n\xE3o foi pre-carregado! Rea\xE7\xF5es visuais podem falhar.`);
+      console.warn(
+        `[Loader Warning] Sprite '${key}' n\xE3o foi pre-carregado! Rea\xE7\xF5es visuais podem falhar.`
+      );
       return new Image();
     }
     return img;
@@ -241,8 +244,14 @@ var AssetLoader = class {
       });
       return result;
     };
-    const primaryColoredTiles = getCompleteColoredTiles(primaryData, mapPalettes);
-    const secondaryColoredTiles = getCompleteColoredTiles(secondaryData, mapPalettes);
+    const primaryColoredTiles = getCompleteColoredTiles(
+      primaryData,
+      mapPalettes
+    );
+    const secondaryColoredTiles = getCompleteColoredTiles(
+      secondaryData,
+      mapPalettes
+    );
     return {
       primary: {
         path: primaryPath,
@@ -380,12 +389,16 @@ var AssetLoader = class {
     });
   }
   async loadJSON(src) {
+    if (this.jsonCache.has(src)) {
+      return this.jsonCache.get(src);
+    }
     const response = await fetch(src);
     if (!response.ok)
       throw new Error(
         `Failed to load JSON from ${src}: ${response.status} ${response.statusText}`
       );
-    return response.json();
+    this.jsonCache.set(src, response.json());
+    return this.jsonCache.get(src);
   }
 };
 var assetLoader = new AssetLoader();
@@ -2267,11 +2280,25 @@ var MapManager = class {
     }
     return { newCluster, destPlacedMap };
   }
+  static async getDisplayNameForMap(placedMap) {
+    const regionSectionId = placedMap.map.definition.region_map_section;
+    if (!regionSectionId) {
+      console.warn(`Map ${placedMap.map.definition.id} does not have a region map section defined.`);
+      return placedMap.map.definition.name;
+    }
+    const sectionsFile = await assetLoader.loadJSON("data/region_map/region_map_sections.json");
+    if (!sectionsFile) {
+      console.warn(`Failed to load region map sections data.`);
+      return placedMap.map.definition.name;
+    }
+    const section = sectionsFile.map_sections.find((s) => s.id === regionSectionId);
+    return section ? section.name : placedMap.map.definition.name;
+  }
 };
 
 // src/transitions.ts
 var TransitionManager = class {
-  constructor(renderer, effectManager, player, camera, mapManager, entityManager, scriptRunner) {
+  constructor(renderer, effectManager, player, camera, mapManager, entityManager, scriptRunner, uiManager) {
     this.renderer = renderer;
     this.effectManager = effectManager;
     this.player = player;
@@ -2279,8 +2306,10 @@ var TransitionManager = class {
     this.mapManager = mapManager;
     this.entityManager = entityManager;
     this.scriptRunner = scriptRunner;
+    this.uiManager = uiManager;
     __publicField(this, "isTransitioning", false);
     __publicField(this, "isControlLocked", false);
+    __publicField(this, "previousRegion", null);
   }
   async startDoorTransition(gridX, gridY, warpEvent, doorInitialConfig) {
     const doorConfig = {
@@ -2509,6 +2538,7 @@ var TransitionManager = class {
     await this.entityManager.syncClusterEntities(newCluster);
     const mapName = destPlacedMap.map.definition.name;
     if (mapName) {
+      await this.setupMapSignpost(destPlacedMap);
       const transitionScript = `${mapName}_OnTransition`;
       try {
         await this.scriptRunner.executeScript(transitionScript, destPlacedMap);
@@ -2519,6 +2549,15 @@ var TransitionManager = class {
         );
       }
     }
+  }
+  async setupMapSignpost(placedMap) {
+    const regionId = placedMap.map.definition.region_map_section;
+    const mapType = placedMap.map.definition.map_type;
+    if (mapType === "MAP_TYPE_INDOOR" || mapType === "MAP_TYPE_NONE") {
+      return;
+    }
+    const displayName = await MapManager.getDisplayNameForMap(placedMap);
+    this.uiManager.showMapSignpost(displayName);
   }
   get isLocked() {
     return this.isControlLocked;
@@ -3316,6 +3355,35 @@ var ScriptRunner = class {
   }
 };
 
+// src/ui-manager.ts
+var UIManager = class {
+  constructor() {
+    __publicField(this, "mapSignpostElement");
+    __publicField(this, "mapSignpostTextElement");
+    __publicField(this, "mapSignpostTimeout", null);
+    __publicField(this, "ANIMATION_DURATION_MS", 200);
+    this.mapSignpostElement = document.getElementById("map-signpost");
+    this.mapSignpostTextElement = this.mapSignpostElement.querySelector("span");
+  }
+  async showMapSignpost(text) {
+    if (this.mapSignpostTimeout) {
+      window.clearTimeout(this.mapSignpostTimeout);
+      this.mapSignpostTimeout = null;
+    }
+    if (!this.mapSignpostElement.classList.contains("hidden")) {
+      this.mapSignpostElement.classList.add("hidden");
+      await new Promise((resolve) => setTimeout(resolve, this.ANIMATION_DURATION_MS));
+    }
+    this.mapSignpostTextElement.textContent = text;
+    void this.mapSignpostElement.offsetWidth;
+    this.mapSignpostElement.classList.remove("hidden");
+    this.mapSignpostTimeout = window.setTimeout(() => {
+      this.mapSignpostElement.classList.add("hidden");
+      this.mapSignpostTimeout = null;
+    }, 2500);
+  }
+};
+
 // src/game.ts
 var Game = class {
   constructor() {
@@ -3324,12 +3392,14 @@ var Game = class {
     __publicField(this, "camera");
     __publicField(this, "player");
     __publicField(this, "mapManager");
+    __publicField(this, "uiManager");
     __publicField(this, "transitionManager");
     __publicField(this, "dialogueManager");
     __publicField(this, "entityManager");
     __publicField(this, "scriptRunner");
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "effectManager", new EffectManager());
+    this.uiManager = new UIManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
@@ -3355,7 +3425,8 @@ var Game = class {
       this.camera,
       this.mapManager,
       this.entityManager,
-      this.scriptRunner
+      this.scriptRunner,
+      this.uiManager
     );
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
@@ -3549,6 +3620,7 @@ var Game = class {
       "emoticons",
       "./graphics/misc/emoticons.png"
     );
+    await assetLoader.loadJSON("data/region_map/region_map_sections.json");
     const doorPreloadPromises = [];
     const uniqueDoors = /* @__PURE__ */ new Set();
     for (const key in DOOR_ANIM_MAP) {

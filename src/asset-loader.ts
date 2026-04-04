@@ -1,8 +1,4 @@
-import {
-  createColoredTileset,
-  parseColor,
-  parseJascPal,
-} from "./palette";
+import { createColoredTileset, parseColor, parseJascPal } from "./palette";
 import {
   GameMap,
   LayoutItem,
@@ -12,7 +8,7 @@ import {
   TilesetAssets,
   WorldCluster,
   Palette,
-  CachedTileset
+  CachedTileset,
 } from "../types";
 import { Renderer } from "./renderer";
 
@@ -49,6 +45,7 @@ export class AssetLoader {
   private individualTilesetCache = new Map<string, Promise<CachedTileset>>();
   private spriteCache = new Map<string, HTMLImageElement>();
   private mapCache = new Map<string, Promise<GameMap>>();
+  private jsonCache = new Map<string, Promise<any>>();
   private idToNameMap: Record<string, string> | null = null;
 
   public async loadWorldCluster(
@@ -140,7 +137,10 @@ export class AssetLoader {
     return loadPromise;
   }
 
-  public async preloadSprite(key: string, path: string): Promise<HTMLImageElement> {
+  public async preloadSprite(
+    key: string,
+    path: string,
+  ): Promise<HTMLImageElement> {
     if (this.spriteCache.has(key)) {
       return this.spriteCache.get(key)!;
     }
@@ -153,7 +153,9 @@ export class AssetLoader {
   public getSprite(key: string) {
     const img = this.spriteCache.get(key);
     if (!img) {
-      console.warn(`[Loader Warning] Sprite '${key}' não foi pre-carregado! Reações visuais podem falhar.`);
+      console.warn(
+        `[Loader Warning] Sprite '${key}' não foi pre-carregado! Reações visuais podem falhar.`,
+      );
       return new Image();
     }
 
@@ -191,38 +193,48 @@ export class AssetLoader {
       }
     }
 
-    const getCompleteColoredTiles = (cachedData: CachedTileset, palettes: Palette[]) => {
-        const result = [...cachedData.coloredTiles];
+    const getCompleteColoredTiles = (
+      cachedData: CachedTileset,
+      palettes: Palette[],
+    ) => {
+      const result = [...cachedData.coloredTiles];
 
-        palettes.forEach((palette, i) => {
-            if (!result[i] && this.isValidPalette(palette)) {
-                result[i] = createColoredTileset(cachedData.img, palette);
-            }
-        });
-        return result;
-    }
+      palettes.forEach((palette, i) => {
+        if (!result[i] && this.isValidPalette(palette)) {
+          result[i] = createColoredTileset(cachedData.img, palette);
+        }
+      });
+      return result;
+    };
 
-    const primaryColoredTiles = getCompleteColoredTiles(primaryData, mapPalettes);
-    const secondaryColoredTiles = getCompleteColoredTiles(secondaryData, mapPalettes);
+    const primaryColoredTiles = getCompleteColoredTiles(
+      primaryData,
+      mapPalettes,
+    );
+    const secondaryColoredTiles = getCompleteColoredTiles(
+      secondaryData,
+      mapPalettes,
+    );
 
     return {
-        primary: {
-            path: primaryPath,
-            img: primaryData.img,
-            metatiles: primaryData.metatiles,
-            palettes: mapPalettes,
-            coloredTiles: primaryColoredTiles,
-            totalTiles: (primaryData.img.width / 8) * (primaryData.img.height / 8)
-        },
-        secondary: {
-            path: secondaryPath,
-            img: secondaryData.img,
-            metatiles: secondaryData.metatiles,
-            palettes: mapPalettes,
-            coloredTiles: secondaryColoredTiles,
-            totalTiles: (secondaryData.img.width / 8) * (secondaryData.img.height / 8)
-        }
-    }
+      primary: {
+        path: primaryPath,
+        img: primaryData.img,
+        metatiles: primaryData.metatiles,
+        palettes: mapPalettes,
+        coloredTiles: primaryColoredTiles,
+        totalTiles: (primaryData.img.width / 8) * (primaryData.img.height / 8),
+      },
+      secondary: {
+        path: secondaryPath,
+        img: secondaryData.img,
+        metatiles: secondaryData.metatiles,
+        palettes: mapPalettes,
+        coloredTiles: secondaryColoredTiles,
+        totalTiles:
+          (secondaryData.img.width / 8) * (secondaryData.img.height / 8),
+      },
+    };
   }
 
   public clearCache() {
@@ -378,12 +390,19 @@ export class AssetLoader {
   }
 
   public async loadJSON<T>(src: string): Promise<T> {
+    if (this.jsonCache.has(src)) {
+      return this.jsonCache.get(src)!;
+    }
+
     const response = await fetch(src);
     if (!response.ok)
       throw new Error(
         `Failed to load JSON from ${src}: ${response.status} ${response.statusText}`,
       );
-    return response.json();
+
+    this.jsonCache.set(src, response.json());
+
+    return this.jsonCache.get(src)!;
   }
 }
 

@@ -47,6 +47,36 @@
         justify-content: flex-end;
       }
 
+      #map-signpost {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 128px;
+        height: 24px;
+        background-image: url("./graphics/text_window/map_signpost.png");
+        background-size: contain;
+        image-rendering: pixelated;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translateY(0);
+        transition: transform 0.2s ease-in-out;
+      }
+
+      #map-signpost.hidden {
+        transform: translateY(-100%);
+      }
+
+      #map-signpost span {
+        font-family: "PokemonFireRed";
+        text-shadow: 1px 0px 0px #d0d0c8, 1px 1px 0px #d0d0c8, 0px 1px 0px #d0d0c8;
+        text-align: center;
+        font-size: 10px;
+        color: #606060;
+        transform: translateY(-3px);
+        letter-spacing: -1px;
+      }
+
       #dialogue-box {
         position: relative;
         width: 240px;
@@ -80,7 +110,6 @@
       #line-1 {
         transform: translateY(2px);
       }
-
 
       #dialogue-arrow {
         width: 16px;
@@ -118,6 +147,7 @@
   </head>
   <body>
     <div id="game-container">
+      <div id="map-signpost" class="hidden"><span></span></div>
       <canvas id="game-canvas"></canvas>
       <div id="dialogue-ui" style="display: none">
         <div id="dialogue-box">

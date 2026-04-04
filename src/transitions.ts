@@ -13,10 +13,12 @@ import { MapManager } from "./map";
 import { Player } from "./player";
 import { Renderer } from "./renderer";
 import ScriptRunner from "./script-runner";
+import { UIManager } from "./ui-manager";
 
 export class TransitionManager {
   private isTransitioning: boolean = false;
   private isControlLocked: boolean = false;
+  private previousRegion: string | null = null;
 
   constructor(
     private renderer: Renderer,
@@ -26,6 +28,7 @@ export class TransitionManager {
     private mapManager: MapManager,
     private entityManager: EntityManager,
     private scriptRunner: ScriptRunner,
+    private uiManager: UIManager,
   ) {}
 
   public async startDoorTransition(
@@ -368,6 +371,7 @@ export class TransitionManager {
 
     const mapName = destPlacedMap.map.definition.name;
     if (mapName) {
+      await this.setupMapSignpost(destPlacedMap);
       const transitionScript = `${mapName}_OnTransition`;
       try {
         await this.scriptRunner.executeScript(transitionScript, destPlacedMap);
@@ -378,6 +382,18 @@ export class TransitionManager {
         );
       }
     }
+  }
+
+  private async setupMapSignpost(placedMap: PlacedMap) {
+    const regionId = placedMap.map.definition.region_map_section;
+    const mapType = placedMap.map.definition.map_type;
+    
+    if (mapType === "MAP_TYPE_INDOOR" || mapType === "MAP_TYPE_NONE") {
+      return; // Não mostra o letreiro para mapas indoor
+    }
+
+    const displayName = await MapManager.getDisplayNameForMap(placedMap);
+    this.uiManager.showMapSignpost(displayName);
   }
 
   public get isLocked() {

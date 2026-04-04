@@ -23,6 +23,7 @@ import { TransitionManager } from "./transitions";
 import { DialogueManager } from "./dialogue-manager";
 import EntityManager from "./entity-manager";
 import ScriptRunner from "./script-runner";
+import { UIManager } from "./ui-manager";
 
 export class Game {
   private renderer: Renderer;
@@ -30,6 +31,7 @@ export class Game {
   private camera: Camera;
   private player: Player;
   private mapManager: MapManager;
+  private uiManager: UIManager;
   private transitionManager: TransitionManager;
   private dialogueManager: DialogueManager;
   private entityManager: EntityManager;
@@ -39,6 +41,7 @@ export class Game {
   effectManager = new EffectManager();
 
   constructor() {
+    this.uiManager = new UIManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input);
@@ -65,6 +68,7 @@ export class Game {
       this.mapManager,
       this.entityManager,
       this.scriptRunner,
+      this.uiManager
     );
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
@@ -293,6 +297,8 @@ export class Game {
       "emoticons",
       "./graphics/misc/emoticons.png",
     )
+
+    await assetLoader.loadJSON("data/region_map/region_map_sections.json");
 
     const doorPreloadPromises = [];
 
