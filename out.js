@@ -474,6 +474,9 @@ var InputHandler = class {
     if (this.isActionHeld("RIGHT" /* RIGHT */)) return "right";
     return null;
   }
+  clearJustPressed() {
+    this.keysJustPressed.clear();
+  }
   onKeyDown(e) {
     if (!e.repeat) {
       this.keysJustPressed.add(e.key);
@@ -2593,7 +2596,7 @@ var DialogueManager = class {
     __publicField(this, "timeAccumulator", 0);
     __publicField(this, "normalTypingSpeedMs", 60);
     // velocidade de cada letra
-    __publicField(this, "fastTypingSpeedMs", 40);
+    __publicField(this, "fastTypingSpeedMs", 30);
     // velocidade ao acelerar
     __publicField(this, "onCompleteCallback", null);
     this.input = input;
@@ -2611,6 +2614,10 @@ var DialogueManager = class {
     this.uiContainer.style.display = "flex";
     this.arrowElement.style.display = "none";
     this.typeCurrentPage();
+  }
+  setTextColor(color) {
+    this.line1Element.style.color = color;
+    this.line2Element.style.color = color;
   }
   async startDialogueAsync(pages) {
     return new Promise((resolve) => {
@@ -2676,7 +2683,7 @@ var DialogueManager = class {
       }
       return;
     }
-    const isHoldingAdvance = this.input.isActionHeld("B" /* B */);
+    const isHoldingAdvance = this.input.isActionHeld("B" /* B */) || this.input.isActionHeld("A" /* A */);
     const currentSpeed = isHoldingAdvance ? this.fastTypingSpeedMs : this.normalTypingSpeedMs;
     this.timeAccumulator += delta;
     let charsToAdd = 0;
@@ -2696,16 +2703,25 @@ var DialogueManager = class {
       this.line2Element.textContent = lines[1] || "";
       if (this.currentCharIndex >= fullText.length) {
         this.finishTyping();
+        this.input.clearJustPressed();
       }
     }
   }
 };
 
+// src/config/text-colors.ts
+var NPC_TEXT_COLORS = {
+  "OBJ_EVENT_GFX_WOMAN_1": "rgb(224, 8, 8)" /* RED */,
+  "OBJ_EVENT_GFX_FAT_MAN": "rgb(48, 80, 200)" /* BLUE */,
+  "OBJ_EVENT_GFX_PROF_OAK": "rgb(48, 80, 200)" /* BLUE */
+};
+
 // src/npc.ts
 var NPC = class extends Entity {
-  constructor(defaultSpritesheetPath, scriptId, id, movementType, mapName, movementRangeX = 0, movementRangeY = 0) {
+  constructor(defaultSpritesheetPath, graphicsId, scriptId, id, movementType, mapName, movementRangeX = 0, movementRangeY = 0) {
     super(id, defaultSpritesheetPath);
     __publicField(this, "scriptId");
+    __publicField(this, "graphicsId");
     __publicField(this, "mapName");
     __publicField(this, "movementType");
     __publicField(this, "movementRangeX");
@@ -2724,6 +2740,7 @@ var NPC = class extends Entity {
     __publicField(this, "actionTimer", 0);
     __publicField(this, "isLocked", false);
     this.scriptId = scriptId;
+    this.graphicsId = graphicsId;
     this.mapName = mapName;
     this.movementRangeX = movementRangeX;
     this.movementRangeY = movementRangeY;
@@ -2793,13 +2810,9 @@ var NPC = class extends Entity {
     this.facingDir = dir;
     this.animator.update(false, this.facingDir, "walk", 0);
   }
-  faceDown(dir, isRunning, worldCluster, entityManager) {
-    this.facingDir = "down";
-    this.animator.update(false, this.facingDir, "walk", 0);
-  }
-  faceUp(dir, isRunning, worldCluster, entityManager) {
-    this.facingDir = "up";
-    this.animator.update(false, this.facingDir, "walk", 0);
+  getTextColor() {
+    const textColor = NPC_TEXT_COLORS[this.graphicsId];
+    return textColor || "rgb(0, 255, 0)";
   }
   lock() {
     this.isLocked = true;
@@ -2865,7 +2878,7 @@ var EntityManager = class {
         const localId = object.local_id;
         if (this.entities.has(localId)) continue;
         const spritePath = this.getSpritePath(object.graphics_id);
-        const npc = new NPC(spritePath, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
+        const npc = new NPC(spritePath, object.graphics_id, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
         npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
         loadPromises.push(npc.loadSpritesheets(this.assetLoader));
         this.entities.set(localId, npc);
@@ -3082,12 +3095,14 @@ var ScriptRunner = class {
       msgbox: async (textId, boxType = "MSGBOX_DEFAULT") => {
         let rawText = this.currentTextJson?.[textId] || this.globalTextJson?.[textId] || `Text not found: ${textId}`;
         const pages = rawText.split("|||");
+        const activeEntity = this.activeEntityId ? this.entityManager.getEntityById(this.activeEntityId) : null;
         switch (boxType) {
           case "MSGBOX_NPC": {
-            const activeEntity = this.activeEntityId ? this.entityManager.getEntityById(this.activeEntityId) : null;
             await this.scriptCommands.lock();
             if (activeEntity instanceof NPC) {
+              const textColor = activeEntity.getTextColor();
               await this.movementCommands.face_player(activeEntity);
+              this.dialogueManager.setTextColor(textColor);
             }
             await this.dialogueManager.startDialogueAsync(pages);
             await this.scriptCommands.release();
@@ -3105,6 +3120,11 @@ var ScriptRunner = class {
             break;
           case "MSGBOX_DEFAULT":
           default:
+            if (activeEntity instanceof NPC) {
+              const textColor = activeEntity.getTextColor();
+              this.dialogueManager.setTextColor(textColor);
+            }
+            ;
             await this.dialogueManager.startDialogueAsync(pages);
             break;
         }

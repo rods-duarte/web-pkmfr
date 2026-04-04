@@ -58,6 +58,10 @@ export class InputHandler {
         return null;
     }
 
+    public clearJustPressed() {
+        this.keysJustPressed.clear();
+    }
+
     private onKeyDown(e: KeyboardEvent) {
 
         if (!e.repeat) {

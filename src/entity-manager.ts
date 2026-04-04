@@ -57,7 +57,7 @@ export default class EntityManager {
 
                 const spritePath = this.getSpritePath(object.graphics_id);
 
-                const npc = new NPC(spritePath, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
+                const npc = new NPC(spritePath, object.graphics_id, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
 
                 npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
                 

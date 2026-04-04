@@ -3,9 +3,11 @@ import { TILE_SIZE } from "./constants";
 import { Entity } from "./entity";
 import EntityManager from "./entity-manager";
 import { NPCMovementType } from "../types";
+import { NPC_TEXT_COLORS } from "./config/text-colors";
 
 export class NPC extends Entity {
     public scriptId: string;
+    public graphicsId: string;
     public mapName: string;
     private movementType!: NPCMovementType;
     
@@ -26,6 +28,7 @@ export class NPC extends Entity {
 
     constructor(
         defaultSpritesheetPath: string,
+        graphicsId: string,
         scriptId: string,
         id: string,
         movementType: NPCMovementType,
@@ -35,6 +38,7 @@ export class NPC extends Entity {
     ) {
         super(id, defaultSpritesheetPath);
         this.scriptId = scriptId;
+        this.graphicsId = graphicsId;
         this.mapName = mapName;
         this.movementRangeX = movementRangeX;
         this.movementRangeY = movementRangeY;
@@ -120,14 +124,9 @@ export class NPC extends Entity {
         this.animator.update(false, this.facingDir, "walk", 0);
     }
 
-    private faceDown(dir: Direction, isRunning: boolean, worldCluster: WorldCluster, entityManager: EntityManager) {
-        this.facingDir = "down";
-        this.animator.update(false, this.facingDir, "walk", 0);
-    }
-
-    private faceUp(dir: Direction, isRunning: boolean, worldCluster: WorldCluster, entityManager: EntityManager) {
-        this.facingDir = "up";
-        this.animator.update(false, this.facingDir, "walk", 0);
+    public getTextColor(): string {
+        const textColor = NPC_TEXT_COLORS[this.graphicsId];
+        return textColor || "rgb(0, 255, 0)"; // vibrant green to clearly indicate missing color mapping
     }
 
     public lock() {

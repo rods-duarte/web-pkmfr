@@ -238,17 +238,18 @@ export default class ScriptRunner {
         this.globalTextJson?.[textId] ||
         `Text not found: ${textId}`;
       const pages = rawText.split("|||");
+      const activeEntity = this.activeEntityId
+        ? this.entityManager.getEntityById(this.activeEntityId)
+        : null;
 
       switch (boxType) {
         case "MSGBOX_NPC": {
-          const activeEntity = this.activeEntityId
-            ? this.entityManager.getEntityById(this.activeEntityId)
-            : null;
-
           await this.scriptCommands.lock();
-
+          
           if (activeEntity instanceof NPC) {
+            const textColor = activeEntity.getTextColor();
             await this.movementCommands.face_player(activeEntity);
+            this.dialogueManager.setTextColor(textColor);
           }
 
           await this.dialogueManager.startDialogueAsync(pages);
@@ -267,6 +268,11 @@ export default class ScriptRunner {
           break;
         case "MSGBOX_DEFAULT":
         default:
+          if (activeEntity instanceof NPC) {
+            const textColor = activeEntity.getTextColor();
+            this.dialogueManager.setTextColor(textColor);
+          };
+          
           await this.dialogueManager.startDialogueAsync(pages);
           break;
       }

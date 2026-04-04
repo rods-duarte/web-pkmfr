@@ -16,7 +16,7 @@ export class DialogueManager {
 
   private timeAccumulator: number = 0;
   private normalTypingSpeedMs: number = 60; // velocidade de cada letra
-  private fastTypingSpeedMs: number = 40; // velocidade ao acelerar
+  private fastTypingSpeedMs: number = 30; // velocidade ao acelerar
 
   private onCompleteCallback: (() => void) | null = null;
 
@@ -40,6 +40,11 @@ export class DialogueManager {
     this.arrowElement.style.display = "none";
 
     this.typeCurrentPage();
+  }
+
+  public setTextColor(color: string) {
+    this.line1Element.style.color = color;
+    this.line2Element.style.color = color;
   }
 
   public async startDialogueAsync(pages: string[]): Promise<void> {
@@ -118,7 +123,7 @@ export class DialogueManager {
       return;
     }
 
-    const isHoldingAdvance = this.input.isActionHeld(GameAction.B);
+    const isHoldingAdvance = this.input.isActionHeld(GameAction.B) || this.input.isActionHeld(GameAction.A);
     const currentSpeed = isHoldingAdvance ? this.fastTypingSpeedMs : this.normalTypingSpeedMs;
 
     this.timeAccumulator += delta;
@@ -145,6 +150,7 @@ export class DialogueManager {
 
         if (this.currentCharIndex >= fullText.length) {
             this.finishTyping();
+            this.input.clearJustPressed(); 
         }
     }
   }
