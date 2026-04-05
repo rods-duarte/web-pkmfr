@@ -1,19 +1,18 @@
 import {
   Direction,
-  GameMap,
   PlacedMap,
   WorldCluster,
 } from "../types";
 import { GameAction, InputHandler } from "./input";
 import { TILE_SIZE } from "./constants";
-import { Renderer } from "./renderer";
-import { Physics } from "./physics";
 import { Entity } from "./entity";
 import EntityManager from "./entity-manager";
 import ScriptRunner from "./script-runner";
 import { NPC } from "./npc";
+import { SaveManager } from "./save-manager";
 
 export class Player extends Entity {
+  saveManager: SaveManager;
   onStepComplete?: (gridX: number, gridY: number) => void;
   onBump?: (
     targetGridX: number,
@@ -23,12 +22,13 @@ export class Player extends Entity {
 
   private input: InputHandler;
 
-  constructor(input: InputHandler) {
+  constructor(input: InputHandler, saveManager: SaveManager) {
     super(
       "PLAYER",
       "./graphics/object_events/pics/people/red_normal.png",
       "./graphics/object_events/pics/people/red_surf_run.png",
     );
+    this.saveManager = saveManager;
     this.input = input;
   }
 
@@ -54,7 +54,7 @@ export class Player extends Entity {
         else if (this.facingDir === "left") gbaDir = "DIR_WEST";
         else if (this.facingDir === "right") gbaDir = "DIR_EAST";
 
-        scriptRunner.setVariable("VAR_FACING", gbaDir);
+        this.saveManager.setVariable("VAR_FACING", gbaDir);
         scriptRunner.executeScript(targetEntity.scriptId, currentMap, targetEntity.id);
         return true;
       }

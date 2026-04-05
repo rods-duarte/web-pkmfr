@@ -34,9 +34,10 @@ export class NPC extends Entity {
         movementType: NPCMovementType,
         mapName: string,
         movementRangeX: number = 0,
-        movementRangeY: number = 0
+        movementRangeY: number = 0,
+        flag: string | null = null
     ) {
-        super(id, defaultSpritesheetPath);
+        super(id, defaultSpritesheetPath, undefined, flag);
         this.scriptId = scriptId;
         this.graphicsId = graphicsId;
         this.mapName = mapName;

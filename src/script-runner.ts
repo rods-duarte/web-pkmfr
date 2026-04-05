@@ -12,6 +12,7 @@ import { EffectManager } from "./effects";
 import { Entity } from "./entity";
 import EntityManager from "./entity-manager";
 import { NPC } from "./npc";
+import { SaveManager } from "./save-manager";
 
 export type MovementCommand =
   | "walk_left"
@@ -82,7 +83,7 @@ export default class ScriptRunner {
   private dialogueManager: DialogueManager;
   private effectManager: EffectManager;
   private assetLoader: AssetLoader;
-  private variables: Record<string, any> = {};
+  private saveManager: SaveManager;
   private activeEntityId: string | null = null;
   public isRunning: boolean = false;
 
@@ -91,11 +92,13 @@ export default class ScriptRunner {
     entityManager: EntityManager,
     dialogueManager: DialogueManager,
     effectManager: EffectManager,
+    saveManager: SaveManager,
   ) {
     this.assetLoader = assetLoader;
     this.entityManager = entityManager;
     this.dialogueManager = dialogueManager;
     this.effectManager = effectManager;
+    this.saveManager = saveManager;
   }
 
   private movementCommands: Record<
@@ -144,7 +147,7 @@ export default class ScriptRunner {
     },
     face_player: async (entity: Entity) => {
       if (entity instanceof NPC) {
-        const gbaDir = this.variables["VAR_FACING"];
+        const gbaDir = this.saveManager.getVariable("VAR_FACING");
 
         let playerFacingDir: Direction = "down"; // default fallback
         if (gbaDir === "DIR_NORTH") playerFacingDir = "up";
@@ -177,21 +180,21 @@ export default class ScriptRunner {
       expectedValue: any,
       callbackScript: string,
     ) => {
-      const currentValue = String(this.variables[varName] ?? "0");
+      const currentValue = String(this.saveManager.getVariable(varName) ?? "0");
 
       if (currentValue === expectedValue) {
         await this.executeScript(callbackScript);
       }
     },
     call_if_ne: async (varName: string, unexpectedValue: any, callbackScript: string) => {
-      const currentValue = String(this.variables[varName] ?? "0");
+      const currentValue = String(this.saveManager.getVariable(varName) ?? "0");
 
       if (currentValue !== String(unexpectedValue)) {
         await this.executeScript(callbackScript);
       }
     },
     call_if_set: async (flagName: string, callbackScript: string) => {
-      const currentValue = String(this.variables[flagName] ?? "0");
+      const currentValue = String(this.saveManager.getFlag(flagName) ?? "0");
 
       if (currentValue === "1" || currentValue.toLowerCase() === "true") {
         await this.executeScript(callbackScript);
@@ -208,7 +211,7 @@ export default class ScriptRunner {
       expectedValue: any,
       targetScript: string,
     ) => {
-      const currentValue = String(this.variables[varName] ?? "0");
+      const currentValue = String(this.saveManager.getVariable(varName) ?? "0");
 
       if (currentValue === String(expectedValue)) {
         await this.executeScript(targetScript);
@@ -216,7 +219,7 @@ export default class ScriptRunner {
       }
     },
     goto_if_set: async (flagName: string, targetScript: string) => {
-      const currentValue = String(this.variables[flagName] ?? "0");
+      const currentValue = String(this.saveManager.getFlag(flagName) ?? false);
 
       if (currentValue === "1" || currentValue.toLowerCase() === "true") {
         await this.executeScript(targetScript);
@@ -224,13 +227,13 @@ export default class ScriptRunner {
       }
     },
     setflag: async (flagName: string) => {
-      this.variables[flagName] = "1";
+      this.saveManager.setFlag(flagName, true);
     },
     setworldmapflag: async (flagName: string) => {
-      this.variables[flagName] = "1";
+      this.saveManager.setFlag(flagName, true);
     },
     setvar: async (varName: string, value: any) => {
-      this.variables[varName] = value;
+      this.saveManager.setVariable(varName, value);
     },
     msgbox: async (textId: string, boxType: BoxType = "MSGBOX_DEFAULT") => {
       let rawText =
@@ -436,53 +439,48 @@ export default class ScriptRunner {
         }
       }
   
-      if (!this.currentScriptSrc) {
-        if (!placedMapContext) {
-          console.error("Current map is required to resolve script path");
-          return;
-        }
-        this.currentScriptSrc = `${placedMapContext.map.definition.name}_scripts.json`;
-        this.currentTextSrc = `${placedMapContext.map.definition.name}_text.json`;
-        try {
-          const promises = [
-            this.assetLoader.loadJSON("output/scripts/" + this.currentScriptSrc),
-            this.assetLoader.loadJSON("output/text/" + this.currentTextSrc),
-          ];
-          const [scriptJson, textJson] = (await Promise.all(promises)) as [
-            ScriptJSON,
-            Record<string, string>,
-          ];
-          this.currentScriptJson = scriptJson;
-          this.currentTextJson = textJson;
-        } catch (error) {
-          console.error(`Failed to load script: ${this.currentScriptSrc}`, error);
-          this.currentScriptSrc = null;
-          return;
+      if (placedMapContext) {
+        const expectedScriptSrc = `${placedMapContext.map.definition.name}_scripts.json`;
+
+        if (!this.currentScriptSrc || this.currentScriptSrc !== expectedScriptSrc) {
+          this.currentScriptSrc = `${placedMapContext.map.definition.name}_scripts.json`;
+          this.currentTextSrc = `${placedMapContext.map.definition.name}_text.json`;
+          try {
+            const promises = [
+              this.assetLoader.loadJSON("output/scripts/" + this.currentScriptSrc),
+              this.assetLoader.loadJSON("output/text/" + this.currentTextSrc),
+            ];
+            const [scriptJson, textJson] = (await Promise.all(promises)) as [
+              ScriptJSON,
+              Record<string, string>,
+            ];
+            this.currentScriptJson = scriptJson;
+            this.currentTextJson = textJson;
+          } catch (error) {
+            console.error(`[ScriptRunner] Map script not found: ${this.currentScriptSrc}`, error);
+            this.currentScriptSrc = null;
+            this.currentTextSrc = null;
+          }
         }
       }
-  
-      if (!this.currentScriptJson) {
-        console.error("No script JSON loaded");
-        return;
-      }
-  
-      this.isRunning = true;
   
       const currentScript =
-        this.currentScriptJson?.[script] || this.globalScriptJson?.[script];
-  
+      this.currentScriptJson?.[script] || this.globalScriptJson?.[script];
+      
       if (!currentScript) {
         console.error(`Script not found: ${script}`);
-        this.isRunning = false;
         return;
       }
+      
+      this.isRunning = true;
+      
       try {
         await this.executeNode(script);
       } catch (e: any) {
         if (e.message === "GOTO_JUMP" || e.message === "RETURN_COMMAND") {
           return;
         } else if (e.message === "END_COMMAND") {
-          throw e;
+          return;
         } else {
           console.error(`Error executing script ${script}:`, e);
         }
@@ -508,10 +506,7 @@ export default class ScriptRunner {
     this.currentScriptJson = null;
     this.currentTextSrc = null;
     this.currentTextJson = null;
-
-    for (const key in this.variables) {
-      if (key.includes("TEMP")) delete this.variables[key];
-    }
+    this.saveManager.clearTemp();
   }
 
   public async executeNode(scriptId: string) {
@@ -548,11 +543,6 @@ export default class ScriptRunner {
         console.error(`Error executing script ${scriptId}:`, e);
       }
     }
-  }
-
-  // Helper method to set variables from outside the script runner, e.g. set VAR_FACING to the player's current facing direction before calling a script that checks that variable
-  public setVariable(varName: string, value: any) {
-    this.variables[varName] = value;
   }
 
   public async initGlobals() {

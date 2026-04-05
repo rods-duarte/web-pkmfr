@@ -7,6 +7,7 @@ export interface EntityState {
   width: number;
   height: number;
   image: HTMLImageElement;
+  isVisible: boolean;
 }
 
 export interface AnimatedTileInstance {

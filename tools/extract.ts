@@ -142,7 +142,18 @@ export function extractGlobalScripts() {
         const scriptJson = parseGbaScript(content);
         allScripts = { ...allScripts, ...scriptJson };
     }
+
+    const eventScriptFile = './data/event_scripts.s';
+    const content = fs.readFileSync(eventScriptFile, 'utf-8');
+    const eventScriptsJson = parseGbaScript(content);
+    allScripts = { ...allScripts, ...eventScriptsJson };
+
     ensureDirAndSaveFile(`output/scripts/global_scripts.json`, JSON.stringify(allScripts, null, 2));
+}
+
+export function extractEventScripts() {
+    console.log("Extraindo scripts de eventos...");
+    const scriptFiles = fs.readdirSync('./data/event_scripts').filter(file => file.endsWith('.inc'));
 }
 
 export function extractGlobalText() {

@@ -24,6 +24,7 @@ import { DialogueManager } from "./dialogue-manager";
 import EntityManager from "./entity-manager";
 import ScriptRunner from "./script-runner";
 import { UIManager } from "./ui-manager";
+import { SaveManager } from "./save-manager";
 
 export class Game {
   private renderer: Renderer;
@@ -36,17 +37,19 @@ export class Game {
   private dialogueManager: DialogueManager;
   private entityManager: EntityManager;
   private scriptRunner: ScriptRunner;
+  private saveManager: SaveManager;
   private lastUpdateTime = 0;
 
   effectManager = new EffectManager();
 
   constructor() {
     this.uiManager = new UIManager();
+    this.saveManager = new SaveManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
-    this.player = new Player(this.input);
+    this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.entityManager = new EntityManager(assetLoader, this.player);
+    this.entityManager = new EntityManager(assetLoader, this.player, this.saveManager);
     this.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,
@@ -58,7 +61,8 @@ export class Game {
       assetLoader,
       this.entityManager,
       this.dialogueManager,
-      this.effectManager
+      this.effectManager,
+      this.saveManager
     );
     this.transitionManager = new TransitionManager(
       this.renderer,
@@ -79,6 +83,7 @@ export class Game {
   }
 
   public async start() {
+    await this.scriptRunner.executeScript("EventScript_ResetAllMapFlags");
     try {
       // Carregamento inicial do mapa
       this.mapManager.currentCenterId = "MAP_PALLET_TOWN";

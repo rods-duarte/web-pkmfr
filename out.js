@@ -1635,7 +1635,7 @@ var CharAnimator = class {
 
 // src/entity.ts
 var Entity = class {
-  constructor(id, defaultSpritesheetPath, runningSpritesheetPath = "") {
+  constructor(id, defaultSpritesheetPath, runningSpritesheetPath = "", flag = null) {
     __publicField(this, "id");
     __publicField(this, "x", 0);
     __publicField(this, "y", 0);
@@ -1648,6 +1648,8 @@ var Entity = class {
     __publicField(this, "animator");
     __publicField(this, "isInTallGrass", false);
     __publicField(this, "isAnimationOverride", false);
+    __publicField(this, "flag", null);
+    // Uso geral para scripts
     __publicField(this, "isRunning", false);
     __publicField(this, "moveDir", null);
     __publicField(this, "moveProgress", 0);
@@ -1659,6 +1661,7 @@ var Entity = class {
     this.id = id;
     this.defaultSpritesheetPath = defaultSpritesheetPath;
     this.runningSpritesheetPath = runningSpritesheetPath;
+    this.flag = flag;
     this.animator = new CharAnimator();
   }
   async loadSpritesheets(assetLoader2) {
@@ -1747,7 +1750,8 @@ var Entity = class {
       // ajuste para alinhar os pés do personagem com o chão
       width: 16,
       height: 32,
-      flip
+      flip,
+      isVisible: this.isVisible
     };
   }
   snapToGrid() {
@@ -1907,15 +1911,17 @@ var Entity = class {
 
 // src/player.ts
 var Player = class extends Entity {
-  constructor(input) {
+  constructor(input, saveManager) {
     super(
       "PLAYER",
       "./graphics/object_events/pics/people/red_normal.png",
       "./graphics/object_events/pics/people/red_surf_run.png"
     );
+    __publicField(this, "saveManager");
     __publicField(this, "onStepComplete");
     __publicField(this, "onBump");
     __publicField(this, "input");
+    this.saveManager = saveManager;
     this.input = input;
   }
   tryInteract(entityManager, scriptRunner, currentMap) {
@@ -1934,7 +1940,7 @@ var Player = class extends Entity {
         else if (this.facingDir === "down") gbaDir = "DIR_SOUTH";
         else if (this.facingDir === "left") gbaDir = "DIR_WEST";
         else if (this.facingDir === "right") gbaDir = "DIR_EAST";
-        scriptRunner.setVariable("VAR_FACING", gbaDir);
+        this.saveManager.setVariable("VAR_FACING", gbaDir);
         scriptRunner.executeScript(targetEntity.scriptId, currentMap, targetEntity.id);
         return true;
       }
@@ -2718,8 +2724,8 @@ var NPC_TEXT_COLORS = {
 
 // src/npc.ts
 var NPC = class extends Entity {
-  constructor(defaultSpritesheetPath, graphicsId, scriptId, id, movementType, mapName, movementRangeX = 0, movementRangeY = 0) {
-    super(id, defaultSpritesheetPath);
+  constructor(defaultSpritesheetPath, graphicsId, scriptId, id, movementType, mapName, movementRangeX = 0, movementRangeY = 0, flag = null) {
+    super(id, defaultSpritesheetPath, void 0, flag);
     __publicField(this, "scriptId");
     __publicField(this, "graphicsId");
     __publicField(this, "mapName");
@@ -2842,11 +2848,12 @@ var NPC = class extends Entity {
 
 // src/entity-manager.ts
 var EntityManager = class {
-  constructor(assetLoader2, player) {
+  constructor(assetLoader2, player, saveManager) {
     __publicField(this, "entities", /* @__PURE__ */ new Map());
     __publicField(this, "isFrozen", false);
     __publicField(this, "player");
     __publicField(this, "assetLoader");
+    __publicField(this, "saveManager");
     __publicField(this, "graphicsMap", {
       "OBJ_EVENT_GFX_WOMAN_1": "graphics/object_events/pics/people/woman_1.png",
       "OBJ_EVENT_GFX_FAT_MAN": "graphics/object_events/pics/people/fat_man.png",
@@ -2854,6 +2861,7 @@ var EntityManager = class {
     });
     this.assetLoader = assetLoader2;
     this.player = player;
+    this.saveManager = saveManager;
   }
   getEntityById(id) {
     return this.entities.get(id);
@@ -2878,7 +2886,7 @@ var EntityManager = class {
         const localId = object.local_id;
         if (this.entities.has(localId)) continue;
         const spritePath = this.getSpritePath(object.graphics_id);
-        const npc = new NPC(spritePath, object.graphics_id, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
+        const npc = new NPC(spritePath, object.graphics_id, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y, object.flag);
         npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
         loadPromises.push(npc.loadSpritesheets(this.assetLoader));
         this.entities.set(localId, npc);
@@ -2901,6 +2909,11 @@ var EntityManager = class {
     for (const entity of this.entities.values()) {
       if (entity instanceof NPC && !entity.isMoving) {
         entity.updateBehavior(delta, worldCluster, this);
+        if (entity.flag && this.saveManager.getFlag(entity.flag)) {
+          entity.isVisible = false;
+        } else {
+          entity.isVisible = true;
+        }
       }
       if (entity.isMoving && !entity.isAnimationOverride) {
         entity.continueMove(delta, false);
@@ -2921,7 +2934,9 @@ var EntityManager = class {
     }
     ctx.translate(-Math.floor(camera.x), -Math.floor(camera.y));
     renderStates.sort((a, b) => a.y - b.y).forEach((eState) => {
-      Drawer.drawSprite(ctx, eState);
+      if (eState.isVisible) {
+        Drawer.drawSprite(ctx, eState);
+      }
     });
     ctx.restore();
   }
@@ -2960,7 +2975,7 @@ var EntityManager = class {
 
 // src/script-runner.ts
 var ScriptRunner = class {
-  constructor(assetLoader2, entityManager, dialogueManager, effectManager) {
+  constructor(assetLoader2, entityManager, dialogueManager, effectManager, saveManager) {
     __publicField(this, "currentScriptSrc", null);
     __publicField(this, "currentScriptJson", null);
     __publicField(this, "currentPlacedMap", null);
@@ -2974,7 +2989,7 @@ var ScriptRunner = class {
     __publicField(this, "dialogueManager");
     __publicField(this, "effectManager");
     __publicField(this, "assetLoader");
-    __publicField(this, "variables", {});
+    __publicField(this, "saveManager");
     __publicField(this, "activeEntityId", null);
     __publicField(this, "isRunning", false);
     __publicField(this, "movementCommands", {
@@ -3020,7 +3035,7 @@ var ScriptRunner = class {
       },
       face_player: async (entity) => {
         if (entity instanceof NPC) {
-          const gbaDir = this.variables["VAR_FACING"];
+          const gbaDir = this.saveManager.getVariable("VAR_FACING");
           let playerFacingDir = "down";
           if (gbaDir === "DIR_NORTH") playerFacingDir = "up";
           else if (gbaDir === "DIR_SOUTH") playerFacingDir = "down";
@@ -3046,19 +3061,19 @@ var ScriptRunner = class {
     });
     __publicField(this, "scriptCommands", {
       call_if_eq: async (varName, expectedValue, callbackScript) => {
-        const currentValue = String(this.variables[varName] ?? "0");
+        const currentValue = String(this.saveManager.getVariable(varName) ?? "0");
         if (currentValue === expectedValue) {
           await this.executeScript(callbackScript);
         }
       },
       call_if_ne: async (varName, unexpectedValue, callbackScript) => {
-        const currentValue = String(this.variables[varName] ?? "0");
+        const currentValue = String(this.saveManager.getVariable(varName) ?? "0");
         if (currentValue !== String(unexpectedValue)) {
           await this.executeScript(callbackScript);
         }
       },
       call_if_set: async (flagName, callbackScript) => {
-        const currentValue = String(this.variables[flagName] ?? "0");
+        const currentValue = String(this.saveManager.getFlag(flagName) ?? "0");
         if (currentValue === "1" || currentValue.toLowerCase() === "true") {
           await this.executeScript(callbackScript);
         }
@@ -3070,27 +3085,27 @@ var ScriptRunner = class {
         throw new Error("END_COMMAND");
       },
       goto_if_eq: async (varName, expectedValue, targetScript) => {
-        const currentValue = String(this.variables[varName] ?? "0");
+        const currentValue = String(this.saveManager.getVariable(varName) ?? "0");
         if (currentValue === String(expectedValue)) {
           await this.executeScript(targetScript);
           throw new Error("GOTO_JUMP");
         }
       },
       goto_if_set: async (flagName, targetScript) => {
-        const currentValue = String(this.variables[flagName] ?? "0");
+        const currentValue = String(this.saveManager.getFlag(flagName) ?? false);
         if (currentValue === "1" || currentValue.toLowerCase() === "true") {
           await this.executeScript(targetScript);
           throw new Error("GOTO_JUMP");
         }
       },
       setflag: async (flagName) => {
-        this.variables[flagName] = "1";
+        this.saveManager.setFlag(flagName, true);
       },
       setworldmapflag: async (flagName) => {
-        this.variables[flagName] = "1";
+        this.saveManager.setFlag(flagName, true);
       },
       setvar: async (varName, value) => {
-        this.variables[varName] = value;
+        this.saveManager.setVariable(varName, value);
       },
       msgbox: async (textId, boxType = "MSGBOX_DEFAULT") => {
         let rawText = this.currentTextJson?.[textId] || this.globalTextJson?.[textId] || `Text not found: ${textId}`;
@@ -3232,6 +3247,7 @@ var ScriptRunner = class {
     this.entityManager = entityManager;
     this.dialogueManager = dialogueManager;
     this.effectManager = effectManager;
+    this.saveManager = saveManager;
   }
   async executeMovement(entity, movementCommand) {
     const commandFunction = this.movementCommands[movementCommand];
@@ -3264,45 +3280,39 @@ var ScriptRunner = class {
           return;
         }
       }
-      if (!this.currentScriptSrc) {
-        if (!placedMapContext) {
-          console.error("Current map is required to resolve script path");
-          return;
-        }
-        this.currentScriptSrc = `${placedMapContext.map.definition.name}_scripts.json`;
-        this.currentTextSrc = `${placedMapContext.map.definition.name}_text.json`;
-        try {
-          const promises = [
-            this.assetLoader.loadJSON("output/scripts/" + this.currentScriptSrc),
-            this.assetLoader.loadJSON("output/text/" + this.currentTextSrc)
-          ];
-          const [scriptJson, textJson] = await Promise.all(promises);
-          this.currentScriptJson = scriptJson;
-          this.currentTextJson = textJson;
-        } catch (error) {
-          console.error(`Failed to load script: ${this.currentScriptSrc}`, error);
-          this.currentScriptSrc = null;
-          return;
+      if (placedMapContext) {
+        const expectedScriptSrc = `${placedMapContext.map.definition.name}_scripts.json`;
+        if (!this.currentScriptSrc || this.currentScriptSrc !== expectedScriptSrc) {
+          this.currentScriptSrc = `${placedMapContext.map.definition.name}_scripts.json`;
+          this.currentTextSrc = `${placedMapContext.map.definition.name}_text.json`;
+          try {
+            const promises = [
+              this.assetLoader.loadJSON("output/scripts/" + this.currentScriptSrc),
+              this.assetLoader.loadJSON("output/text/" + this.currentTextSrc)
+            ];
+            const [scriptJson, textJson] = await Promise.all(promises);
+            this.currentScriptJson = scriptJson;
+            this.currentTextJson = textJson;
+          } catch (error) {
+            console.error(`[ScriptRunner] Map script not found: ${this.currentScriptSrc}`, error);
+            this.currentScriptSrc = null;
+            this.currentTextSrc = null;
+          }
         }
       }
-      if (!this.currentScriptJson) {
-        console.error("No script JSON loaded");
-        return;
-      }
-      this.isRunning = true;
       const currentScript = this.currentScriptJson?.[script] || this.globalScriptJson?.[script];
       if (!currentScript) {
         console.error(`Script not found: ${script}`);
-        this.isRunning = false;
         return;
       }
+      this.isRunning = true;
       try {
         await this.executeNode(script);
       } catch (e) {
         if (e.message === "GOTO_JUMP" || e.message === "RETURN_COMMAND") {
           return;
         } else if (e.message === "END_COMMAND") {
-          throw e;
+          return;
         } else {
           console.error(`Error executing script ${script}:`, e);
         }
@@ -3325,9 +3335,7 @@ var ScriptRunner = class {
     this.currentScriptJson = null;
     this.currentTextSrc = null;
     this.currentTextJson = null;
-    for (const key in this.variables) {
-      if (key.includes("TEMP")) delete this.variables[key];
-    }
+    this.saveManager.clearTemp();
   }
   async executeNode(scriptId) {
     console.log(`[ScriptRunner] Executing script: ${scriptId} with context:`, {
@@ -3360,10 +3368,6 @@ var ScriptRunner = class {
         console.error(`Error executing script ${scriptId}:`, e);
       }
     }
-  }
-  // Helper method to set variables from outside the script runner, e.g. set VAR_FACING to the player's current facing direction before calling a script that checks that variable
-  setVariable(varName, value) {
-    this.variables[varName] = value;
   }
   async initGlobals() {
     this.globalScriptJson = await this.assetLoader.loadJSON(
@@ -3404,6 +3408,51 @@ var UIManager = class {
   }
 };
 
+// src/save-manager.ts
+var SaveManager = class {
+  constructor() {
+    __publicField(this, "flags", /* @__PURE__ */ new Map());
+    __publicField(this, "variables", /* @__PURE__ */ new Map());
+    window["saveManager"] = this;
+  }
+  setFlag(flagName, value) {
+    this.flags.set(flagName, value);
+  }
+  getFlag(flagName) {
+    return this.flags.get(flagName) || false;
+  }
+  setVariable(varName, value) {
+    this.variables.set(varName, value);
+  }
+  getVariable(varName) {
+    return this.variables.get(varName);
+  }
+  clearTemp() {
+    this.clearTemporaryFlags();
+    this.clearTemporaryVariables();
+  }
+  clearTemporaryFlags() {
+    for (const flagName of this.flags.keys()) {
+      if (flagName.includes("TEMP")) {
+        this.flags.delete(flagName);
+      }
+    }
+  }
+  clearTemporaryVariables() {
+    for (const varName of this.variables.keys()) {
+      if (varName.includes("TEMP")) {
+        this.variables.delete(varName);
+      }
+    }
+  }
+  exportSaveData() {
+    return {
+      flags: Object.fromEntries(this.flags),
+      variables: Object.fromEntries(this.variables)
+    };
+  }
+};
+
 // src/game.ts
 var Game = class {
   constructor() {
@@ -3417,14 +3466,16 @@ var Game = class {
     __publicField(this, "dialogueManager");
     __publicField(this, "entityManager");
     __publicField(this, "scriptRunner");
+    __publicField(this, "saveManager");
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "effectManager", new EffectManager());
     this.uiManager = new UIManager();
+    this.saveManager = new SaveManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
-    this.player = new Player(this.input);
+    this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.entityManager = new EntityManager(assetLoader, this.player);
+    this.entityManager = new EntityManager(assetLoader, this.player, this.saveManager);
     this.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,
@@ -3436,7 +3487,8 @@ var Game = class {
       assetLoader,
       this.entityManager,
       this.dialogueManager,
-      this.effectManager
+      this.effectManager,
+      this.saveManager
     );
     this.transitionManager = new TransitionManager(
       this.renderer,
@@ -3456,6 +3508,7 @@ var Game = class {
     };
   }
   async start() {
+    await this.scriptRunner.executeScript("EventScript_ResetAllMapFlags");
     try {
       this.mapManager.currentCenterId = "MAP_PALLET_TOWN";
       this.mapManager.currentWorld = await assetLoader.loadWorldCluster(

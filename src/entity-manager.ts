@@ -6,21 +6,24 @@ import { Drawer } from "./drawer";
 import { Entity } from "./entity";
 import { NPC } from "./npc";
 import { Player } from "./player";
+import { SaveManager } from "./save-manager";
 
 export default class EntityManager {
     private entities: Map<string, Entity> = new Map();
     private isFrozen = false;
     private player: Player;
     private assetLoader: AssetLoader;
+    private saveManager: SaveManager;
     private graphicsMap: Record<string, string> = {
             "OBJ_EVENT_GFX_WOMAN_1": "graphics/object_events/pics/people/woman_1.png",
             "OBJ_EVENT_GFX_FAT_MAN": "graphics/object_events/pics/people/fat_man.png",
             "OBJ_EVENT_GFX_PROF_OAK": "graphics/object_events/pics/people/prof_oak.png"
         }
 
-    constructor(assetLoader: AssetLoader, player: Player) {
+    constructor(assetLoader: AssetLoader, player: Player, saveManager: SaveManager) {
         this.assetLoader = assetLoader;
         this.player = player;
+        this.saveManager = saveManager;
     }
 
     public getEntityById(id: string): Entity | undefined {
@@ -57,7 +60,7 @@ export default class EntityManager {
 
                 const spritePath = this.getSpritePath(object.graphics_id);
 
-                const npc = new NPC(spritePath, object.graphics_id, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y);
+                const npc = new NPC(spritePath, object.graphics_id, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y, object.flag);
 
                 npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
                 
@@ -88,6 +91,12 @@ export default class EntityManager {
 
             if (entity instanceof NPC && !entity.isMoving) {
                 entity.updateBehavior(delta, worldCluster, this);
+
+                if (entity.flag && this.saveManager.getFlag(entity.flag)) {
+                    entity.isVisible = false;
+                } else {
+                    entity.isVisible = true;
+                }
             }
 
             if (entity.isMoving && !entity.isAnimationOverride) {
@@ -115,7 +124,9 @@ export default class EntityManager {
             renderStates
               .sort((a, b) => a!.y - b!.y)
               .forEach((eState) => {
-                Drawer.drawSprite(ctx, eState!);
+                if (eState.isVisible) {
+                  Drawer.drawSprite(ctx, eState!);
+                }
               });
         
             ctx.restore();

@@ -26,6 +26,7 @@ export class Entity {
   animator: CharAnimator;
   isInTallGrass = false;
   isAnimationOverride = false;
+  flag: string | null = null; // Uso geral para scripts
 
   protected isRunning = false;
   protected moveDir: Direction | null = null;
@@ -42,10 +43,12 @@ export class Entity {
     id: string,
     defaultSpritesheetPath: string,
     runningSpritesheetPath: string = "",
+    flag: string | null = null,
   ) {
     this.id = id;
     this.defaultSpritesheetPath = defaultSpritesheetPath;
     this.runningSpritesheetPath = runningSpritesheetPath;
+    this.flag = flag;
     this.animator = new CharAnimator();
   }
 
@@ -165,6 +168,7 @@ export class Entity {
       width: 16,
       height: 32,
       flip,
+      isVisible: this.isVisible,
     };
   }
 
