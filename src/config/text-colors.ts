@@ -1,7 +1,7 @@
 export enum TextColor {
     RED = "rgb(224, 8, 8)",
     BLUE = "rgb(48, 80, 200)",
-    BLACK = "rgb(96, 96, 96)"
+    BLACK = "rgb(96, 96, 96)",
 }
 
 // map of NPC graphics IDs to dialogue text colors. 

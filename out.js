@@ -1921,31 +1921,34 @@ var Player = class extends Entity {
     __publicField(this, "onStepComplete");
     __publicField(this, "onBump");
     __publicField(this, "input");
+    __publicField(this, "activeEvent", null);
     this.saveManager = saveManager;
     this.input = input;
   }
-  tryInteract(entityManager, scriptRunner, currentMap) {
-    if (this.isMoving) return;
-    if (this.input.isActionJustPressed("A" /* A */)) {
-      let targetX = this.x;
-      let targetY = this.y;
-      if (this.facingDir === "up") targetY -= TILE_SIZE;
-      if (this.facingDir === "down") targetY += TILE_SIZE;
-      if (this.facingDir === "left") targetX -= TILE_SIZE;
-      if (this.facingDir === "right") targetX += TILE_SIZE;
-      const targetEntity = entityManager.getEntityAt(targetX, targetY);
-      if (targetEntity?.scriptId && targetEntity.scriptId !== "0x0") {
-        let gbaDir;
-        if (this.facingDir === "up") gbaDir = "DIR_NORTH";
-        else if (this.facingDir === "down") gbaDir = "DIR_SOUTH";
-        else if (this.facingDir === "left") gbaDir = "DIR_WEST";
-        else if (this.facingDir === "right") gbaDir = "DIR_EAST";
-        this.saveManager.setVariable("VAR_FACING", gbaDir);
-        scriptRunner.executeScript(targetEntity.scriptId, currentMap, targetEntity.id);
-        return true;
-      }
+  tryInteract(entityManager, scriptRunner, mapManager) {
+    const intendedDir = this.input.getDirection();
+    const isTryingToLeave = intendedDir && intendedDir !== this.facingDir;
+    if (this.isMoving || isTryingToLeave) {
+      this.activeEvent = null;
+      return null;
     }
-    return false;
+    ;
+    const targetPos = this.getTargetGridPosition();
+    const currentMap = mapManager.getCurrentPlayerMap();
+    if (!currentMap) {
+      this.activeEvent = null;
+      return null;
+    }
+    ;
+    const isAPressed = this.input.isActionJustPressed("A" /* A */);
+    if (isAPressed) {
+      if (this.tryInteractWithEntity(targetPos.gridX, targetPos.gridY, entityManager, scriptRunner, currentMap)) return this.activeEvent;
+    }
+    if (this.tryInteractWithBgEvent(targetPos.gridX, targetPos.gridY, mapManager, scriptRunner, isAPressed)) {
+      return this.activeEvent;
+    }
+    this.activeEvent = null;
+    return null;
   }
   handlePlayerInputAndMove(worldCluster, entityManager) {
     if (this.isMoving) return;
@@ -1971,6 +1974,62 @@ var Player = class extends Entity {
   continueMove(dt) {
     const isRunning = this.input.isActionHeld("B" /* B */) && this.isMoving;
     super.continueMove(dt, isRunning);
+  }
+  isCorrectFacingDir(requiredDirection) {
+    if (requiredDirection === "BG_EVENT_PLAYER_FACING_ANY") return true;
+    const dirMap = {
+      "BG_EVENT_PLAYER_FACING_UP": "up",
+      "BG_EVENT_PLAYER_FACING_DOWN": "down",
+      "BG_EVENT_PLAYER_FACING_LEFT": "left",
+      "BG_EVENT_PLAYER_FACING_RIGHT": "right"
+    };
+    return this.facingDir === dirMap[requiredDirection];
+  }
+  getTargetGridPosition() {
+    let targetX = this.x;
+    let targetY = this.y;
+    if (this.facingDir === "up") targetY -= TILE_SIZE;
+    if (this.facingDir === "down") targetY += TILE_SIZE;
+    if (this.facingDir === "left") targetX -= TILE_SIZE;
+    if (this.facingDir === "right") targetX += TILE_SIZE;
+    const gridX = Math.round(targetX / TILE_SIZE);
+    const gridY = Math.round(targetY / TILE_SIZE);
+    return { gridX, gridY };
+  }
+  tryInteractWithEntity(targetGridX, targetGridY, entityManager, scriptRunner, currentMap) {
+    const targetEntity = entityManager.getEntityAt(targetGridX * TILE_SIZE, targetGridY * TILE_SIZE);
+    if (targetEntity?.scriptId && targetEntity.scriptId !== "0x0") {
+      let gbaDir = "DIR_SOUTH";
+      if (this.facingDir === "up") gbaDir = "DIR_NORTH";
+      else if (this.facingDir === "down") gbaDir = "DIR_SOUTH";
+      else if (this.facingDir === "left") gbaDir = "DIR_WEST";
+      else if (this.facingDir === "right") gbaDir = "DIR_EAST";
+      this.saveManager.setVariable("VAR_FACING", gbaDir);
+      if (targetEntity.objectEvent) {
+        this.activeEvent = targetEntity.objectEvent;
+        scriptRunner.executeEvent(targetEntity.objectEvent, currentMap);
+      }
+      return true;
+    }
+    return false;
+  }
+  tryInteractWithBgEvent(targetGridX, targetGridY, mapManager, scriptRunner, isAPressed) {
+    const bgEventHit = mapManager.getBgEventAt(targetGridX, targetGridY);
+    if (bgEventHit) {
+      const { event, placedMap } = bgEventHit;
+      let canInteract = this.isCorrectFacingDir(event.player_facing_dir);
+      if (event.type === "sign" && (this.facingDir === "left" || this.facingDir === "right")) {
+        canInteract = false;
+      }
+      if (canInteract) {
+        if (this.activeEvent !== event || isAPressed) {
+          this.activeEvent = event;
+          scriptRunner.executeEvent(event, placedMap);
+        }
+        return true;
+      }
+    }
+    return false;
   }
   finishMove(wasRunning = false) {
     super.finishMove(wasRunning);
@@ -2228,6 +2287,17 @@ var MapManager = class {
     return this.currentWorld.maps.find((pm) => {
       return globalGridX >= pm.x && globalGridX < pm.x + pm.map.width && globalGridY >= pm.y && globalGridY < pm.y + pm.map.height;
     });
+  }
+  getBgEventAt(globalGridX, globalGridY) {
+    const targetMap = this.getMapAtGrid(globalGridX, globalGridY);
+    if (!targetMap || !targetMap.map.definition.bg_events) return void 0;
+    const localX = globalGridX - targetMap.x;
+    const localY = globalGridY - targetMap.y;
+    const bgEvent = targetMap.map.definition.bg_events.find(
+      (event) => event.x === localX && event.y === localY
+    );
+    if (!bgEvent) return void 0;
+    return { event: bgEvent, placedMap: targetMap };
   }
   getCurrentPlayerMap() {
     if (!this.currentWorld) return void 0;
@@ -2590,10 +2660,12 @@ var TransitionManager = class {
 var DialogueManager = class {
   constructor(input) {
     __publicField(this, "uiContainer");
+    __publicField(this, "backgroundElement");
     __publicField(this, "line1Element");
     __publicField(this, "line2Element");
     __publicField(this, "arrowElement");
     __publicField(this, "input");
+    __publicField(this, "dialogueType", "speech");
     __publicField(this, "pages", []);
     __publicField(this, "currentPageIndex", 0);
     __publicField(this, "currentCharIndex", 0);
@@ -2607,12 +2679,14 @@ var DialogueManager = class {
     __publicField(this, "onCompleteCallback", null);
     this.input = input;
     this.uiContainer = document.getElementById("dialogue-ui");
+    this.backgroundElement = document.getElementById("dialogue-box");
     this.line1Element = document.getElementById("line-1");
     this.line2Element = document.getElementById("line-2");
     this.arrowElement = document.getElementById("dialogue-arrow");
   }
-  startDialogue(pages, onComplete) {
+  startDialogue(pages, type, onComplete) {
     if (this.isActive) return;
+    this.setType(type);
     this.pages = pages;
     this.currentPageIndex = 0;
     this.onCompleteCallback = onComplete || null;
@@ -2625,10 +2699,32 @@ var DialogueManager = class {
     this.line1Element.style.color = color;
     this.line2Element.style.color = color;
   }
-  async startDialogueAsync(pages) {
+  async startDialogueAsync(pages, type) {
     return new Promise((resolve) => {
-      this.startDialogue(pages, resolve);
+      this.startDialogue(pages, type, resolve);
     });
+  }
+  abortDialogue() {
+    if (!this.isActive) return;
+    this.isActive = false;
+    this.isTyping = false;
+    this.uiContainer.style.display = "none";
+    this.line1Element.textContent = "";
+    this.line2Element.textContent = "";
+    if (this.onCompleteCallback) {
+      this.onCompleteCallback();
+      this.onCompleteCallback = null;
+    }
+  }
+  setType(type) {
+    this.dialogueType = type;
+    if (type === "speech") {
+      this.backgroundElement.classList.remove("signpost-box");
+      this.backgroundElement.classList.add("speech-box");
+    } else {
+      this.backgroundElement.classList.remove("speech-box");
+      this.backgroundElement.classList.add("signpost-box");
+    }
   }
   typeCurrentPage() {
     this.isTyping = true;
@@ -2649,7 +2745,9 @@ var DialogueManager = class {
     } else {
       this.line1Element.appendChild(this.arrowElement);
     }
-    this.arrowElement.style.display = "block";
+    if (this.currentPageIndex !== this.pages.length - 1) {
+      this.arrowElement.style.display = "block";
+    }
   }
   //   public goToNextPage(actionPressed: boolean) {
   //     if (!this.isActive || !actionPressed) return;
@@ -2724,11 +2822,12 @@ var NPC_TEXT_COLORS = {
 
 // src/npc.ts
 var NPC = class extends Entity {
-  constructor(defaultSpritesheetPath, graphicsId, scriptId, id, movementType, mapName, movementRangeX = 0, movementRangeY = 0, flag = null) {
-    super(id, defaultSpritesheetPath, void 0, flag);
+  constructor(defaultSpritesheetPath, objectEvent, mapName) {
+    super(objectEvent.local_id, defaultSpritesheetPath, void 0, objectEvent.flag);
     __publicField(this, "scriptId");
     __publicField(this, "graphicsId");
     __publicField(this, "mapName");
+    __publicField(this, "objectEvent", null);
     __publicField(this, "movementType");
     __publicField(this, "movementRangeX");
     __publicField(this, "movementRangeY");
@@ -2745,12 +2844,13 @@ var NPC = class extends Entity {
     });
     __publicField(this, "actionTimer", 0);
     __publicField(this, "isLocked", false);
-    this.scriptId = scriptId;
-    this.graphicsId = graphicsId;
+    this.scriptId = objectEvent.script;
+    this.graphicsId = objectEvent.graphics_id;
+    this.objectEvent = objectEvent;
     this.mapName = mapName;
-    this.movementRangeX = movementRangeX;
-    this.movementRangeY = movementRangeY;
-    this.setMovementType(movementType);
+    this.movementRangeX = objectEvent.movement_range_x;
+    this.movementRangeY = objectEvent.movement_range_y;
+    this.setMovementType(objectEvent.movement_type);
   }
   spawnAt(gridX, gridY) {
     this.spawnGridX = gridX;
@@ -2886,7 +2986,7 @@ var EntityManager = class {
         const localId = object.local_id;
         if (this.entities.has(localId)) continue;
         const spritePath = this.getSpritePath(object.graphics_id);
-        const npc = new NPC(spritePath, object.graphics_id, object.script, object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y, object.flag);
+        const npc = new NPC(spritePath, object, mapName);
         npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
         loadPromises.push(npc.loadSpritesheets(this.assetLoader));
         this.entities.set(localId, npc);
@@ -2979,6 +3079,7 @@ var ScriptRunner = class {
     __publicField(this, "currentScriptSrc", null);
     __publicField(this, "currentScriptJson", null);
     __publicField(this, "currentPlacedMap", null);
+    __publicField(this, "currentEvent", null);
     __publicField(this, "currentTextSrc", null);
     __publicField(this, "currentTextJson", null);
     __publicField(this, "globalScriptSrc", "output/scripts/global_scripts.json");
@@ -3111,6 +3212,11 @@ var ScriptRunner = class {
         let rawText = this.currentTextJson?.[textId] || this.globalTextJson?.[textId] || `Text not found: ${textId}`;
         const pages = rawText.split("|||");
         const activeEntity = this.activeEntityId ? this.entityManager.getEntityById(this.activeEntityId) : null;
+        let dialogueType = "speech";
+        if (boxType === "MSGBOX_SIGN" || this.currentEvent?.type === "sign") {
+          dialogueType = "signpost";
+          this.dialogueManager.setTextColor("rgb(96, 96, 96)" /* BLACK */);
+        }
         switch (boxType) {
           case "MSGBOX_NPC": {
             await this.scriptCommands.lock();
@@ -3119,13 +3225,14 @@ var ScriptRunner = class {
               await this.movementCommands.face_player(activeEntity);
               this.dialogueManager.setTextColor(textColor);
             }
-            await this.dialogueManager.startDialogueAsync(pages);
+            await this.dialogueManager.startDialogueAsync(pages, "speech");
             await this.scriptCommands.release();
             break;
           }
           case "MSGBOX_SIGN":
             await this.scriptCommands.lockall();
-            await this.dialogueManager.startDialogueAsync(pages);
+            this.dialogueManager.setTextColor("rgb(96, 96, 96)" /* BLACK */);
+            await this.dialogueManager.startDialogueAsync(pages, "signpost");
             await this.scriptCommands.releaseall();
             break;
           case "MSGBOX_YESNO":
@@ -3140,7 +3247,7 @@ var ScriptRunner = class {
               this.dialogueManager.setTextColor(textColor);
             }
             ;
-            await this.dialogueManager.startDialogueAsync(pages);
+            await this.dialogueManager.startDialogueAsync(pages, dialogueType);
             break;
         }
       },
@@ -3323,6 +3430,15 @@ var ScriptRunner = class {
       this.activeEntityId = previousEntityId;
     }
   }
+  async executeEvent(event, placedMapContext) {
+    this.currentEvent = event;
+    if (event.type === "object") {
+      await this.executeScript(event.script, placedMapContext, event.local_id);
+    } else if (event.type === "sign") {
+      await this.executeScript(event.script, placedMapContext);
+    }
+    this.currentEvent = null;
+  }
   async stepAndWait(entity, dir) {
     entity.forceMove(dir);
     while (entity.isMoving) {
@@ -3475,7 +3591,11 @@ var Game = class {
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.entityManager = new EntityManager(assetLoader, this.player, this.saveManager);
+    this.entityManager = new EntityManager(
+      assetLoader,
+      this.player,
+      this.saveManager
+    );
     this.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,
@@ -3538,7 +3658,9 @@ var Game = class {
           "\u{1F680} ~ Game ~ start ~ this.mapManager.getCurrentPlayerMap()!.map.definition.object_events:",
           this.mapManager.getCurrentPlayerMap().map.definition.object_events
         );
-        await this.entityManager.syncClusterEntities(this.mapManager.currentWorld);
+        await this.entityManager.syncClusterEntities(
+          this.mapManager.currentWorld
+        );
       }
       this.mapManager.updateNeighborCache();
       const currentMap = this.mapManager.getCurrentPlayerMap();
@@ -3583,36 +3705,32 @@ var Game = class {
   }
   update(delta) {
     this.renderer.updateAnimations(delta);
-    if (this.dialogueManager.isActive) {
-      this.dialogueManager.update(delta);
-      return;
-    }
-    if (this.transitionManager.isLocked) {
-      this.player.continueMove(delta);
-    } else {
-      if (!this.player.isMoving) {
-        if (!this.scriptRunner.isRunning) {
-          const interacted = this.player.tryInteract(
-            this.entityManager,
-            this.scriptRunner,
-            this.mapManager.getCurrentPlayerMap()
-          );
-          if (!interacted && this.mapManager.currentWorld) {
-            this.player.handlePlayerInputAndMove(
-              this.mapManager.currentWorld,
-              this.entityManager
-            );
-          }
-        }
-      } else {
-        this.player.continueMove(delta);
-      }
-    }
+    if (this.processDialogue(delta)) return;
+    this.processPlayerLogic(delta);
     if (this.mapManager.currentWorld) {
       this.entityManager.update(delta, this.mapManager.currentWorld);
     }
     this.transitionManager.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
+  }
+  processDialogue(delta) {
+    if (!this.dialogueManager.isActive) return false;
+    this.dialogueManager.update(delta);
+    return this.dialogueManager.dialogueType === "speech";
+  }
+  processPlayerLogic(delta) {
+    if (this.transitionManager.isLocked || this.player.isMoving) {
+      this.player.continueMove(delta);
+      return;
+    }
+    const interactedEvent = this.player.tryInteract(this.entityManager, this.scriptRunner, this.mapManager);
+    if (!interactedEvent && this.dialogueManager.isActive && this.dialogueManager.dialogueType === "signpost") {
+      this.dialogueManager.abortDialogue();
+    }
+    const isLockedBySpeech = this.dialogueManager.isActive && this.dialogueManager.dialogueType === "speech";
+    if (!isLockedBySpeech && this.mapManager.currentWorld) {
+      this.player.handlePlayerInputAndMove(this.mapManager.currentWorld, this.entityManager);
+    }
   }
   draw() {
     const [playerGridX, playerGridY] = [

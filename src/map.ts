@@ -1,4 +1,4 @@
-import { WorldCluster, PlacedMap } from "../types";
+import { WorldCluster, PlacedMap, BgEvent } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Player } from "./player";
 import { Renderer } from "./renderer";
@@ -23,6 +23,23 @@ export class MapManager {
         globalGridY < pm.y + pm.map.height
       );
     });
+  }
+
+  public getBgEventAt(globalGridX: number, globalGridY: number): { event: BgEvent, placedMap: PlacedMap} | undefined {
+    const targetMap = this.getMapAtGrid(globalGridX, globalGridY);
+
+    if (!targetMap || !targetMap.map.definition.bg_events) return undefined;
+
+    const localX = globalGridX - targetMap.x;
+    const localY = globalGridY - targetMap.y;
+
+    const bgEvent = targetMap.map.definition.bg_events.find(
+      (event) => event.x === localX && event.y === localY,
+    );
+
+    if (!bgEvent) return undefined;
+
+    return { event: bgEvent, placedMap: targetMap };
   }
 
   public getCurrentPlayerMap(): PlacedMap | undefined {

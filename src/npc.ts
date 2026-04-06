@@ -1,4 +1,4 @@
-import { Direction, WorldCluster } from "../types";
+import { Direction, ObjectEvent, WorldCluster } from "../types";
 import { TILE_SIZE } from "./constants";
 import { Entity } from "./entity";
 import EntityManager from "./entity-manager";
@@ -9,6 +9,7 @@ export class NPC extends Entity {
     public scriptId: string;
     public graphicsId: string;
     public mapName: string;
+    public objectEvent: ObjectEvent | null = null;
     private movementType!: NPCMovementType;
     
     public movementRangeX: number;
@@ -28,22 +29,18 @@ export class NPC extends Entity {
 
     constructor(
         defaultSpritesheetPath: string,
-        graphicsId: string,
-        scriptId: string,
-        id: string,
-        movementType: NPCMovementType,
+        objectEvent: ObjectEvent,
         mapName: string,
-        movementRangeX: number = 0,
-        movementRangeY: number = 0,
-        flag: string | null = null
     ) {
-        super(id, defaultSpritesheetPath, undefined, flag);
-        this.scriptId = scriptId;
-        this.graphicsId = graphicsId;
+        //object.local_id, object.movement_type, mapName, object.movement_range_x, object.movement_range_y, object.flag);
+        super(objectEvent.local_id, defaultSpritesheetPath, undefined, objectEvent.flag);
+        this.scriptId = objectEvent.script;
+        this.graphicsId = objectEvent.graphics_id;
+        this.objectEvent = objectEvent;
         this.mapName = mapName;
-        this.movementRangeX = movementRangeX;
-        this.movementRangeY = movementRangeY;
-        this.setMovementType(movementType);
+        this.movementRangeX = objectEvent.movement_range_x;
+        this.movementRangeY = objectEvent.movement_range_y;
+        this.setMovementType(objectEvent.movement_type);
     };
 
     public spawnAt(gridX: number, gridY: number) {

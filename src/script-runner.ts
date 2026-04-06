@@ -1,13 +1,16 @@
 import {
+  BgEvent,
   BoxType,
   Direction,
   GameMap,
   NPCMovementType,
+  ObjectEvent,
   PlacedMap,
 } from "../types";
 import { AssetLoader } from "./asset-loader";
+import { TextColor } from "./config/text-colors";
 import { RUN_SPEED, TILE_SIZE, WALK_SPEED } from "./constants";
-import { DialogueManager } from "./dialogue-manager";
+import { DialogueManager, DialogueType } from "./dialogue-manager";
 import { EffectManager } from "./effects";
 import { Entity } from "./entity";
 import EntityManager from "./entity-manager";
@@ -70,6 +73,7 @@ export default class ScriptRunner {
   private currentScriptSrc: string | null = null;
   private currentScriptJson: ScriptJSON | null = null;
   private currentPlacedMap: PlacedMap | null = null;
+  private currentEvent: BgEvent | ObjectEvent | null = null;
 
   private currentTextSrc: string | null = null;
   private currentTextJson: Record<string, string> | null = null;
@@ -245,6 +249,13 @@ export default class ScriptRunner {
         ? this.entityManager.getEntityById(this.activeEntityId)
         : null;
 
+      let dialogueType: DialogueType = "speech";
+
+      if (boxType === "MSGBOX_SIGN" || this.currentEvent?.type === "sign") { 
+        dialogueType = "signpost";
+        this.dialogueManager.setTextColor(TextColor.BLACK);
+      }
+
       switch (boxType) {
         case "MSGBOX_NPC": {
           await this.scriptCommands.lock();
@@ -255,13 +266,14 @@ export default class ScriptRunner {
             this.dialogueManager.setTextColor(textColor);
           }
 
-          await this.dialogueManager.startDialogueAsync(pages);
+          await this.dialogueManager.startDialogueAsync(pages, "speech");
           await this.scriptCommands.release();
           break;
         }
         case "MSGBOX_SIGN":
           await this.scriptCommands.lockall();
-          await this.dialogueManager.startDialogueAsync(pages);
+          this.dialogueManager.setTextColor(TextColor.BLACK);
+          await this.dialogueManager.startDialogueAsync(pages, "signpost");
           await this.scriptCommands.releaseall();
           break;
         case "MSGBOX_YESNO":
@@ -276,7 +288,7 @@ export default class ScriptRunner {
             this.dialogueManager.setTextColor(textColor);
           };
           
-          await this.dialogueManager.startDialogueAsync(pages);
+          await this.dialogueManager.startDialogueAsync(pages, dialogueType);
           break;
       }
     },
@@ -490,6 +502,18 @@ export default class ScriptRunner {
       this.currentPlacedMap = previousPlacedMap;
       this.activeEntityId = previousEntityId;
     }
+  }
+
+  async executeEvent(event: BgEvent | ObjectEvent, placedMapContext: PlacedMap) {
+    this.currentEvent = event;
+    if (event.type === "object") {
+      await this.executeScript(event.script, placedMapContext, event.local_id);
+    } 
+    else if (event.type === "sign") {
+      await this.executeScript(event.script, placedMapContext);
+    }
+
+    this.currentEvent = null;
   }
 
   private async stepAndWait(entity: Entity, dir: Direction) {

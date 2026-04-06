@@ -49,7 +49,11 @@ export class Game {
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.entityManager = new EntityManager(assetLoader, this.player, this.saveManager);
+    this.entityManager = new EntityManager(
+      assetLoader,
+      this.player,
+      this.saveManager,
+    );
     this.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,
@@ -62,7 +66,7 @@ export class Game {
       this.entityManager,
       this.dialogueManager,
       this.effectManager,
-      this.saveManager
+      this.saveManager,
     );
     this.transitionManager = new TransitionManager(
       this.renderer,
@@ -72,7 +76,7 @@ export class Game {
       this.mapManager,
       this.entityManager,
       this.scriptRunner,
-      this.uiManager
+      this.uiManager,
     );
     this.player.onStepComplete = (gridX, gridY) => {
       this.onPlayerStep(gridX, gridY);
@@ -119,7 +123,9 @@ export class Game {
           "🚀 ~ Game ~ start ~ this.mapManager.getCurrentPlayerMap()!.map.definition.object_events:",
           this.mapManager.getCurrentPlayerMap()!.map.definition.object_events,
         );
-        await this.entityManager.syncClusterEntities(this.mapManager.currentWorld);
+        await this.entityManager.syncClusterEntities(
+          this.mapManager.currentWorld,
+        );
       }
 
       this.mapManager.updateNeighborCache();
@@ -173,42 +179,56 @@ export class Game {
   }
 
   private update(delta: number) {
+    // always update global animations
     this.renderer.updateAnimations(delta);
 
-    if (this.dialogueManager.isActive) {
-      this.dialogueManager.update(delta);
-      return;
-    }
+    // if dialogue is active, only update dialogue and skip the rest of the game logic
+    if (this.processDialogue(delta)) return;
 
-    if (this.transitionManager.isLocked) {
-      this.player.continueMove(delta);
-    } else {
-      if (!this.player.isMoving) {
-        if (!this.scriptRunner.isRunning) {
-          const interacted = this.player.tryInteract(
-            this.entityManager,
-            this.scriptRunner,
-            this.mapManager.getCurrentPlayerMap()!,
-          );
+    // updates player movement and checks for step events
+    this.processPlayerLogic(delta);
 
-          if (!interacted && this.mapManager.currentWorld) {
-            this.player.handlePlayerInputAndMove(
-              this.mapManager.currentWorld,
-              this.entityManager,
-            );
-          }
-        }
-      } else {
-        this.player.continueMove(delta);
-      }
-    }
-
+    // updates entities, camera, etc
     if (this.mapManager.currentWorld) {
       this.entityManager.update(delta, this.mapManager.currentWorld);
     }
-
     this.transitionManager.checkMapTransition().catch(console.error);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
+  }
+
+  private processDialogue(delta: number): boolean {
+    if (!this.dialogueManager.isActive) return false;
+
+    this.dialogueManager.update(delta);
+
+    // If dialogue is 'speech', we want to skip the rest of the game logic but still render the dialogue box and effects
+    // If dialogue is 'sign', we want to allow player movement and other game logic to continue while showing the dialogue box
+    return this.dialogueManager.dialogueType === "speech";
+  }
+
+  private processPlayerLogic(delta: number) {
+    // If we're in the middle of a transition or the player is currently moving, 
+    // we want to continue updating the player's position until 
+    // they finish their movement/transition before allowing new input or actions
+    if (this.transitionManager.isLocked || this.player.isMoving) {
+      this.player.continueMove(delta);
+      return;
+    }
+
+    // If the player is not currently moving, we want to check for input and handle interactions
+    const interactedEvent = this.player.tryInteract(this.entityManager, this.scriptRunner, this.mapManager);
+
+    // If the sign is open, but the player is not looking at it anymore, we want to close the dialogue box
+    if (!interactedEvent && this.dialogueManager.isActive && this.dialogueManager.dialogueType === "signpost") {
+      this.dialogueManager.abortDialogue();
+    }
+
+    const isLockedBySpeech = this.dialogueManager.isActive && this.dialogueManager.dialogueType === "speech";
+
+    // Only allow player input and movement if we're not in a transition and not locked by a speech dialogue
+    if (!isLockedBySpeech && this.mapManager.currentWorld) {
+      this.player.handlePlayerInputAndMove(this.mapManager.currentWorld, this.entityManager);
+    }
   }
 
   private draw() {
@@ -297,11 +317,11 @@ export class Game {
       "shadow_medium",
       "./graphics/field_effects/pics/shadow_medium.png",
     );
-    
+
     await assetLoader.preloadSprite(
       "emoticons",
       "./graphics/misc/emoticons.png",
-    )
+    );
 
     await assetLoader.loadJSON("data/region_map/region_map_sections.json");
 

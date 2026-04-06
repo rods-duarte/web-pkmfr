@@ -1,11 +1,15 @@
 import { GameAction, InputHandler } from "./input";
 
+export type DialogueType = "speech" | "signpost";
+
 export class DialogueManager {
   private uiContainer: HTMLElement;
+  private backgroundElement: HTMLElement;
   private line1Element: HTMLElement;
   private line2Element: HTMLElement;
   private arrowElement: HTMLElement;
   private input: InputHandler;
+  public dialogueType: DialogueType = "speech";
 
   private pages: string[] = [];
   private currentPageIndex: number = 0;
@@ -23,14 +27,16 @@ export class DialogueManager {
   constructor(input: InputHandler) {
     this.input = input;
     this.uiContainer = document.getElementById("dialogue-ui")!;
+    this.backgroundElement = document.getElementById("dialogue-box")!;
     this.line1Element = document.getElementById("line-1")!;
     this.line2Element = document.getElementById("line-2")!;
     this.arrowElement = document.getElementById("dialogue-arrow")!;
   }
 
-  public startDialogue(pages: string[], onComplete?: () => void) {
+  public startDialogue(pages: string[], type: DialogueType, onComplete?: () => void) {
     if (this.isActive) return;
 
+    this.setType(type);
     this.pages = pages;
     this.currentPageIndex = 0;
     this.onCompleteCallback = onComplete || null;
@@ -47,10 +53,37 @@ export class DialogueManager {
     this.line2Element.style.color = color;
   }
 
-  public async startDialogueAsync(pages: string[]): Promise<void> {
+  public async startDialogueAsync(pages: string[], type: DialogueType): Promise<void> {
     return new Promise((resolve) => {
-      this.startDialogue(pages, resolve);
+      this.startDialogue(pages, type, resolve);
     })
+  }
+
+  public abortDialogue() {
+    if (!this.isActive) return;
+
+    this.isActive = false;
+    this.isTyping = false;
+    this.uiContainer.style.display = "none";
+    this.line1Element.textContent = "";
+    this.line2Element.textContent = "";
+
+    // Resolve a Promise pendente para o script poder continuar
+    if (this.onCompleteCallback) {
+        this.onCompleteCallback();
+        this.onCompleteCallback = null;
+    }
+  }
+
+  private setType(type: DialogueType) {
+    this.dialogueType = type;
+    if (type === "speech") {
+      this.backgroundElement.classList.remove("signpost-box");
+      this.backgroundElement.classList.add("speech-box");
+    } else {
+      this.backgroundElement.classList.remove("speech-box");
+      this.backgroundElement.classList.add("signpost-box");
+    }
   }
 
   private typeCurrentPage() {
@@ -75,7 +108,9 @@ export class DialogueManager {
         this.line1Element.appendChild(this.arrowElement);
     }
 
-    this.arrowElement.style.display = "block";
+    if (this.currentPageIndex !== this.pages.length - 1) {
+      this.arrowElement.style.display = "block";
+    }
   }
 
 //   public goToNextPage(actionPressed: boolean) {
