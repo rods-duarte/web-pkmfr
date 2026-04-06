@@ -113,6 +113,7 @@ export class Renderer {
         );
         bgContext.drawImage(map.prerenderedCanvas.bg, destX, destY);
         fgContext.drawImage(map.prerenderedCanvas.fg, destX, destY);
+        return;
       }
       this.prerenderMapAsync(map);
 

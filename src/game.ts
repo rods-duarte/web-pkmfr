@@ -168,8 +168,12 @@ export class Game {
   }
 
   private loop(timestamp: number) {
-    const delta = timestamp - this.lastUpdateTime;
+    let delta = timestamp - this.lastUpdateTime;
     this.lastUpdateTime = timestamp;
+
+    if (delta > 32) {
+      delta = 32; // Cap delta to avoid big jumps (e.g. when debugging or if the tab was inactive)
+    }
 
     this.effectManager.update(delta);
     this.update(delta);
@@ -190,6 +194,9 @@ export class Game {
 
     // updates entities, camera, etc
     if (this.mapManager.currentWorld) {
+      const mapW = this.mapManager.currentWorld.width * 16;
+      const mapH = this.mapManager.currentWorld.height * 16;
+      this.camera.setMapSize(mapW, mapH);
       this.entityManager.update(delta, this.mapManager.currentWorld);
     }
     this.transitionManager.checkMapTransition().catch(console.error);

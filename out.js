@@ -603,7 +603,12 @@ var Drawer = class {
     } else {
       definition = map.assets.secondary.metatiles[globalMetatileID - NUM_TILES_IN_PRIMARY];
     }
-    if (!definition) return;
+    if (!definition) {
+      bgCtx.fillStyle = "magenta";
+      bgCtx.fillRect(x, y, 16, 16);
+      console.warn(`Defini\xE7\xE3o de metatile n\xE3o encontrada para ID ${globalMetatileID}`);
+      return;
+    }
     this.drawLayer(bgCtx, map, definition.layers.bottom, x, y);
     if (definition.layerType === 0) {
       this.drawLayer(fgCtx, map, definition.layers.top, x, y);
@@ -640,12 +645,16 @@ var Drawer = class {
     const tilesPerRow = 16;
     if (rawTileId < NUM_TILES_IN_PRIMARY) {
       img = map.assets.primary.coloredTiles[paletteId];
+      if (!img) {
+        console.warn(`Paleta ${paletteId} n\xE3o encontrada para tile ${rawTileId} na primary, usando fallback`);
+        img = map.assets.primary.coloredTiles.find((canvas) => canvas !== void 0);
+      }
       localX = rawTileId % tilesPerRow * 8;
       localY = Math.floor(rawTileId / tilesPerRow) * 8;
     } else {
       img = map.assets.secondary.coloredTiles[paletteId];
       if (!img) {
-        console.log(
+        console.warn(
           `Paleta ${paletteId} n\xE3o encontrada para tile ${rawTileId}, usando fallback`
         );
         img = map.assets.secondary.coloredTiles.find(
@@ -1240,6 +1249,7 @@ var Renderer = class {
         );
         bgContext.drawImage(map.prerenderedCanvas.bg, destX, destY);
         fgContext.drawImage(map.prerenderedCanvas.fg, destX, destY);
+        return;
       }
       this.prerenderMapAsync(map);
       let startTx = 0;
@@ -2612,6 +2622,10 @@ var TransitionManager = class {
     console.log("\u{1F680} ~ TransitionManager ~ setupMapState ~ newCluster:", newCluster);
     this.camera.setMapSize(newCluster.width * TILE_SIZE, newCluster.height * TILE_SIZE);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
+    if (!destPlacedMap.map.prerenderedCanvas) {
+      console.log(`[Transition] Aguardando prerenderiza\xE7\xE3o do mapa ${destPlacedMap.map.definition.id}...`);
+      await this.renderer.prerenderMapAsync(destPlacedMap.map);
+    }
     this.renderer.setWorld(newCluster, 0, this.camera);
     this.mapManager.updateNeighborCache();
     await this.entityManager.syncClusterEntities(newCluster);
@@ -3696,8 +3710,11 @@ var Game = class {
     this.effectManager.spawnStepEffect(behaviorId, pixelX, pixelY);
   }
   loop(timestamp) {
-    const delta = timestamp - this.lastUpdateTime;
+    let delta = timestamp - this.lastUpdateTime;
     this.lastUpdateTime = timestamp;
+    if (delta > 32) {
+      delta = 32;
+    }
     this.effectManager.update(delta);
     this.update(delta);
     this.draw();
@@ -3708,6 +3725,9 @@ var Game = class {
     if (this.processDialogue(delta)) return;
     this.processPlayerLogic(delta);
     if (this.mapManager.currentWorld) {
+      const mapW = this.mapManager.currentWorld.width * 16;
+      const mapH = this.mapManager.currentWorld.height * 16;
+      this.camera.setMapSize(mapW, mapH);
       this.entityManager.update(delta, this.mapManager.currentWorld);
     }
     this.transitionManager.checkMapTransition().catch(console.error);

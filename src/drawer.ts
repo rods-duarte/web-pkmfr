@@ -24,7 +24,12 @@ export class Drawer {
         map.assets.secondary.metatiles[globalMetatileID - NUM_TILES_IN_PRIMARY];
     }
 
-    if (!definition) return;
+    if (!definition) {
+      bgCtx.fillStyle = "magenta";
+      bgCtx.fillRect(x, y, 16, 16);
+      console.warn(`Definição de metatile não encontrada para ID ${globalMetatileID}`);
+      return;
+    }
 
     this.drawLayer(bgCtx, map, definition.layers.bottom, x, y);
 
@@ -97,13 +102,18 @@ export class Drawer {
     if (rawTileId < NUM_TILES_IN_PRIMARY) {
       img = map.assets.primary.coloredTiles[paletteId]!;
 
+      if (!img) {
+        console.warn(`Paleta ${paletteId} não encontrada para tile ${rawTileId} na primary, usando fallback`);
+        img = map.assets.primary.coloredTiles.find((canvas) => canvas !== undefined)!;
+      }
+
       localX = (rawTileId % tilesPerRow) * 8;
       localY = Math.floor(rawTileId / tilesPerRow) * 8;
     } else {
       img = map.assets.secondary.coloredTiles[paletteId]!;
 
       if (!img) {
-        console.log(
+        console.warn(
           `Paleta ${paletteId} não encontrada para tile ${rawTileId}, usando fallback`,
         );
         img = map.assets.secondary.coloredTiles.find(

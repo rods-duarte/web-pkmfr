@@ -360,9 +360,14 @@ export class TransitionManager {
     destPlacedMap: PlacedMap,
   ) {
     console.log("🚀 ~ TransitionManager ~ setupMapState ~ newCluster:", newCluster)
-    // Agora sim! O player já foi movido, a câmera não vai bugar!
+
     this.camera.setMapSize(newCluster.width * TILE_SIZE, newCluster.height * TILE_SIZE);
     this.camera.follow(this.player.x + 8, this.player.y + 8);
+
+    if (!destPlacedMap.map.prerenderedCanvas) {
+      console.log(`[Transition] Aguardando prerenderização do mapa ${destPlacedMap.map.definition.id}...`);
+      await this.renderer.prerenderMapAsync(destPlacedMap.map);
+    } 
 
     this.renderer.setWorld(newCluster, 0, this.camera);
     this.mapManager.updateNeighborCache();
