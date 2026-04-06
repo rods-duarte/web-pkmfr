@@ -37,10 +37,12 @@ export async function extractMapData(mapPath: string): Promise<MapDefinition> {
 
 
     const outputMapPath = `output/layouts/${currentLayoutName}_map.json`;
+    const outputBorderPath = `output/layouts/${currentLayoutName}_border.json`;
 
     if (!fs.existsSync(outputMapPath)) {
         console.log(`Extraindo mapa para ${mapName} usando layout ${currentLayout.name}`);
         extractMap(`./data/layouts/${currentLayoutName}/map.bin`, currentLayout.width, currentLayout.height, outputMapPath);
+        extractMap(`./data/layouts/${currentLayoutName}/border.bin`, 2, 2, outputBorderPath);
     } else {
         console.log(`Mapa para ${mapName} usando layout ${currentLayout.name} já extraído. Pulando...`);
     }
