@@ -1,3 +1,4 @@
+import { AudioManager } from "./audio-manager";
 import { GameAction, InputHandler } from "./input";
 import { UIManager } from "./ui-manager";
 
@@ -15,12 +16,19 @@ export class MenuManager {
     "EXIT",
   ];
 
-  constructor(private inputHandler: InputHandler, private uiManager: UIManager) {
+  constructor(private inputHandler: InputHandler, private uiManager: UIManager, private audioManager: AudioManager) {
     this.uiManager.buildStartMenu(this.options);
   }
 
   public toggle() {
     this.isOpen = !this.isOpen;
+    
+    if (this.isOpen) {
+      this.audioManager.playSound("menu_open");
+    } else {
+      this.audioManager.playSound("cursor_move");
+    }
+
     this.cursorIndex = 0;
     this.uiManager.toggleStartMenu(this.isOpen);
     this.uiManager.updateStartMenuCursor(this.cursorIndex);
@@ -56,6 +64,7 @@ export class MenuManager {
     }
 
     if (moved) {
+        this.audioManager.playSound("cursor_move");
         this.uiManager.updateStartMenuCursor(this.cursorIndex);
     }
   }
@@ -64,6 +73,7 @@ export class MenuManager {
     const selected = this.options[this.cursorIndex];
     console.log(`[MenuManager] Selected option: ${selected}`);
 
+    this.audioManager.playSound("cursor_move");
     if (selected === "EXIT") {
         this.close();
     }

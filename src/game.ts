@@ -26,6 +26,7 @@ import ScriptRunner from "./script-runner";
 import { UIManager } from "./ui-manager";
 import { SaveManager } from "./save-manager";
 import { MenuManager } from "./menu-manager";
+import { AudioManager } from "./audio-manager";
 
 export class Game {
   private renderer: Renderer;
@@ -35,6 +36,7 @@ export class Game {
   private mapManager: MapManager;
   private uiManager: UIManager;
   private transitionManager: TransitionManager;
+  private audioManager: AudioManager;
   private menuManager: MenuManager;
   private dialogueManager: DialogueManager;
   private entityManager: EntityManager;
@@ -45,13 +47,14 @@ export class Game {
   effectManager = new EffectManager();
 
   constructor() {
+    this.audioManager = new AudioManager();
     this.uiManager = new UIManager();
     this.saveManager = new SaveManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.menuManager = new MenuManager(this.input, this.uiManager);
+    this.menuManager = new MenuManager(this.input, this.uiManager, this.audioManager);
     this.entityManager = new EntityManager(
       assetLoader,
       this.player,
@@ -203,7 +206,7 @@ export class Game {
 
     if (!this.menuManager.isOpen) {
       // if start menu button is pressed, toggle the menu and skip the rest of the update logic
-      if (this.input.isActionJustPressed(GameAction.START)) {
+      if (this.input.isActionJustPressed(GameAction.START) && !this.player.isMoving) {
         this.menuManager.toggle();
         return;
       }
@@ -374,6 +377,12 @@ export class Game {
 
     await Promise.all(doorPreloadPromises);
     console.log("[AssetLoader] Global assets pre-loaded.");
+
+    // Preload sound effects
+    await this.audioManager.preloadAllSFX([
+      { key: "cursor_move", path: "./sound/SE/Tile Game cursor.ogg"},
+      { key: "menu_open", path: "./sound/SE/GUI menu open.ogg"},
+    ])
   }
 
   private async handlePlayerBump(

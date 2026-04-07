@@ -3648,9 +3648,10 @@ var SaveManager = class {
 
 // src/menu-manager.ts
 var MenuManager = class {
-  constructor(inputHandler, uiManager) {
+  constructor(inputHandler, uiManager, audioManager) {
     this.inputHandler = inputHandler;
     this.uiManager = uiManager;
+    this.audioManager = audioManager;
     __publicField(this, "isOpen", false);
     __publicField(this, "cursorIndex", 0);
     __publicField(this, "options", [
@@ -3666,6 +3667,11 @@ var MenuManager = class {
   }
   toggle() {
     this.isOpen = !this.isOpen;
+    if (this.isOpen) {
+      this.audioManager.playSound("menu_open");
+    } else {
+      this.audioManager.playSound("cursor_move");
+    }
     this.cursorIndex = 0;
     this.uiManager.toggleStartMenu(this.isOpen);
     this.uiManager.updateStartMenuCursor(this.cursorIndex);
@@ -3694,15 +3700,67 @@ var MenuManager = class {
       this.close();
     }
     if (moved) {
+      this.audioManager.playSound("cursor_move");
       this.uiManager.updateStartMenuCursor(this.cursorIndex);
     }
   }
   selectCurrentOption() {
     const selected = this.options[this.cursorIndex];
     console.log(`[MenuManager] Selected option: ${selected}`);
+    this.audioManager.playSound("cursor_move");
     if (selected === "EXIT") {
       this.close();
     }
+  }
+};
+
+// src/audio-manager.ts
+var AudioManager = class {
+  constructor() {
+    __publicField(this, "sounds", /* @__PURE__ */ new Map());
+  }
+  loadSound(key, path) {
+    const audio = new Audio(path);
+    audio.preload = "auto";
+    this.sounds.set(key, audio);
+    return audio;
+  }
+  playSound(key, volume = 0.5) {
+    const sound = this.sounds.get(key);
+    if (!sound) {
+      console.warn(`[AudioManager] Could not find the audio ${key}`);
+      return;
+    }
+    const clone = sound.cloneNode();
+    clone.volume = volume;
+    clone.play().catch((err) => {
+      console.error(
+        `[AudioManager] Error while trying to play audio ${key}:`,
+        err
+      );
+    });
+  }
+  async preloadSFX(key, path) {
+    return new Promise((resolve) => {
+      const audio = this.loadSound(key, path);
+      audio.oncanplaythrough = () => {
+        resolve();
+      };
+      audio.onerror = (err) => {
+        console.warn(
+          `[AudioManager] Failed to load audio ${key} at ${path}`,
+          err
+        );
+        resolve();
+      };
+    });
+  }
+  async preloadAllSFX(sfxList) {
+    const promises = sfxList.map((sfx) => this.preloadSFX(sfx.key, sfx.path));
+    await Promise.all(promises);
+    console.log(
+      `[AudioManager] Successfully loaded ${this.sounds.size} sound effects!`
+    );
   }
 };
 
@@ -3716,6 +3774,7 @@ var Game = class {
     __publicField(this, "mapManager");
     __publicField(this, "uiManager");
     __publicField(this, "transitionManager");
+    __publicField(this, "audioManager");
     __publicField(this, "menuManager");
     __publicField(this, "dialogueManager");
     __publicField(this, "entityManager");
@@ -3723,13 +3782,14 @@ var Game = class {
     __publicField(this, "saveManager");
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "effectManager", new EffectManager());
+    this.audioManager = new AudioManager();
     this.uiManager = new UIManager();
     this.saveManager = new SaveManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.menuManager = new MenuManager(this.input, this.uiManager);
+    this.menuManager = new MenuManager(this.input, this.uiManager, this.audioManager);
     this.entityManager = new EntityManager(
       assetLoader,
       this.player,
@@ -3859,7 +3919,7 @@ var Game = class {
       return;
     }
     if (!this.menuManager.isOpen) {
-      if (this.input.isActionJustPressed("START" /* START */)) {
+      if (this.input.isActionJustPressed("START" /* START */) && !this.player.isMoving) {
         this.menuManager.toggle();
         return;
       }
@@ -3992,6 +4052,10 @@ var Game = class {
     }
     await Promise.all(doorPreloadPromises);
     console.log("[AssetLoader] Global assets pre-loaded.");
+    await this.audioManager.preloadAllSFX([
+      { key: "cursor_move", path: "./sound/SE/Tile Game cursor.ogg" },
+      { key: "menu_open", path: "./sound/SE/GUI menu open.ogg" }
+    ]);
   }
   async handlePlayerBump(targetGridX, targetGridY, direction) {
     console.log(
