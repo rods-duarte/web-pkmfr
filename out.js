@@ -3544,9 +3544,29 @@ var UIManager = class {
     __publicField(this, "mapSignpostElement");
     __publicField(this, "mapSignpostTextElement");
     __publicField(this, "mapSignpostTimeout", null);
+    __publicField(this, "startMenuElement", null);
+    __publicField(this, "cursorElements", null);
     __publicField(this, "ANIMATION_DURATION_MS", 200);
     this.mapSignpostElement = document.getElementById("map-signpost");
     this.mapSignpostTextElement = this.mapSignpostElement.querySelector("span");
+    this.startMenuElement = document.getElementById("start-menu");
+  }
+  buildStartMenu(options) {
+    if (!this.startMenuElement) return;
+    this.startMenuElement.innerHTML = "";
+    options.forEach((option) => {
+      const optionElement = document.createElement("div");
+      optionElement.classList.add("start-menu-option");
+      const cursor = document.createElement("span");
+      cursor.textContent = "\u25B6";
+      cursor.classList.add("start-menu-cursor");
+      const text = document.createElement("span");
+      text.textContent = option;
+      optionElement.appendChild(cursor);
+      optionElement.appendChild(text);
+      this.startMenuElement.appendChild(optionElement);
+    });
+    this.cursorElements = this.startMenuElement.querySelectorAll(".start-menu-cursor");
   }
   async showMapSignpost(text) {
     if (this.mapSignpostTimeout) {
@@ -3564,6 +3584,20 @@ var UIManager = class {
       this.mapSignpostElement.classList.add("hidden");
       this.mapSignpostTimeout = null;
     }, 2500);
+  }
+  toggleStartMenu(isOpen) {
+    if (!this.startMenuElement) return;
+    if (isOpen) {
+      this.startMenuElement.classList.remove("hidden");
+    } else {
+      this.startMenuElement.classList.add("hidden");
+    }
+  }
+  updateStartMenuCursor(positionIndex) {
+    this.cursorElements?.forEach((el) => el.classList.remove("active"));
+    if (this.cursorElements && this.cursorElements[positionIndex]) {
+      this.cursorElements[positionIndex].classList.add("active");
+    }
   }
 };
 
@@ -3612,6 +3646,66 @@ var SaveManager = class {
   }
 };
 
+// src/menu-manager.ts
+var MenuManager = class {
+  constructor(inputHandler, uiManager) {
+    this.inputHandler = inputHandler;
+    this.uiManager = uiManager;
+    __publicField(this, "isOpen", false);
+    __publicField(this, "cursorIndex", 0);
+    __publicField(this, "options", [
+      "POK\xE9DEX",
+      "POK\xE9MON",
+      "BAG",
+      "PLAYER",
+      "SAVE",
+      "OPTION",
+      "EXIT"
+    ]);
+    this.uiManager.buildStartMenu(this.options);
+  }
+  toggle() {
+    this.isOpen = !this.isOpen;
+    this.cursorIndex = 0;
+    this.uiManager.toggleStartMenu(this.isOpen);
+    this.uiManager.updateStartMenuCursor(this.cursorIndex);
+  }
+  close() {
+    this.isOpen = false;
+    this.cursorIndex = 0;
+    this.uiManager.toggleStartMenu(false);
+    this.uiManager.updateStartMenuCursor(this.cursorIndex);
+  }
+  update() {
+    if (!this.isOpen) return;
+    let moved = false;
+    if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
+      this.cursorIndex = (this.cursorIndex + 1) % this.options.length;
+      moved = true;
+    }
+    if (this.inputHandler.isActionJustPressed("UP" /* UP */)) {
+      this.cursorIndex = (this.cursorIndex - 1 + this.options.length) % this.options.length;
+      moved = true;
+    }
+    if (this.inputHandler.isActionJustPressed("A" /* A */)) {
+      this.selectCurrentOption();
+    }
+    if (this.inputHandler.isActionJustPressed("B" /* B */) || this.inputHandler.isActionJustPressed("START" /* START */)) {
+      this.close();
+    }
+    if (moved) {
+      this.uiManager.updateStartMenuCursor(this.cursorIndex);
+    }
+  }
+  selectCurrentOption() {
+    const selected = this.options[this.cursorIndex];
+    console.log(`[MenuManager] Selected option: ${selected}`);
+    if (selected === "EXIT") {
+      this.close();
+    }
+  }
+};
+
 // src/game.ts
 var Game = class {
   constructor() {
@@ -3622,6 +3716,7 @@ var Game = class {
     __publicField(this, "mapManager");
     __publicField(this, "uiManager");
     __publicField(this, "transitionManager");
+    __publicField(this, "menuManager");
     __publicField(this, "dialogueManager");
     __publicField(this, "entityManager");
     __publicField(this, "scriptRunner");
@@ -3634,6 +3729,7 @@ var Game = class {
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
+    this.menuManager = new MenuManager(this.input, this.uiManager);
     this.entityManager = new EntityManager(
       assetLoader,
       this.player,
@@ -3751,7 +3847,26 @@ var Game = class {
   }
   update(delta) {
     this.renderer.updateAnimations(delta);
-    if (this.processDialogue(delta)) return;
+    if (this.dialogueManager.isActive) {
+      if (this.input.isActionJustPressed("START" /* START */)) {
+        if (this.dialogueManager.dialogueType === "signpost") {
+          this.dialogueManager.abortDialogue();
+          this.menuManager.toggle();
+          return;
+        }
+      }
+      this.processDialogue(delta);
+      return;
+    }
+    if (!this.menuManager.isOpen) {
+      if (this.input.isActionJustPressed("START" /* START */)) {
+        this.menuManager.toggle();
+        return;
+      }
+    } else {
+      this.menuManager.update();
+      return;
+    }
     this.processPlayerLogic(delta);
     if (this.mapManager.currentWorld) {
       const mapW = this.mapManager.currentWorld.width * 16;

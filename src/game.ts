@@ -7,7 +7,7 @@ import {
 } from "../types";
 import { assetLoader } from "./asset-loader";
 import { Camera } from "./camera";
-import { InputHandler } from "./input";
+import { GameAction, InputHandler } from "./input";
 import { Player } from "./player";
 import { Renderer } from "./renderer";
 import {
@@ -25,6 +25,7 @@ import EntityManager from "./entity-manager";
 import ScriptRunner from "./script-runner";
 import { UIManager } from "./ui-manager";
 import { SaveManager } from "./save-manager";
+import { MenuManager } from "./menu-manager";
 
 export class Game {
   private renderer: Renderer;
@@ -34,6 +35,7 @@ export class Game {
   private mapManager: MapManager;
   private uiManager: UIManager;
   private transitionManager: TransitionManager;
+  private menuManager: MenuManager;
   private dialogueManager: DialogueManager;
   private entityManager: EntityManager;
   private scriptRunner: ScriptRunner;
@@ -49,6 +51,7 @@ export class Game {
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
+    this.menuManager = new MenuManager(this.input, this.uiManager);
     this.entityManager = new EntityManager(
       assetLoader,
       this.player,
@@ -186,8 +189,28 @@ export class Game {
     // always update global animations
     this.renderer.updateAnimations(delta);
 
-    // if dialogue is active, only update dialogue and skip the rest of the game logic
-    if (this.processDialogue(delta)) return;
+    if (this.dialogueManager.isActive) {
+      if (this.input.isActionJustPressed(GameAction.START)) {
+        if (this.dialogueManager.dialogueType === "signpost") {
+          this.dialogueManager.abortDialogue();
+          this.menuManager.toggle();
+          return;
+        }
+      }
+      this.processDialogue(delta);
+      return;
+    }
+
+    if (!this.menuManager.isOpen) {
+      // if start menu button is pressed, toggle the menu and skip the rest of the update logic
+      if (this.input.isActionJustPressed(GameAction.START)) {
+        this.menuManager.toggle();
+        return;
+      }
+    } else {
+      this.menuManager.update();
+      return; // if menu is open, skip the rest of the game update logic
+    }
 
     // updates player movement and checks for step events
     this.processPlayerLogic(delta);

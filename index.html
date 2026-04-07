@@ -7,7 +7,7 @@
     <style>
       @font-face {
         font-family: "PokemonFireRed";
-        src: url("./fonts/pokemon_fire_red.ttf") format("truetype");
+        src: url("./fonts/pokemon-frlg.ttf") format("truetype");
       }
 
       body {
@@ -71,10 +71,9 @@
         font-family: "PokemonFireRed";
         text-shadow: 1px 0px 0px #d0d0c8, 1px 1px 0px #d0d0c8, 0px 1px 0px #d0d0c8;
         text-align: center;
-        font-size: 10px;
+        font-size: 14px;
         color: rgb(96, 96, 96);
         transform: translateY(-3px);
-        letter-spacing: -1px;
       }
 
       #dialogue-box {
@@ -103,9 +102,8 @@
 
       .dialogue-line {
         font-family: "PokemonFireRed";
-        font-size: 10px;
+        font-size: 13px;
         text-shadow: 1px 0px 0px #d0d0c8, 1px 1px 0px #d0d0c8, 0px 1px 0px #d0d0c8;
-        letter-spacing: -0.6px;
         word-spacing: 4px;
         height: 16px;
         display: flex;
@@ -149,6 +147,42 @@
           background-position: 0 0;
         }
       }
+
+      #start-menu {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 60px;
+        border: 8px solid #0000;
+        border-image: url("./graphics/text_window/no_bg_type1.png") 8 fill stretch;
+        image-rendering: pixelated;
+        display: flex;
+        flex-direction: column;
+
+        font-family: "PokemonFireRed";
+        font-size: 14px;
+        color: rgb(96, 96, 96);
+        text-shadow: 1px 0px 0px #d0d0c8, 1px 1px 0px #d0d0c8, 0px 1px 0px #d0d0c8;
+      }
+
+      .start-menu-option {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+
+      .start-menu-cursor {
+        width: 8px;
+        opacity: 0;
+      }
+
+      .start-menu-cursor.active {
+        opacity: 1;
+      }
+
+      #start-menu.hidden {
+        display: none;
+      }
     </style>
   </head>
   <body>
@@ -163,6 +197,9 @@
           </div>
           <span id="dialogue-arrow"></span>
         </div>
+      </div>
+      <div id="start-menu" class="hidden">
+        <div class="start-menu-option">
       </div>
     </div>
     <script type="module" src="./out.js"></script>

@@ -1,12 +1,13 @@
 import os
 from PIL import Image
 
-ROOT_DIR = "../data/tilesets"
+ROOT_DIR = "../graphics/text_window"
 PREFIX="no_bg_"
 
 TARGET_COLOR_BLACK = (0, 0, 0, 255) # RGBA for pure black
 TARGET_COLOR_RED = (255, 0, 0, 255) # RGBA for pure red
-TARGET_COLOR_YELLOW = (248, 248, 0, 255) # RGBA for pure red
+TARGET_COLOR_YELLOW = (248, 248, 0, 255) 
+TARGET_COLOR_GREEN = (115, 205, 164, 255) 
 TOLERENCE = 0
 
 # Criei essa funcao pra remover as cores de fundo que encontrei nos sprites de animacao das tiles
@@ -29,6 +30,10 @@ def remove_background(image_path, output_path):
             elif (abs(item[0] - TARGET_COLOR_YELLOW[0]) <= TOLERENCE and
                abs(item[1] - TARGET_COLOR_YELLOW[1]) <= TOLERENCE and
                abs(item[2] - TARGET_COLOR_YELLOW[2]) <= TOLERENCE):
+                new_data.append((0, 0, 0, 0))
+            elif (abs(item[0] - TARGET_COLOR_GREEN[0]) <= TOLERENCE and
+               abs(item[1] - TARGET_COLOR_GREEN[1]) <= TOLERENCE and
+               abs(item[2] - TARGET_COLOR_GREEN[2]) <= TOLERENCE):
                 new_data.append((0, 0, 0, 0))
             else:
                 new_data.append(item)
