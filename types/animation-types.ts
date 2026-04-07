@@ -1,3 +1,5 @@
+import { MetatileAnimationConfig } from "../src/config/animations";
+
 export interface EntityState {
   sx: number;
   sy: number;
@@ -13,7 +15,7 @@ export interface EntityState {
 export interface AnimatedTileInstance {
   globalX: number;
   globalY: number;
-  metatileId: number;
+  config: MetatileAnimationConfig;
 }
 
 export interface SourceState {

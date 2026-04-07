@@ -726,382 +726,419 @@ var Drawer = class {
 };
 
 // src/config/animations.ts
-var ANIMATIONS = [
-  {
-    metatileId: 4,
-    tl: [{ sourceId: "STATIC", srcY: 0, srcX: 0 }, { sourceId: "FLOWER_RED", srcY: 0, srcX: 0 }],
-    tr: [{ sourceId: "STATIC", srcY: 0, srcX: 8 }, { sourceId: "FLOWER_RED", srcY: 0, srcX: 8 }],
-    bl: [{ sourceId: "STATIC", srcY: 8, srcX: 0 }, { sourceId: "FLOWER_RED", srcY: 8, srcX: 0 }],
-    br: [{ sourceId: "STATIC", srcY: 0, srcX: 8 }, { sourceId: "FLOWER_RED", srcY: 8, srcX: 8 }]
-  },
-  {
-    metatileId: 264,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
-  },
-  {
-    metatileId: 265,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
-    bl: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 8 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 268,
-    tl: [
-      { sourceId: "LAND_WATER", srcY: 48, srcX: 0, vFlip: true, hFlip: true }
-    ],
-    tr: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
-    bl: [
-      { sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true, hFlip: true }
-    ],
-    br: void 0
-  },
-  {
-    metatileId: 269,
-    tl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
-    tr: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 0, vFlip: true }],
-    bl: void 0,
-    br: void 0
-  },
-  {
-    metatileId: 270,
-    tl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
-    tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0, vFlip: true }],
-    bl: void 0,
-    br: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true }]
-  },
-  {
-    metatileId: 272,
-    tl: [
-      { sourceId: "LAND_WATER", srcY: 0, srcX: 0 },
-      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }
-    ],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
-  },
-  {
-    metatileId: 273,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [
-      { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
-      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
-    ],
-    bl: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 8 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 274,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }, { sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
-  },
-  {
-    metatileId: 275,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
-    bl: [
-      { sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 },
-      { sourceId: "LAND_WATER", srcY: 16, srcX: 8 }
-    ],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
-  },
-  {
-    metatileId: 276,
-    tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
-    tr: void 0,
-    bl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, hFlip: true }],
-    br: void 0
-  },
-  {
-    metatileId: 278,
-    tl: void 0,
-    tr: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0 }],
-    bl: void 0,
-    br: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 280,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "LAND_WATER", srcY: 24, srcX: 0 }],
-    bl: [
-      { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
-      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
-    ],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 281,
-    tl: [{ sourceId: "LAND_WATER", srcY: 24, srcX: 8 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [
-      { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
-      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
-    ]
-  },
-  {
-    metatileId: 282,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }, { sourceId: "LAND_WATER", srcY: 24, srcX: 0 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 283,
-    tl: [
-      { sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 },
-      { sourceId: "LAND_WATER", srcY: 24, srcX: 8 }
-    ],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
-  },
-  {
-    metatileId: 284,
-    tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
-    tr: void 0,
-    bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0, hFlip: true }],
-    br: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }]
-  },
-  {
-    metatileId: 285,
-    tl: void 0,
-    tr: void 0,
-    bl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 0 }],
-    br: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }]
-  },
-  {
-    metatileId: 286,
-    tl: void 0,
-    tr: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true }],
-    bl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }],
-    br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0 }]
-  },
-  {
-    metatileId: 288,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }]
-  },
-  {
-    metatileId: 289,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }]
-  },
-  {
-    metatileId: 291,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 8 }]
-  },
-  {
-    metatileId: 293,
-    tl: [
-      { sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true, hFlip: true }
-    ],
-    tr: void 0,
-    bl: void 0,
-    br: void 0
-  },
-  {
-    metatileId: 294,
-    tl: void 0,
-    tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true }],
-    bl: void 0,
-    br: void 0
-  },
-  {
-    metatileId: 296,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
-  },
-  {
-    metatileId: 297,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "STATIC", srcY: 80, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 0, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }, { sourceId: "STATIC", srcY: 88, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 8, srcX: 8 }]
-  },
-  {
-    metatileId: 298,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 8 }]
-  },
-  {
-    metatileId: 299,
-    tl: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 0 }],
-    tr: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 8 }],
-    bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
-    br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
-  },
-  {
-    metatileId: 300,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
-  },
-  {
-    metatileId: 301,
-    tl: void 0,
-    tr: void 0,
-    bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, hFlip: true }],
-    br: void 0
-  },
-  {
-    metatileId: 302,
-    tl: void 0,
-    tr: void 0,
-    bl: void 0,
-    br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8 }]
-  },
-  {
-    metatileId: 304,
-    tl: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 224, srcX: 8 }],
-    bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
-    br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
-  },
-  {
-    metatileId: 305,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 208, srcX: 0 }],
-    tr: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 8 }],
-    bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
-    br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
-  },
-  {
-    metatileId: 459,
-    tl: [
-      { sourceId: "LAND_WATER", srcY: 0, srcX: 0 },
-      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }
-    ],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: void 0
-  },
-  {
-    metatileId: 460,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [
-      { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
-      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
-    ],
-    bl: void 0,
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 464,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 465,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 466,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [
-      { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
-      { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
-    ],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 467,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: void 0,
-    bl: [
-      { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
-      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
-    ],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 468,
-    tl: void 0,
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [
-      { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
-      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
-    ]
-  },
-  {
-    metatileId: 473,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 474,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 480,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [
-      { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
-      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
-    ],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 481,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
-  },
-  {
-    metatileId: 482,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
-    br: [
-      { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
-      { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
-    ]
-  },
-  {
-    metatileId: 721,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }, { sourceId: "STATIC", srcY: 16, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }]
-  },
-  {
-    metatileId: 722,
-    tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
-    tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }, { sourceId: "STATIC", srcY: 32, srcX: 8 }],
-    bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
-    br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }]
-  }
-];
+var ANIMATIONS = {
+  "data/tilesets/primary/general": [
+    {
+      metatileId: 4,
+      tl: [
+        { sourceId: "STATIC", srcY: 0, srcX: 0 },
+        { sourceId: "FLOWER_RED", srcY: 0, srcX: 0 }
+      ],
+      tr: [
+        { sourceId: "STATIC", srcY: 0, srcX: 8 },
+        { sourceId: "FLOWER_RED", srcY: 0, srcX: 8 }
+      ],
+      bl: [
+        { sourceId: "STATIC", srcY: 8, srcX: 0 },
+        { sourceId: "FLOWER_RED", srcY: 8, srcX: 0 }
+      ],
+      br: [
+        { sourceId: "STATIC", srcY: 0, srcX: 8 },
+        { sourceId: "FLOWER_RED", srcY: 8, srcX: 8 }
+      ]
+    },
+    {
+      metatileId: 264,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
+    },
+    {
+      metatileId: 265,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
+      bl: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 8 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 268,
+      tl: [
+        { sourceId: "LAND_WATER", srcY: 48, srcX: 0, vFlip: true, hFlip: true }
+      ],
+      tr: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
+      bl: [
+        { sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true, hFlip: true }
+      ],
+      br: void 0
+    },
+    {
+      metatileId: 269,
+      tl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
+      tr: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 0, vFlip: true }],
+      bl: void 0,
+      br: void 0
+    },
+    {
+      metatileId: 270,
+      tl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8, vFlip: true }],
+      tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0, vFlip: true }],
+      bl: void 0,
+      br: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true }]
+    },
+    {
+      metatileId: 272,
+      tl: [
+        { sourceId: "LAND_WATER", srcY: 0, srcX: 0 },
+        { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }
+      ],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 0 }]
+    },
+    {
+      metatileId: 273,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [
+        { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
+        { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
+      ],
+      bl: [{ sourceId: "LAND_WATER", srcY: 16, srcX: 8 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 274,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+      br: [
+        { sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 },
+        { sourceId: "LAND_WATER", srcY: 16, srcX: 0 }
+      ]
+    },
+    {
+      metatileId: 275,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+      bl: [
+        { sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 },
+        { sourceId: "LAND_WATER", srcY: 16, srcX: 8 }
+      ],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+    },
+    {
+      metatileId: 276,
+      tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
+      tr: void 0,
+      bl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, hFlip: true }],
+      br: void 0
+    },
+    {
+      metatileId: 278,
+      tl: void 0,
+      tr: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0 }],
+      bl: void 0,
+      br: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 280,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "LAND_WATER", srcY: 24, srcX: 0 }],
+      bl: [
+        { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
+        { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
+      ],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 281,
+      tl: [{ sourceId: "LAND_WATER", srcY: 24, srcX: 8 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [
+        { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
+        { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
+      ]
+    },
+    {
+      metatileId: 282,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+      tr: [
+        { sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 },
+        { sourceId: "LAND_WATER", srcY: 24, srcX: 0 }
+      ],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 283,
+      tl: [
+        { sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 },
+        { sourceId: "LAND_WATER", srcY: 24, srcX: 8 }
+      ],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+    },
+    {
+      metatileId: 284,
+      tl: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 0, hFlip: true }],
+      tr: void 0,
+      bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0, hFlip: true }],
+      br: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }]
+    },
+    {
+      metatileId: 285,
+      tl: void 0,
+      tr: void 0,
+      bl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 0 }],
+      br: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }]
+    },
+    {
+      metatileId: 286,
+      tl: void 0,
+      tr: [{ sourceId: "LAND_WATER", srcY: 40, srcX: 8, vFlip: true }],
+      bl: [{ sourceId: "LAND_WATER", srcY: 32, srcX: 8 }],
+      br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 0 }]
+    },
+    {
+      metatileId: 288,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }]
+    },
+    {
+      metatileId: 289,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }]
+    },
+    {
+      metatileId: 291,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 192, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 200, srcX: 8 }]
+    },
+    {
+      metatileId: 293,
+      tl: [
+        { sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true, hFlip: true }
+      ],
+      tr: void 0,
+      bl: void 0,
+      br: void 0
+    },
+    {
+      metatileId: 294,
+      tl: void 0,
+      tr: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, vFlip: true }],
+      bl: void 0,
+      br: void 0
+    },
+    {
+      metatileId: 296,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+    },
+    {
+      metatileId: 297,
+      tl: [
+        { sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 },
+        { sourceId: "STATIC", srcY: 80, srcX: 0 }
+      ],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 0, srcX: 8 }],
+      bl: [
+        { sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 },
+        { sourceId: "STATIC", srcY: 88, srcX: 0 }
+      ],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 8, srcX: 8 }]
+    },
+    {
+      metatileId: 298,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 160, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 168, srcX: 8 }]
+    },
+    {
+      metatileId: 299,
+      tl: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 0 }],
+      tr: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 8 }],
+      bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
+      br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
+    },
+    {
+      metatileId: 300,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 176, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 184, srcX: 8 }]
+    },
+    {
+      metatileId: 301,
+      tl: void 0,
+      tr: void 0,
+      bl: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8, hFlip: true }],
+      br: void 0
+    },
+    {
+      metatileId: 302,
+      tl: void 0,
+      tr: void 0,
+      bl: void 0,
+      br: [{ sourceId: "LAND_WATER", srcY: 48, srcX: 8 }]
+    },
+    {
+      metatileId: 304,
+      tl: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 224, srcX: 8 }],
+      bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
+      br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
+    },
+    {
+      metatileId: 305,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 208, srcX: 0 }],
+      tr: [{ sourceId: "LAND_WATER", srcY: 0, srcX: 8 }],
+      bl: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 0 }],
+      br: [{ sourceId: "LAND_WATER", srcY: 8, srcX: 8 }]
+    },
+    {
+      metatileId: 459,
+      tl: [
+        { sourceId: "LAND_WATER", srcY: 0, srcX: 0 },
+        { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }
+      ],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: void 0
+    },
+    {
+      metatileId: 460,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [
+        { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
+        { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
+      ],
+      bl: void 0,
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 464,
+      tl: [
+        { sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 },
+        { sourceId: "OCEAN_WATER", srcY: 64, srcX: 0 }
+      ],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 465,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 466,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [
+        { sourceId: "LAND_WATER", srcY: 0, srcX: 8 },
+        { sourceId: "OCEAN_WATER", srcY: 64, srcX: 8 }
+      ],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 467,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: void 0,
+      bl: [
+        { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
+        { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
+      ],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 468,
+      tl: void 0,
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [
+        { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
+        { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
+      ]
+    },
+    {
+      metatileId: 473,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 474,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 480,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [
+        { sourceId: "LAND_WATER", srcY: 8, srcX: 0 },
+        { sourceId: "OCEAN_WATER", srcY: 72, srcX: 0 }
+      ],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 481,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 8 }]
+    },
+    {
+      metatileId: 482,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 }],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 40, srcX: 0 }],
+      br: [
+        { sourceId: "LAND_WATER", srcY: 8, srcX: 8 },
+        { sourceId: "OCEAN_WATER", srcY: 72, srcX: 8 }
+      ]
+    }
+  ],
+  "data/tilesets/secondary/pallet_town": [
+    {
+      metatileId: 721,
+      tl: [
+        { sourceId: "OCEAN_WATER", srcY: 32, srcX: 0 },
+        { sourceId: "STATIC", srcY: 16, srcX: 0 }
+      ],
+      tr: [{ sourceId: "OCEAN_WATER", srcY: 240, srcX: 8 }],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 248, srcX: 8 }]
+    },
+    {
+      metatileId: 722,
+      tl: [{ sourceId: "OCEAN_WATER", srcY: 256, srcX: 0 }],
+      tr: [
+        { sourceId: "OCEAN_WATER", srcY: 32, srcX: 8 },
+        { sourceId: "STATIC", srcY: 32, srcX: 8 }
+      ],
+      bl: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 0 }],
+      br: [{ sourceId: "OCEAN_WATER", srcY: 264, srcX: 8 }]
+    }
+  ]
+};
 var ANIMATION_SOURCES = {
   FLOWER_RED: {
     id: "FLOWER_RED",
@@ -1156,9 +1193,13 @@ var TileAnimator = class {
         interval: srcDef.interval
       });
     }
-    ANIMATIONS.forEach((config) => {
-      this.metatileConfigs.set(config.metatileId, config);
-    });
+    for (const [tilesetPath, configs] of Object.entries(ANIMATIONS)) {
+      const normalizedPath = tilesetPath.replace(/^\.\//, "");
+      configs.forEach((config) => {
+        const uniqueKey = `${normalizedPath}_${config.metatileId}`;
+        this.metatileConfigs.set(uniqueKey, config);
+      });
+    }
   }
   update(delta) {
     this.sources.forEach((source) => {
@@ -1169,8 +1210,12 @@ var TileAnimator = class {
       }
     });
   }
-  getConfig(metatileId) {
-    return this.metatileConfigs.get(metatileId);
+  getConfig(metatileId, primaryPath, secondaryPath) {
+    const isPrimary = metatileId < NUM_TILES_IN_PRIMARY;
+    const rawPath = isPrimary ? primaryPath : secondaryPath;
+    const normalizedPath = rawPath.replace(/^\.\//, "");
+    const uniqueKey = `${normalizedPath}_${metatileId}`;
+    return this.metatileConfigs.get(uniqueKey);
   }
   getFrameImage(sourceId) {
     return this.sources.get(sourceId)?.frames[this.sources.get(sourceId).currentFrameIdx];
@@ -1276,7 +1321,7 @@ var Renderer = class {
           const metatileId = map.layout[my][mx].id;
           const px = destX + mx * 16;
           const py = destY + my * 16;
-          const config = this.tileAnimator.getConfig(metatileId);
+          const config = this.tileAnimator.getConfig(metatileId, map.assets.primary.path, map.assets.secondary.path);
           if (config?.backgroundMetatileId) {
             Drawer.drawMetatile(
               fgContext,
@@ -1310,14 +1355,14 @@ var Renderer = class {
         while (currentY < map.height) {
           for (let mx = 0; mx < map.width; mx++) {
             const metatileId = map.layout[currentY][mx].id;
-            const config = this.tileAnimator.getConfig(metatileId);
+            const config = this.tileAnimator.getConfig(metatileId, map.assets.primary.path, map.assets.secondary.path);
             if (config) {
               const px = destX + mx * 16;
               const py = destY + currentY * 16;
               this.activeAnimations.push({
                 globalX: px,
                 globalY: py,
-                metatileId
+                config
               });
             }
           }
@@ -1476,7 +1521,7 @@ var Renderer = class {
       if (anim.globalX + 16 < camLeft || anim.globalX > camRight || anim.globalY + 16 < camTop || anim.globalY > camBottom) {
         continue;
       }
-      const config = this.tileAnimator.getConfig(anim.metatileId);
+      const config = anim.config;
       if (config) {
         const screenX = Math.floor(anim.globalX - camera.x);
         const screenY = Math.floor(anim.globalY - camera.y);

@@ -1,10 +1,11 @@
 import { AssetLoader } from "./asset-loader";
 import { ANIMATION_SOURCES, ANIMATIONS, MetatileAnimationConfig } from "./config/animations";
 import { SourceState } from "../types";
+import { NUM_TILES_IN_PRIMARY } from "./constants";
 
 export class TileAnimator {
     private sources = new Map<string, SourceState>();
-    private metatileConfigs: Map<number, MetatileAnimationConfig> = new Map();
+    private metatileConfigs: Map<string, MetatileAnimationConfig> = new Map();
 
     constructor() { }
 
@@ -27,9 +28,14 @@ export class TileAnimator {
             });
         }
 
-        ANIMATIONS.forEach(config => {
-            this.metatileConfigs.set(config.metatileId, config);
-        })
+        for (const [tilesetPath, configs] of Object.entries(ANIMATIONS)) {
+            const normalizedPath = tilesetPath.replace(/^\.\//, "");
+
+            configs.forEach(config => {
+                const uniqueKey = `${normalizedPath}_${config.metatileId}`;
+                this.metatileConfigs.set(uniqueKey, config);
+            })
+        }
 
     }
 
@@ -43,8 +49,12 @@ export class TileAnimator {
         })
     }
 
-    public getConfig(metatileId: number): MetatileAnimationConfig | undefined {
-        return this.metatileConfigs.get(metatileId);
+    public getConfig(metatileId: number, primaryPath: string, secondaryPath: string): MetatileAnimationConfig | undefined {
+        const isPrimary = metatileId < NUM_TILES_IN_PRIMARY;
+        const rawPath = isPrimary ? primaryPath : secondaryPath;
+        const normalizedPath = rawPath.replace(/^\.\//, "");
+        const uniqueKey = `${normalizedPath}_${metatileId}`;
+        return this.metatileConfigs.get(uniqueKey);
     }
 
     public getFrameImage(sourceId: string): HTMLImageElement | undefined {

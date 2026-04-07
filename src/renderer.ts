@@ -148,7 +148,7 @@ export class Renderer {
           const px = destX + mx * 16;
           const py = destY + my * 16;
 
-          const config = this.tileAnimator.getConfig(metatileId);
+          const config = this.tileAnimator.getConfig(metatileId, map.assets.primary.path, map.assets.secondary.path);
           if (config?.backgroundMetatileId) {
             Drawer.drawMetatile(
               fgContext,
@@ -188,7 +188,7 @@ export class Renderer {
         while (currentY < map.height) {
           for (let mx = 0; mx < map.width; mx++) {
             const metatileId = map.layout[currentY][mx].id;
-            const config = this.tileAnimator.getConfig(metatileId);
+            const config = this.tileAnimator.getConfig(metatileId, map.assets.primary.path, map.assets.secondary.path);
 
             if (config) {
               const px = destX + mx * 16;
@@ -197,7 +197,7 @@ export class Renderer {
               this.activeAnimations.push({
                 globalX: px,
                 globalY: py,
-                metatileId,
+                config: config,
               });
             }
           }
@@ -414,7 +414,7 @@ export class Renderer {
         continue; // pular animações fora da tela
       }
 
-      const config = this.tileAnimator.getConfig(anim.metatileId);
+      const config = anim.config;
 
       if (config) {
         const screenX = Math.floor(anim.globalX - camera.x);
