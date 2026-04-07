@@ -63,6 +63,7 @@ export default class EntityManager {
                 const npc = new NPC(spritePath, object, mapName);
 
                 npc.spawnAt(object.x + placedMap.x, object.y + placedMap.y);
+                this.updateNPCVisibility(npc);
                 
                 loadPromises.push(npc.loadSpritesheets(this.assetLoader));
                 this.entities.set(localId, npc);
@@ -88,20 +89,22 @@ export default class EntityManager {
         if (this.isFrozen) return;
 
         for (const entity of this.entities.values()) {
-
             if (entity instanceof NPC && !entity.isMoving) {
+                this.updateNPCVisibility(entity);
                 entity.updateBehavior(delta, worldCluster, this);
-
-                if (entity.flag && this.saveManager.getFlag(entity.flag)) {
-                    entity.isVisible = false;
-                } else {
-                    entity.isVisible = true;
-                }
             }
 
             if (entity.isMoving && !entity.isAnimationOverride) {
                 entity.continueMove(delta, false);
             }
+        }
+    }
+
+    private updateNPCVisibility(npc: NPC): void {
+        if (npc.flag && this.saveManager.getFlag(npc.flag)) {
+            npc.isVisible = false;
+        } else {
+            npc.isVisible = true;
         }
     }
 
