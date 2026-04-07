@@ -23,6 +23,7 @@ export function parseJascPal(fileContent: string): Palette {
     const r = parseInt(parts[0], 10);
     const g = parseInt(parts[1], 10);
     const b = parseInt(parts[2], 10);
+
     palette.push(`rgb(${r}, ${g}, ${b})`);
   }
 
@@ -41,45 +42,11 @@ export function createColoredTileset(
   ctx.drawImage(baseImage, 0, 0);
 
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
   const pixelData32 = new Uint32Array(imgData.data.buffer);
 
-  // Encontrar valores únicos de cinza
-  const uniqueGrays = new Set<number>();
-  for (let i = 0; i < pixelData32.length; i++) {
-    const pixel = pixelData32[i];
-    if ((pixel & 0xff000000) === 0) continue; // ignora pixel transparente
-
-    uniqueGrays.add(pixel & 0xff); // pega componente red
-  }
-
-  const sortedGrays = Array.from(uniqueGrays).sort((a, b) => b - a);
-
-  const grayLUT = new Uint8Array(256).fill(0);
-
-  if (sortedGrays.length > 0) {
-    let currentIndex = 0;
-    let previousVal = sortedGrays[0];
-
-    grayLUT[previousVal] = 0;
-
-    for (let i = 1; i < sortedGrays.length; i++) {
-      const currentVal = sortedGrays[i];
-
-      if (Math.abs(currentVal - previousVal) > 8) {
-        currentIndex++;
-      }
-
-      const finalIndex = currentIndex > 15 ? 15 : currentIndex;
-      grayLUT[currentVal] = finalIndex;
-
-      previousVal = currentVal;
-    }
-  }
-
+  // Create Lookup table for palette colors to optimize the color application step
   const paletteLUT = new Uint32Array(16);
-
-  paletteLUT[0] = 0;
+  paletteLUT[0] = 0; // Index 0 is always transparent
 
   for (let i = 1; i < 16; i++) {
     if (i < palette.length) {
@@ -89,25 +56,32 @@ export function createColoredTileset(
     }
   }
 
+  // Iterate over each pixel and apply the palette color based on the grayscale value
   for (let i = 0; i < pixelData32.length; i++) {
     const pixel = pixelData32[i];
 
+    // ignore pixels fully transparent (alpha = 0)
     if ((pixel & 0xff000000) === 0) continue;
 
     const grayVal = pixel & 0xff;
 
-    const paletteIndex = grayLUT[grayVal];
+    // Utilizes gbagfx formula to calculate palette index
+    // grayVal = (15 - paletteIndex) * 17
+    let paletteIndex = 15 - Math.round(grayVal / 17);
+
+    if (paletteIndex < 0) paletteIndex = 0;
+    if (paletteIndex > 15) paletteIndex = 15;
 
     if (paletteIndex === 0) {
-      pixelData32[i] = 0; // Fica Transparente
-    } else if (paletteIndex < palette.length) {
-        pixelData32[i] = paletteLUT[paletteIndex];
+      pixelData32[i] = 0; 
+    } else {
+      pixelData32[i] = paletteLUT[paletteIndex];
     }
   }
+
   ctx.putImageData(imgData, 0, 0);
   return canvas;
 }
-
 export function parseColor(color: string): RBG {
   if (color.startsWith("#")) {
     const hex =

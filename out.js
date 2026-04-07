@@ -30,28 +30,6 @@ function createColoredTileset(baseImage, palette) {
   ctx.drawImage(baseImage, 0, 0);
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const pixelData32 = new Uint32Array(imgData.data.buffer);
-  const uniqueGrays = /* @__PURE__ */ new Set();
-  for (let i = 0; i < pixelData32.length; i++) {
-    const pixel = pixelData32[i];
-    if ((pixel & 4278190080) === 0) continue;
-    uniqueGrays.add(pixel & 255);
-  }
-  const sortedGrays = Array.from(uniqueGrays).sort((a, b) => b - a);
-  const grayLUT = new Uint8Array(256).fill(0);
-  if (sortedGrays.length > 0) {
-    let currentIndex = 0;
-    let previousVal = sortedGrays[0];
-    grayLUT[previousVal] = 0;
-    for (let i = 1; i < sortedGrays.length; i++) {
-      const currentVal = sortedGrays[i];
-      if (Math.abs(currentVal - previousVal) > 8) {
-        currentIndex++;
-      }
-      const finalIndex = currentIndex > 15 ? 15 : currentIndex;
-      grayLUT[currentVal] = finalIndex;
-      previousVal = currentVal;
-    }
-  }
   const paletteLUT = new Uint32Array(16);
   paletteLUT[0] = 0;
   for (let i = 1; i < 16; i++) {
@@ -65,10 +43,12 @@ function createColoredTileset(baseImage, palette) {
     const pixel = pixelData32[i];
     if ((pixel & 4278190080) === 0) continue;
     const grayVal = pixel & 255;
-    const paletteIndex = grayLUT[grayVal];
+    let paletteIndex = 15 - Math.round(grayVal / 17);
+    if (paletteIndex < 0) paletteIndex = 0;
+    if (paletteIndex > 15) paletteIndex = 15;
     if (paletteIndex === 0) {
       pixelData32[i] = 0;
-    } else if (paletteIndex < palette.length) {
+    } else {
       pixelData32[i] = paletteLUT[paletteIndex];
     }
   }
