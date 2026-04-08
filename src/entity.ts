@@ -7,6 +7,7 @@ import {
   WorldCluster,
 } from "../types";
 import { AssetLoader } from "./asset-loader";
+import { AudioManager } from "./audio-manager";
 import { RUN_SPEED, WALK_SPEED, TILE_SIZE } from "./constants";
 import EntityManager from "./entity-manager";
 import { Physics } from "./physics";
@@ -27,6 +28,7 @@ export class Entity {
   isInTallGrass = false;
   isAnimationOverride = false;
   flag: string | null = null; // Uso geral para scripts
+  protected audioManager: AudioManager = AudioManager.getInstance();
 
   protected isRunning = false;
   protected moveDir: Direction | null = null;
@@ -85,7 +87,6 @@ export class Entity {
     if (this.isMoving) return false;
     if (!dir) return false;
 
-    // Vira o personagem
     if (this.facingDir !== dir) {
       this.facingDir = dir;
       this.animator.update(false, this.facingDir, isRunning ? "run" : "walk", 0);
@@ -99,13 +100,12 @@ export class Entity {
     if (dir === "left") nextX -= TILE_SIZE;
     if (dir === "right") nextX += TILE_SIZE;
 
-    // Tenta andar
     if (this.canMoveInWorld(worldCluster, nextX, nextY) && !entityManager.getEntityAt(nextX, nextY)) {
       this.startMove(dir);
-      return true; // Sucesso! Conseguiu dar o passo.
+      return true; 
     }
 
-    return false; // Falha! Bateu em uma parede ou NPC.
+    return false; 
   }
 
   public continueMove(dt: number, isRunning: boolean = false) {
@@ -114,22 +114,31 @@ export class Entity {
     this.isRunning = isRunning;
 
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
+    let step = speed * dt;
+
+    // IMPEDE O OVERSHOOT: Se o passo for passar do tamanho do tile, 
+    // andamos apenas a diferença exata que falta para chegar nele.
+    if (this.moveProgress + step >= TILE_SIZE) {
+      step = TILE_SIZE - this.moveProgress;
+      this.moveProgress = TILE_SIZE; // Crava o progresso no limite
+    } else {
+      this.moveProgress += step;
+    }
 
     switch (this.moveDir) {
       case "up":
-        this.y -= speed;
+        this.y -= step;
         break;
       case "down":
-        this.y += speed;
+        this.y += step;
         break;
       case "left":
-        this.x -= speed;
+        this.x -= step;
         break;
       case "right":
-        this.x += speed;
+        this.x += step;
         break;
     }
-    this.moveProgress += speed;
 
     this.animator.update(
       this.isMoving,
@@ -163,8 +172,8 @@ export class Entity {
       image: spriteSheet,
       sx,
       sy,
-      x: Math.round(this.x),
-      y: Math.round(this.y - 16 - this.z), // ajuste para alinhar os pés do personagem com o chão
+      x: Math.floor(this.x),
+      y: Math.floor(this.y - 16 - this.z),
       width: 16,
       height: 32,
       flip,
@@ -292,6 +301,7 @@ export class Entity {
         }
       };
 
+      this.audioManager.playSFX("player_jump");
       requestAnimationFrame(animate);
     });
   }
@@ -305,11 +315,22 @@ export class Entity {
       this.isMoving = true;
       this.isAnimationOverride = true;
       const startTime = performance.now();
+      let lastTimestamp = startTime; // Guarda o último frame
       let fakeProgress = 0;
 
       const animate = (timestamp: number) => {
         const elapsed = timestamp - startTime;
-        fakeProgress += speed;
+        
+        // Calcula o dt específico desta animação
+        const dt = timestamp - lastTimestamp;
+        lastTimestamp = timestamp;
+
+        fakeProgress += speed * dt;
+
+        if (fakeProgress >= TILE_SIZE) {
+          fakeProgress -= TILE_SIZE;
+          this.animator.onNewTile();
+        }
 
         this.animator.update(true, this.facingDir, animation, fakeProgress);
 
@@ -322,6 +343,7 @@ export class Entity {
           resolve();
         }
       };
+      
       requestAnimationFrame(animate);
     });
   }

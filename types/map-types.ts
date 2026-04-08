@@ -77,7 +77,7 @@ export interface CoordEvent {
 }
 
 export interface BgEvent {
-  type: "sign"; // no futuro pode ter hidden_item, etc
+  type: "sign";
   x: number;
   y: number;
   elevation: number;

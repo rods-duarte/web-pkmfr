@@ -489,8 +489,8 @@ var TILE_SIZE = 16;
 var NUM_TILES_IN_PRIMARY = 640;
 var SCREEN_WIDTH = 240;
 var SCREEN_HEIGHT = 160;
-var WALK_SPEED = 1;
-var RUN_SPEED = 2;
+var WALK_SPEED = TILE_SIZE / 500;
+var RUN_SPEED = WALK_SPEED * 3;
 var MB_TALL_GRASS = 2;
 var MB_EAST_ARROW_WARP = 98;
 var MB_WEST_ARROW_WARP = 99;
@@ -509,6 +509,130 @@ var DOOR_ANIM_MAP = {
   675: { id: "pallet" },
   684: { id: "oaks_lab" }
 };
+
+// src/audio-manager.ts
+var _AudioManager = class _AudioManager {
+  constructor() {
+    __publicField(this, "sounds", /* @__PURE__ */ new Map());
+    __publicField(this, "currentBGM", null);
+    __publicField(this, "currentBGMKey", null);
+    __publicField(this, "bgmVolume", 0.3);
+    __publicField(this, "isFading", false);
+    __publicField(this, "targetBGMKey", null);
+    __publicField(this, "fadeInterval", null);
+  }
+  static getInstance() {
+    if (!_AudioManager._instance) {
+      _AudioManager._instance = new _AudioManager();
+    }
+    return _AudioManager._instance;
+  }
+  loadSound(key, path) {
+    const audio = new Audio(path);
+    audio.preload = "auto";
+    this.sounds.set(key, audio);
+    return audio;
+  }
+  playBGM(key, loop = true) {
+    if (this.currentBGMKey === key && !this.isFading) return;
+    this.stopBGM();
+    if (!key) return;
+    const path = `sound/BGM/${key}.mp3`;
+    this.currentBGM = new Audio(path);
+    this.currentBGM.loop = loop;
+    this.currentBGM.volume = this.bgmVolume;
+    this.currentBGM.play().catch((err) => {
+      console.error(`[AudioManager] Error while trying to play BGM ${key}:`, err);
+    });
+    this.currentBGMKey = key;
+  }
+  stopBGM() {
+    if (this.fadeInterval) {
+      window.clearInterval(this.fadeInterval);
+      this.fadeInterval = null;
+    }
+    this.isFading = false;
+    if (this.currentBGM) {
+      this.currentBGM.pause();
+      this.currentBGM.currentTime = 0;
+      this.currentBGM = null;
+      this.currentBGMKey = null;
+    }
+  }
+  fadeOutBGM(durationMs = 2e3) {
+    return new Promise((resolve) => {
+      if (!this.currentBGM) {
+        resolve();
+        return;
+      }
+      this.isFading = true;
+      if (this.fadeInterval) {
+        window.clearInterval(this.fadeInterval);
+      }
+      const startVolume = this.currentBGM.volume;
+      const steps = 20;
+      const interval = durationMs / steps;
+      const volumeStep = startVolume / steps;
+      this.fadeInterval = setInterval(() => {
+        if (this.currentBGM && this.currentBGM.volume - volumeStep > 0) {
+          this.currentBGM.volume -= volumeStep;
+        } else {
+          this.stopBGM();
+          resolve();
+        }
+      }, interval);
+    });
+  }
+  switchBGM(newKey) {
+    if (this.currentBGMKey === newKey && !this.isFading) return;
+    this.targetBGMKey = newKey;
+    if (this.isFading) return;
+    this.fadeOutBGM().then(() => {
+      if (this.targetBGMKey) {
+        this.playBGM(this.targetBGMKey);
+      }
+    });
+  }
+  playSFX(key, volume = 0.5) {
+    const sound = this.sounds.get(key);
+    if (!sound) {
+      console.warn(`[AudioManager] Could not find the audio ${key}`);
+      return;
+    }
+    const clone = sound.cloneNode();
+    clone.volume = volume;
+    clone.play().catch((err) => {
+      console.error(
+        `[AudioManager] Error while trying to play audio ${key}:`,
+        err
+      );
+    });
+  }
+  async preloadSFX(key, path) {
+    return new Promise((resolve) => {
+      const audio = this.loadSound(key, path);
+      audio.oncanplaythrough = () => {
+        resolve();
+      };
+      audio.onerror = (err) => {
+        console.warn(
+          `[AudioManager] Failed to load audio ${key} at ${path}`,
+          err
+        );
+        resolve();
+      };
+    });
+  }
+  async preloadAllSFX(sfxList) {
+    const promises = sfxList.map((sfx) => this.preloadSFX(sfx.key, sfx.path));
+    await Promise.all(promises);
+    console.log(
+      `[AudioManager] Successfully loaded ${this.sounds.size} sound effects!`
+    );
+  }
+};
+__publicField(_AudioManager, "_instance", null);
+var AudioManager = _AudioManager;
 
 // src/physics.ts
 var Physics = class {
@@ -1685,6 +1809,7 @@ var Entity = class {
     __publicField(this, "isAnimationOverride", false);
     __publicField(this, "flag", null);
     // Uso geral para scripts
+    __publicField(this, "audioManager", AudioManager.getInstance());
     __publicField(this, "isRunning", false);
     __publicField(this, "moveDir", null);
     __publicField(this, "moveProgress", 0);
@@ -1740,21 +1865,27 @@ var Entity = class {
     if (this.isAnimationOverride) return;
     this.isRunning = isRunning;
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
+    let step = speed * dt;
+    if (this.moveProgress + step >= TILE_SIZE) {
+      step = TILE_SIZE - this.moveProgress;
+      this.moveProgress = TILE_SIZE;
+    } else {
+      this.moveProgress += step;
+    }
     switch (this.moveDir) {
       case "up":
-        this.y -= speed;
+        this.y -= step;
         break;
       case "down":
-        this.y += speed;
+        this.y += step;
         break;
       case "left":
-        this.x -= speed;
+        this.x -= step;
         break;
       case "right":
-        this.x += speed;
+        this.x += step;
         break;
     }
-    this.moveProgress += speed;
     this.animator.update(
       this.isMoving,
       this.facingDir,
@@ -1780,9 +1911,8 @@ var Entity = class {
       image: spriteSheet,
       sx,
       sy,
-      x: Math.round(this.x),
-      y: Math.round(this.y - 16 - this.z),
-      // ajuste para alinhar os pés do personagem com o chão
+      x: Math.floor(this.x),
+      y: Math.floor(this.y - 16 - this.z),
       width: 16,
       height: 32,
       flip,
@@ -1878,6 +2008,7 @@ var Entity = class {
           resolve();
         }
       };
+      this.audioManager.playSFX("player_jump");
       requestAnimationFrame(animate);
     });
   }
@@ -1886,10 +2017,17 @@ var Entity = class {
       this.isMoving = true;
       this.isAnimationOverride = true;
       const startTime = performance.now();
+      let lastTimestamp = startTime;
       let fakeProgress = 0;
       const animate = (timestamp) => {
         const elapsed = timestamp - startTime;
-        fakeProgress += speed;
+        const dt = timestamp - lastTimestamp;
+        lastTimestamp = timestamp;
+        fakeProgress += speed * dt;
+        if (fakeProgress >= TILE_SIZE) {
+          fakeProgress -= TILE_SIZE;
+          this.animator.onNewTile();
+        }
         this.animator.update(true, this.facingDir, animation, fakeProgress);
         if (elapsed < duration) {
           requestAnimationFrame(animate);
@@ -1955,6 +2093,10 @@ var Player = class extends Entity {
     __publicField(this, "saveManager");
     __publicField(this, "onStepComplete");
     __publicField(this, "onBump");
+    __publicField(this, "lastBumpedDirection", null);
+    __publicField(this, "lastBumpTime", 0);
+    __publicField(this, "BUMP_COOLDOWN", 500);
+    // ms
     __publicField(this, "input");
     __publicField(this, "activeEvent", null);
     this.saveManager = saveManager;
@@ -1967,19 +2109,30 @@ var Player = class extends Entity {
       this.activeEvent = null;
       return null;
     }
-    ;
     const targetPos = this.getTargetGridPosition();
     const currentMap = mapManager.getCurrentPlayerMap();
     if (!currentMap) {
       this.activeEvent = null;
       return null;
     }
-    ;
     const isAPressed = this.input.isActionJustPressed("A" /* A */);
     if (isAPressed) {
-      if (this.tryInteractWithEntity(targetPos.gridX, targetPos.gridY, entityManager, scriptRunner, currentMap)) return this.activeEvent;
+      if (this.tryInteractWithEntity(
+        targetPos.gridX,
+        targetPos.gridY,
+        entityManager,
+        scriptRunner,
+        currentMap
+      ))
+        return this.activeEvent;
     }
-    if (this.tryInteractWithBgEvent(targetPos.gridX, targetPos.gridY, mapManager, scriptRunner, isAPressed)) {
+    if (this.tryInteractWithBgEvent(
+      targetPos.gridX,
+      targetPos.gridY,
+      mapManager,
+      scriptRunner,
+      isAPressed
+    )) {
       return this.activeEvent;
     }
     this.activeEvent = null;
@@ -1990,20 +2143,36 @@ var Player = class extends Entity {
     const dir = this.input.getDirection();
     if (dir) {
       const isRunning = this.input.isActionHeld("B" /* B */);
-      const hasMoved = this.tryStartMove(dir, isRunning, worldCluster, entityManager);
-      if (!hasMoved) {
-        let nextX = this.x;
-        let nextY = this.y;
-        if (dir === "up") nextY -= TILE_SIZE;
-        if (dir === "down") nextY += TILE_SIZE;
-        if (dir === "left") nextX -= TILE_SIZE;
-        if (dir === "right") nextX += TILE_SIZE;
-        const targetGridX = Math.round(nextX / TILE_SIZE);
-        const targetGridY = Math.round(nextY / TILE_SIZE);
-        if (this.onBump) {
-          this.onBump(targetGridX, targetGridY, dir);
+      const hasMoved = this.tryStartMove(
+        dir,
+        isRunning,
+        worldCluster,
+        entityManager
+      );
+      if (hasMoved) {
+        this.lastBumpedDirection = null;
+      } else {
+        const currentTime = performance.now();
+        if (this.lastBumpedDirection !== dir || currentTime - this.lastBumpTime >= this.BUMP_COOLDOWN) {
+          let nextX = this.x;
+          let nextY = this.y;
+          if (dir === "up") nextY -= TILE_SIZE;
+          if (dir === "down") nextY += TILE_SIZE;
+          if (dir === "left") nextX -= TILE_SIZE;
+          if (dir === "right") nextX += TILE_SIZE;
+          const targetGridX = Math.round(nextX / TILE_SIZE);
+          const targetGridY = Math.round(nextY / TILE_SIZE);
+          this.audioManager.playSFX("player_bump");
+          this.playAnimationInPlace(this.isRunning ? "run" : "walk", this.isRunning ? RUN_SPEED : WALK_SPEED, 500);
+          if (this.onBump) {
+            this.onBump(targetGridX, targetGridY, dir);
+          }
+          this.lastBumpedDirection = dir;
+          this.lastBumpTime = currentTime;
         }
       }
+    } else {
+      this.lastBumpedDirection = null;
     }
   }
   continueMove(dt) {
@@ -2013,10 +2182,10 @@ var Player = class extends Entity {
   isCorrectFacingDir(requiredDirection) {
     if (requiredDirection === "BG_EVENT_PLAYER_FACING_ANY") return true;
     const dirMap = {
-      "BG_EVENT_PLAYER_FACING_UP": "up",
-      "BG_EVENT_PLAYER_FACING_DOWN": "down",
-      "BG_EVENT_PLAYER_FACING_LEFT": "left",
-      "BG_EVENT_PLAYER_FACING_RIGHT": "right"
+      BG_EVENT_PLAYER_FACING_UP: "up",
+      BG_EVENT_PLAYER_FACING_DOWN: "down",
+      BG_EVENT_PLAYER_FACING_LEFT: "left",
+      BG_EVENT_PLAYER_FACING_RIGHT: "right"
     };
     return this.facingDir === dirMap[requiredDirection];
   }
@@ -2032,7 +2201,10 @@ var Player = class extends Entity {
     return { gridX, gridY };
   }
   tryInteractWithEntity(targetGridX, targetGridY, entityManager, scriptRunner, currentMap) {
-    const targetEntity = entityManager.getEntityAt(targetGridX * TILE_SIZE, targetGridY * TILE_SIZE);
+    const targetEntity = entityManager.getEntityAt(
+      targetGridX * TILE_SIZE,
+      targetGridY * TILE_SIZE
+    );
     if (targetEntity?.scriptId && targetEntity.scriptId !== "0x0") {
       let gbaDir = "DIR_SOUTH";
       if (this.facingDir === "up") gbaDir = "DIR_NORTH";
@@ -2423,6 +2595,7 @@ var TransitionManager = class {
     this.uiManager = uiManager;
     __publicField(this, "isTransitioning", false);
     __publicField(this, "isControlLocked", false);
+    __publicField(this, "audioManager", AudioManager.getInstance());
     __publicField(this, "previousRegion", null);
   }
   async startDoorTransition(gridX, gridY, warpEvent, doorInitialConfig) {
@@ -2654,6 +2827,11 @@ var TransitionManager = class {
     this.renderer.setWorld(newCluster, 0, this.camera);
     this.mapManager.updateNeighborCache();
     await this.entityManager.syncClusterEntities(newCluster);
+    if (destPlacedMap.map.definition.music) {
+      this.audioManager.switchBGM(destPlacedMap.map.definition.music);
+    } else {
+      this.audioManager.stopBGM();
+    }
     const mapName = destPlacedMap.map.definition.name;
     if (mapName) {
       await this.setupMapSignpost(destPlacedMap);
@@ -3648,10 +3826,9 @@ var SaveManager = class {
 
 // src/menu-manager.ts
 var MenuManager = class {
-  constructor(inputHandler, uiManager, audioManager) {
+  constructor(inputHandler, uiManager) {
     this.inputHandler = inputHandler;
     this.uiManager = uiManager;
-    this.audioManager = audioManager;
     __publicField(this, "isOpen", false);
     __publicField(this, "cursorIndex", 0);
     __publicField(this, "options", [
@@ -3663,14 +3840,15 @@ var MenuManager = class {
       "OPTION",
       "EXIT"
     ]);
+    __publicField(this, "audioManager", AudioManager.getInstance());
     this.uiManager.buildStartMenu(this.options);
   }
   toggle() {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
-      this.audioManager.playSound("menu_open");
+      this.audioManager.playSFX("menu_open");
     } else {
-      this.audioManager.playSound("cursor_move");
+      this.audioManager.playSFX("cursor_move");
     }
     this.cursorIndex = 0;
     this.uiManager.toggleStartMenu(this.isOpen);
@@ -3700,67 +3878,17 @@ var MenuManager = class {
       this.close();
     }
     if (moved) {
-      this.audioManager.playSound("cursor_move");
+      this.audioManager.playSFX("cursor_move");
       this.uiManager.updateStartMenuCursor(this.cursorIndex);
     }
   }
   selectCurrentOption() {
     const selected = this.options[this.cursorIndex];
     console.log(`[MenuManager] Selected option: ${selected}`);
-    this.audioManager.playSound("cursor_move");
+    this.audioManager.playSFX("cursor_move");
     if (selected === "EXIT") {
       this.close();
     }
-  }
-};
-
-// src/audio-manager.ts
-var AudioManager = class {
-  constructor() {
-    __publicField(this, "sounds", /* @__PURE__ */ new Map());
-  }
-  loadSound(key, path) {
-    const audio = new Audio(path);
-    audio.preload = "auto";
-    this.sounds.set(key, audio);
-    return audio;
-  }
-  playSound(key, volume = 0.5) {
-    const sound = this.sounds.get(key);
-    if (!sound) {
-      console.warn(`[AudioManager] Could not find the audio ${key}`);
-      return;
-    }
-    const clone = sound.cloneNode();
-    clone.volume = volume;
-    clone.play().catch((err) => {
-      console.error(
-        `[AudioManager] Error while trying to play audio ${key}:`,
-        err
-      );
-    });
-  }
-  async preloadSFX(key, path) {
-    return new Promise((resolve) => {
-      const audio = this.loadSound(key, path);
-      audio.oncanplaythrough = () => {
-        resolve();
-      };
-      audio.onerror = (err) => {
-        console.warn(
-          `[AudioManager] Failed to load audio ${key} at ${path}`,
-          err
-        );
-        resolve();
-      };
-    });
-  }
-  async preloadAllSFX(sfxList) {
-    const promises = sfxList.map((sfx) => this.preloadSFX(sfx.key, sfx.path));
-    await Promise.all(promises);
-    console.log(
-      `[AudioManager] Successfully loaded ${this.sounds.size} sound effects!`
-    );
   }
 };
 
@@ -3774,22 +3902,22 @@ var Game = class {
     __publicField(this, "mapManager");
     __publicField(this, "uiManager");
     __publicField(this, "transitionManager");
-    __publicField(this, "audioManager");
     __publicField(this, "menuManager");
     __publicField(this, "dialogueManager");
     __publicField(this, "entityManager");
     __publicField(this, "scriptRunner");
     __publicField(this, "saveManager");
+    __publicField(this, "audioManager");
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "effectManager", new EffectManager());
-    this.audioManager = new AudioManager();
+    this.audioManager = AudioManager.getInstance();
     this.uiManager = new UIManager();
     this.saveManager = new SaveManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.menuManager = new MenuManager(this.input, this.uiManager, this.audioManager);
+    this.menuManager = new MenuManager(this.input, this.uiManager);
     this.entityManager = new EntityManager(
       assetLoader,
       this.player,
@@ -3863,6 +3991,7 @@ var Game = class {
       }
       this.mapManager.updateNeighborCache();
       const currentMap = this.mapManager.getCurrentPlayerMap();
+      this.audioManager.playBGM(currentMap?.map.definition.music || "");
       const mapName = currentMap?.map.definition.name;
       if (mapName) {
         const transitionScript = `${mapName}_OnTransition`;
@@ -3915,8 +4044,8 @@ var Game = class {
           return;
         }
       }
-      this.processDialogue(delta);
-      return;
+      const shouldLockGame = this.processDialogue(delta);
+      if (shouldLockGame) return;
     }
     if (!this.menuManager.isOpen) {
       if (this.input.isActionJustPressed("START" /* START */) && !this.player.isMoving) {
@@ -4054,7 +4183,9 @@ var Game = class {
     console.log("[AssetLoader] Global assets pre-loaded.");
     await this.audioManager.preloadAllSFX([
       { key: "cursor_move", path: "./sound/SE/Tile Game cursor.ogg" },
-      { key: "menu_open", path: "./sound/SE/GUI menu open.ogg" }
+      { key: "menu_open", path: "./sound/SE/GUI menu open.ogg" },
+      { key: "player_jump", path: "./sound/SE/firered_000A.wav" },
+      { key: "player_bump", path: "./sound/SE/Player bump.ogg" }
     ]);
   }
   async handlePlayerBump(targetGridX, targetGridY, direction) {

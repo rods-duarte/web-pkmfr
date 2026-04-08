@@ -16,7 +16,9 @@ export class MenuManager {
     "EXIT",
   ];
 
-  constructor(private inputHandler: InputHandler, private uiManager: UIManager, private audioManager: AudioManager) {
+  private audioManager: AudioManager = AudioManager.getInstance();
+
+  constructor(private inputHandler: InputHandler, private uiManager: UIManager) {
     this.uiManager.buildStartMenu(this.options);
   }
 
@@ -24,9 +26,9 @@ export class MenuManager {
     this.isOpen = !this.isOpen;
     
     if (this.isOpen) {
-      this.audioManager.playSound("menu_open");
+      this.audioManager.playSFX("menu_open");
     } else {
-      this.audioManager.playSound("cursor_move");
+      this.audioManager.playSFX("cursor_move");
     }
 
     this.cursorIndex = 0;
@@ -64,7 +66,7 @@ export class MenuManager {
     }
 
     if (moved) {
-        this.audioManager.playSound("cursor_move");
+        this.audioManager.playSFX("cursor_move");
         this.uiManager.updateStartMenuCursor(this.cursorIndex);
     }
   }
@@ -73,7 +75,7 @@ export class MenuManager {
     const selected = this.options[this.cursorIndex];
     console.log(`[MenuManager] Selected option: ${selected}`);
 
-    this.audioManager.playSound("cursor_move");
+    this.audioManager.playSFX("cursor_move");
     if (selected === "EXIT") {
         this.close();
     }

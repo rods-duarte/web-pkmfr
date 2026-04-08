@@ -36,25 +36,25 @@ export class Game {
   private mapManager: MapManager;
   private uiManager: UIManager;
   private transitionManager: TransitionManager;
-  private audioManager: AudioManager;
   private menuManager: MenuManager;
   private dialogueManager: DialogueManager;
   private entityManager: EntityManager;
   private scriptRunner: ScriptRunner;
   private saveManager: SaveManager;
+  private audioManager: AudioManager;
   private lastUpdateTime = 0;
 
   effectManager = new EffectManager();
 
   constructor() {
-    this.audioManager = new AudioManager();
+    this.audioManager = AudioManager.getInstance();
     this.uiManager = new UIManager();
     this.saveManager = new SaveManager();
     this.input = new InputHandler();
     this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     this.player = new Player(this.input, this.saveManager);
     this.dialogueManager = new DialogueManager(this.input);
-    this.menuManager = new MenuManager(this.input, this.uiManager, this.audioManager);
+    this.menuManager = new MenuManager(this.input, this.uiManager);
     this.entityManager = new EntityManager(
       assetLoader,
       this.player,
@@ -135,8 +135,8 @@ export class Game {
       }
 
       this.mapManager.updateNeighborCache();
-
       const currentMap = this.mapManager.getCurrentPlayerMap();
+      this.audioManager.playBGM(currentMap?.map.definition.music || "");
       const mapName = currentMap?.map.definition.name;
       if (mapName) {
         const transitionScript = `${mapName}_OnTransition`;
@@ -200,8 +200,10 @@ export class Game {
           return;
         }
       }
-      this.processDialogue(delta);
-      return;
+      const shouldLockGame = this.processDialogue(delta);
+
+      if (shouldLockGame) return;
+      
     }
 
     if (!this.menuManager.isOpen) {
@@ -382,6 +384,8 @@ export class Game {
     await this.audioManager.preloadAllSFX([
       { key: "cursor_move", path: "./sound/SE/Tile Game cursor.ogg"},
       { key: "menu_open", path: "./sound/SE/GUI menu open.ogg"},
+      { key: "player_jump", path: "./sound/SE/firered_000A.wav"},
+      { key: "player_bump", path: "./sound/SE/Player bump.ogg"},
     ])
   }
 

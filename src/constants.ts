@@ -9,8 +9,8 @@ export const SCREEN_WIDTH = 240;
 export const SCREEN_HEIGHT = 160;
 
 // Configurações de Física/Movimento
-export const WALK_SPEED = 1; 
-export const RUN_SPEED = 2; 
+export const WALK_SPEED = TILE_SIZE / 500; 
+export const RUN_SPEED = WALK_SPEED * 3; // botei 3x pq acho o original mt lento, ajustar dps 
 
 // Behaviors
 export const MB_NORMAL = 0x00;

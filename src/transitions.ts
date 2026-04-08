@@ -5,6 +5,7 @@ import {
   StairDirection,
   WorldCluster,
 } from "../types";
+import { AudioManager } from "./audio-manager";
 import { Camera } from "./camera";
 import { DOOR_ANIM_MAP, TILE_SIZE } from "./constants";
 import { EffectManager } from "./effects";
@@ -18,6 +19,7 @@ import { UIManager } from "./ui-manager";
 export class TransitionManager {
   private isTransitioning: boolean = false;
   private isControlLocked: boolean = false;
+  private audioManager: AudioManager = AudioManager.getInstance();
   private previousRegion: string | null = null;
 
   constructor(
@@ -373,6 +375,13 @@ export class TransitionManager {
     this.mapManager.updateNeighborCache();
 
     await this.entityManager.syncClusterEntities(newCluster);
+    
+    if (destPlacedMap.map.definition.music) {
+      this.audioManager.switchBGM(destPlacedMap.map.definition.music);
+    } else {
+      this.audioManager.stopBGM();
+    }
+    
 
     const mapName = destPlacedMap.map.definition.name;
     if (mapName) {

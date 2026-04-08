@@ -6,7 +6,7 @@ import {
   WorldCluster,
 } from "../types";
 import { GameAction, InputHandler } from "./input";
-import { TILE_SIZE } from "./constants";
+import { RUN_SPEED, TILE_SIZE, WALK_SPEED } from "./constants";
 import { Entity } from "./entity";
 import EntityManager from "./entity-manager";
 import ScriptRunner from "./script-runner";
@@ -23,6 +23,9 @@ export class Player extends Entity {
     direction: Direction,
   ) => void;
 
+  private lastBumpedDirection: Direction | null = null;
+  private lastBumpTime: number = 0;
+  private readonly BUMP_COOLDOWN = 500; // ms
   private input: InputHandler;
   public activeEvent: BgEvent | ObjectEvent | null = null;
 
@@ -36,14 +39,18 @@ export class Player extends Entity {
     this.input = input;
   }
 
-  public tryInteract(entityManager: EntityManager, scriptRunner: ScriptRunner, mapManager: MapManager): BgEvent | ObjectEvent | null {
+  public tryInteract(
+    entityManager: EntityManager,
+    scriptRunner: ScriptRunner,
+    mapManager: MapManager,
+  ): BgEvent | ObjectEvent | null {
     const intendedDir = this.input.getDirection();
     const isTryingToLeave = intendedDir && intendedDir !== this.facingDir;
 
     if (this.isMoving || isTryingToLeave) {
       this.activeEvent = null;
       return null;
-    };
+    }
 
     const targetPos = this.getTargetGridPosition();
     const currentMap = mapManager.getCurrentPlayerMap();
@@ -51,55 +58,86 @@ export class Player extends Entity {
     if (!currentMap) {
       this.activeEvent = null;
       return null;
-    };
+    }
 
     const isAPressed = this.input.isActionJustPressed(GameAction.A);
 
     if (isAPressed) {
-      if (this.tryInteractWithEntity(targetPos.gridX, targetPos.gridY, entityManager, scriptRunner, currentMap)) return this.activeEvent; 
+      if (
+        this.tryInteractWithEntity(
+          targetPos.gridX,
+          targetPos.gridY,
+          entityManager,
+          scriptRunner,
+          currentMap,
+        )
+      )
+        return this.activeEvent;
     }
 
-    if (this.tryInteractWithBgEvent(targetPos.gridX, targetPos.gridY, mapManager, scriptRunner, isAPressed)) {
+    if (
+      this.tryInteractWithBgEvent(
+        targetPos.gridX,
+        targetPos.gridY,
+        mapManager,
+        scriptRunner,
+        isAPressed,
+      )
+    ) {
       return this.activeEvent;
     }
-    
+
     this.activeEvent = null;
     return null;
   }
 
-  public handlePlayerInputAndMove(worldCluster: WorldCluster, entityManager: EntityManager) {
+  public handlePlayerInputAndMove(
+    worldCluster: WorldCluster,
+    entityManager: EntityManager,
+  ) {
     if (this.isMoving) return;
 
     const dir = this.input.getDirection();
-    
+
     if (dir) {
       const isRunning = this.input.isActionHeld(GameAction.B);
+      const hasMoved = this.tryStartMove(
+        dir,
+        isRunning,
+        worldCluster,
+        entityManager,
+      );
 
-      // A MÁGICA: O Player usa a física herdada da Entity!
-      // Ele já vira pro lado certo lá dentro e tenta andar.
-      const hasMoved = this.tryStartMove(dir, isRunning, worldCluster, entityManager);
+      if (hasMoved) {
+        this.lastBumpedDirection = null;
+      } else {
+        const currentTime = performance.now();
+        if (this.lastBumpedDirection !== dir || currentTime - this.lastBumpTime >= this.BUMP_COOLDOWN) {
+          let nextX = this.x;
+          let nextY = this.y;
 
-      // Se a Entity retornou 'false', significa que o caminho estava bloqueado
-      if (!hasMoved) {
-        // Calcula o bloco da frente apenas para o evento de colisão
-        let nextX = this.x;
-        let nextY = this.y;
+          if (dir === "up") nextY -= TILE_SIZE;
+          if (dir === "down") nextY += TILE_SIZE;
+          if (dir === "left") nextX -= TILE_SIZE;
+          if (dir === "right") nextX += TILE_SIZE;
 
-        if (dir === "up") nextY -= TILE_SIZE;
-        if (dir === "down") nextY += TILE_SIZE;
-        if (dir === "left") nextX -= TILE_SIZE;
-        if (dir === "right") nextX += TILE_SIZE;
+          const targetGridX = Math.round(nextX / TILE_SIZE);
+          const targetGridY = Math.round(nextY / TILE_SIZE);
 
-        const targetGridX = Math.round(nextX / TILE_SIZE);
-        const targetGridY = Math.round(nextY / TILE_SIZE);
+          this.audioManager.playSFX("player_bump");
+          this.playAnimationInPlace(this.isRunning ? "run" : "walk", this.isRunning ? RUN_SPEED : WALK_SPEED, 500);
+          // TODO: animação de batida
+          
+          if (this.onBump) {
+            this.onBump(targetGridX, targetGridY, dir);
+          }
 
-        // TODO: tocar som de batida
-        // TODO: animação de batida
-
-        if (this.onBump) {
-          this.onBump(targetGridX, targetGridY, dir);
+          this.lastBumpedDirection = dir;
+          this.lastBumpTime = currentTime;
         }
       }
+    } else {
+      this.lastBumpedDirection = null;
     }
   }
 
@@ -112,10 +150,10 @@ export class Player extends Entity {
     if (requiredDirection === "BG_EVENT_PLAYER_FACING_ANY") return true;
 
     const dirMap: Record<string, Direction> = {
-      "BG_EVENT_PLAYER_FACING_UP": "up",
-      "BG_EVENT_PLAYER_FACING_DOWN": "down",
-      "BG_EVENT_PLAYER_FACING_LEFT": "left",
-      "BG_EVENT_PLAYER_FACING_RIGHT": "right",
+      BG_EVENT_PLAYER_FACING_UP: "up",
+      BG_EVENT_PLAYER_FACING_DOWN: "down",
+      BG_EVENT_PLAYER_FACING_LEFT: "left",
+      BG_EVENT_PLAYER_FACING_RIGHT: "right",
     };
 
     return this.facingDir === dirMap[requiredDirection];
@@ -136,8 +174,17 @@ export class Player extends Entity {
     return { gridX, gridY };
   }
 
-  private tryInteractWithEntity(targetGridX: number, targetGridY: number, entityManager: EntityManager, scriptRunner: ScriptRunner, currentMap: PlacedMap): boolean {
-    const targetEntity = entityManager.getEntityAt(targetGridX * TILE_SIZE, targetGridY * TILE_SIZE) as NPC | undefined;
+  private tryInteractWithEntity(
+    targetGridX: number,
+    targetGridY: number,
+    entityManager: EntityManager,
+    scriptRunner: ScriptRunner,
+    currentMap: PlacedMap,
+  ): boolean {
+    const targetEntity = entityManager.getEntityAt(
+      targetGridX * TILE_SIZE,
+      targetGridY * TILE_SIZE,
+    ) as NPC | undefined;
 
     if (targetEntity?.scriptId && targetEntity.scriptId !== "0x0") {
       let gbaDir = "DIR_SOUTH";
@@ -158,7 +205,13 @@ export class Player extends Entity {
     return false;
   }
 
-  private tryInteractWithBgEvent(targetGridX: number, targetGridY: number, mapManager: MapManager, scriptRunner: ScriptRunner, isAPressed: boolean): boolean {
+  private tryInteractWithBgEvent(
+    targetGridX: number,
+    targetGridY: number,
+    mapManager: MapManager,
+    scriptRunner: ScriptRunner,
+    isAPressed: boolean,
+  ): boolean {
     const bgEventHit = mapManager.getBgEventAt(targetGridX, targetGridY);
 
     if (bgEventHit) {
@@ -167,8 +220,11 @@ export class Player extends Entity {
       let canInteract = this.isCorrectFacingDir(event.player_facing_dir);
 
       // Don't allow interaction with signs if the player isn't facing the correct direction
-      if (event.type === "sign" && (this.facingDir === "left" || this.facingDir === "right")) {
-        canInteract = false; 
+      if (
+        event.type === "sign" &&
+        (this.facingDir === "left" || this.facingDir === "right")
+      ) {
+        canInteract = false;
       }
 
       if (canInteract) {
