@@ -25,7 +25,7 @@ export class Physics {
     }
 
     static isDoorWarp(behavior: number): boolean {
-        // 0x69 é MB_WARP_DOOR. Se tiver outras portas (caverna, etc), adicione aqui!
+        // 0x69 é MB_WARP_DOOR. Se tiver outras portas (caverna, etc), adicionar aqui
         return behavior === MB_DOOR; 
     }
 

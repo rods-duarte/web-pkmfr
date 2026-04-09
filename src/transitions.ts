@@ -50,6 +50,7 @@ export class TransitionManager {
     const doorPixelX = gridX * TILE_SIZE;
     const doorPixelY = gridY * TILE_SIZE;
 
+    this.audioManager.playSFX(doorConfig.soundEffectKey!);
     this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
     const isDelayDefined =
       doorConfig.totalFrames && doorConfig.durationPerFrameMs;
@@ -118,6 +119,7 @@ export class TransitionManager {
     if (this.isTransitioning || this.isControlLocked) return;
     this.setLocked();
 
+    this.audioManager.playSFX("exit_building");
     await this.renderer.fadeOut(400);
 
     const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
@@ -169,6 +171,7 @@ export class TransitionManager {
     const doorPixelY = spawnGridY * TILE_SIZE;
 
     if (doorConfig) {
+      this.audioManager.playSFX(doorConfig.soundEffectKey!);
       this.effectManager.spawnDoorOpenEffect(
         doorPixelX,
         doorPixelY,
@@ -211,6 +214,7 @@ export class TransitionManager {
     this.setLocked();
 
     try {
+      this.audioManager.playSFX("exit_building");
       await Promise.all([
         this.renderer.fadeOut(400),
         this.player.forceStairMove(stairDir, "entering", 600),

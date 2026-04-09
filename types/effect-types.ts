@@ -9,6 +9,7 @@ export interface VisualEffect {
   frameHeight: number;
   totalFrames: number;
   durationPerFrameMs: number;
+  soundEffectKey: string; // Para efeitos que tocam um som específico (ex: porta abrindo)
   
   yTrajectory?: YTrajectoryStep[]; // Para efeitos que precisam de uma trajetória customizada 
   currentYDrawOffset: number;  // Deslocamento Y atual, calculado a partir da trajetória

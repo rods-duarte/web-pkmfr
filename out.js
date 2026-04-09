@@ -489,7 +489,7 @@ var TILE_SIZE = 16;
 var NUM_TILES_IN_PRIMARY = 640;
 var SCREEN_WIDTH = 240;
 var SCREEN_HEIGHT = 160;
-var WALK_SPEED = TILE_SIZE / 500;
+var WALK_SPEED = TILE_SIZE / 400;
 var RUN_SPEED = WALK_SPEED * 3;
 var MB_TALL_GRASS = 2;
 var MB_EAST_ARROW_WARP = 98;
@@ -2333,7 +2333,8 @@ var EffectManager = class {
       durationPerFrameMs: 100,
       holdLastFrame: true,
       frameOffsetY: 0,
-      layer: "below"
+      layer: "below",
+      soundEffectKey: "door_open"
     });
   }
   spawnEffect(effect) {
@@ -2664,6 +2665,7 @@ var TransitionManager = class {
     this.isControlLocked = true;
     const doorPixelX = gridX * TILE_SIZE;
     const doorPixelY = gridY * TILE_SIZE;
+    this.audioManager.playSFX(doorConfig.soundEffectKey);
     this.effectManager.spawnDoorOpenEffect(doorPixelX, doorPixelY, doorConfig);
     const isDelayDefined = doorConfig.totalFrames && doorConfig.durationPerFrameMs;
     if (!isDelayDefined) {
@@ -2710,6 +2712,7 @@ var TransitionManager = class {
   async startExitTransition(warpEvent) {
     if (this.isTransitioning || this.isControlLocked) return;
     this.setLocked();
+    this.audioManager.playSFX("exit_building");
     await this.renderer.fadeOut(400);
     const { destPlacedMap, newCluster } = await this.mapManager.loadMapData(warpEvent.dest_map);
     if (!destPlacedMap || !newCluster) {
@@ -2745,6 +2748,7 @@ var TransitionManager = class {
     const doorPixelX = spawnGridX * TILE_SIZE;
     const doorPixelY = spawnGridY * TILE_SIZE;
     if (doorConfig) {
+      this.audioManager.playSFX(doorConfig.soundEffectKey);
       this.effectManager.spawnDoorOpenEffect(
         doorPixelX,
         doorPixelY,
@@ -2773,6 +2777,7 @@ var TransitionManager = class {
     if (this.isTransitioning || this.isControlLocked) return;
     this.setLocked();
     try {
+      this.audioManager.playSFX("exit_building");
       await Promise.all([
         this.renderer.fadeOut(400),
         this.player.forceStairMove(stairDir, "entering", 600)
@@ -4240,8 +4245,10 @@ var Game = class {
     await this.audioManager.preloadAllSFX([
       { key: "cursor_move", path: "./sound/SE/Tile Game cursor.ogg" },
       { key: "menu_open", path: "./sound/SE/GUI menu open.ogg" },
-      { key: "player_jump", path: "./sound/SE/firered_000A.wav" },
-      { key: "player_bump", path: "./sound/SE/Player bump.ogg" }
+      { key: "player_jump", path: "./sound/SE/player_jump.wav" },
+      { key: "player_bump", path: "./sound/SE/Player bump.ogg" },
+      { key: "door_open", path: "./sound/SE/door_open.wav" },
+      { key: "exit_building", path: "./sound/SE/exit_building.wav" }
     ]);
   }
   async handlePlayerBump(targetGridX, targetGridY, direction) {

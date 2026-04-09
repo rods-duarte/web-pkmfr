@@ -32,6 +32,7 @@ export class EffectManager {
     holdLastFrame: true,
     frameOffsetY: 0,
     layer: "below",
+    soundEffectKey: "door_open",
   };
 
   public spawnEffect(

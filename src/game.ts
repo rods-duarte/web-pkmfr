@@ -384,8 +384,10 @@ export class Game {
     await this.audioManager.preloadAllSFX([
       { key: "cursor_move", path: "./sound/SE/Tile Game cursor.ogg"},
       { key: "menu_open", path: "./sound/SE/GUI menu open.ogg"},
-      { key: "player_jump", path: "./sound/SE/firered_000A.wav"},
+      { key: "player_jump", path: "./sound/SE/player_jump.wav"},
       { key: "player_bump", path: "./sound/SE/Player bump.ogg"},
+      { key: "door_open", path: "./sound/SE/door_open.wav"},
+      { key: "exit_building", path: "./sound/SE/exit_building.wav"},
     ])
   }
 
