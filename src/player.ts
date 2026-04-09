@@ -13,6 +13,7 @@ import ScriptRunner from "./script-runner";
 import { NPC } from "./npc";
 import { SaveManager } from "./save-manager";
 import { MapManager } from "./map";
+import { Physics } from "./physics";
 
 export class Player extends Entity {
   saveManager: SaveManager;
@@ -94,6 +95,7 @@ export class Player extends Entity {
   public handlePlayerInputAndMove(
     worldCluster: WorldCluster,
     entityManager: EntityManager,
+    mapManager: MapManager,
   ) {
     if (this.isMoving) return;
 
@@ -112,7 +114,10 @@ export class Player extends Entity {
         this.lastBumpedDirection = null;
       } else {
         const currentTime = performance.now();
-        if (this.lastBumpedDirection !== dir || currentTime - this.lastBumpTime >= this.BUMP_COOLDOWN) {
+        if (
+          this.lastBumpedDirection !== dir ||
+          currentTime - this.lastBumpTime >= this.BUMP_COOLDOWN
+        ) {
           let nextX = this.x;
           let nextY = this.y;
 
@@ -124,10 +129,26 @@ export class Player extends Entity {
           const targetGridX = Math.round(nextX / TILE_SIZE);
           const targetGridY = Math.round(nextY / TILE_SIZE);
 
-          this.audioManager.playSFX("player_bump");
-          this.playAnimationInPlace(this.isRunning ? "run" : "walk", this.isRunning ? RUN_SPEED : WALK_SPEED, 500);
+          const isSilentBump = this.shouldCancelBumpEffect(
+            mapManager,
+            Math.round(this.x / TILE_SIZE),
+            Math.round(this.y / TILE_SIZE),
+            targetGridX,
+            targetGridY,
+            dir,
+          );
+
+          if (!isSilentBump) {
+            this.audioManager.playSFX("player_bump");
+            this.playAnimationInPlace(
+              this.isRunning ? "run" : "walk",
+              this.isRunning ? RUN_SPEED : WALK_SPEED,
+              500,
+            );
+          }
+
           // TODO: animação de batida
-          
+
           if (this.onBump) {
             this.onBump(targetGridX, targetGridY, dir);
           }
@@ -235,6 +256,68 @@ export class Player extends Entity {
         return true;
       }
     }
+    return false;
+  }
+
+  private shouldCancelBumpEffect(
+    mapManager: MapManager,
+    currentGridX: number,
+    currentGridY: number,
+    targetGridX: number,
+    targetGridY: number,
+    direction: Direction,
+  ): boolean {
+    const bgEventHit = mapManager.getBgEventAt(targetGridX, targetGridY);
+    if (bgEventHit) {
+      const { event } = bgEventHit;
+      let isInteractingWithEvent = this.isCorrectFacingDir(
+        event.player_facing_dir,
+      );
+
+      if (
+        event.type === "sign" &&
+        (this.facingDir === "left" || this.facingDir === "right")
+      ) {
+        isInteractingWithEvent = false;
+      }
+
+      if (isInteractingWithEvent) {
+        return true;
+      }
+    }
+
+    const currentMap = mapManager.getCurrentPlayerMap();
+    const targetMap = mapManager.getMapAtGrid(targetGridX, targetGridY);
+
+    if (currentMap) {
+      const currentBehaviorId = mapManager.getMetatileBehavior(
+        currentMap,
+        currentGridX,
+        currentGridY,
+      );
+
+      const stairDir = Physics.getStairWarpDirection(currentBehaviorId);
+      if (stairDir) {
+        if (stairDir.includes("right") && direction === "right") return true;
+        if (stairDir.includes("left") && direction === "left") return true;
+      }
+
+      const expectedExitDir = Physics.getArrowWarpDirection(currentBehaviorId);
+      if (expectedExitDir && expectedExitDir === direction) return true;
+    }
+
+    if (targetMap) {
+      const targetBehaviorId = mapManager.getMetatileBehavior(
+        targetMap,
+        targetGridX,
+        targetGridY,
+      );
+
+      if (Physics.isDoorWarp(targetBehaviorId)) {
+        return true;
+      }
+    }
+
     return false;
   }
 

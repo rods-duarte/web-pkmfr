@@ -2138,7 +2138,7 @@ var Player = class extends Entity {
     this.activeEvent = null;
     return null;
   }
-  handlePlayerInputAndMove(worldCluster, entityManager) {
+  handlePlayerInputAndMove(worldCluster, entityManager, mapManager) {
     if (this.isMoving) return;
     const dir = this.input.getDirection();
     if (dir) {
@@ -2162,8 +2162,22 @@ var Player = class extends Entity {
           if (dir === "right") nextX += TILE_SIZE;
           const targetGridX = Math.round(nextX / TILE_SIZE);
           const targetGridY = Math.round(nextY / TILE_SIZE);
-          this.audioManager.playSFX("player_bump");
-          this.playAnimationInPlace(this.isRunning ? "run" : "walk", this.isRunning ? RUN_SPEED : WALK_SPEED, 500);
+          const isSilentBump = this.shouldCancelBumpEffect(
+            mapManager,
+            Math.round(this.x / TILE_SIZE),
+            Math.round(this.y / TILE_SIZE),
+            targetGridX,
+            targetGridY,
+            dir
+          );
+          if (!isSilentBump) {
+            this.audioManager.playSFX("player_bump");
+            this.playAnimationInPlace(
+              this.isRunning ? "run" : "walk",
+              this.isRunning ? RUN_SPEED : WALK_SPEED,
+              500
+            );
+          }
           if (this.onBump) {
             this.onBump(targetGridX, targetGridY, dir);
           }
@@ -2233,6 +2247,48 @@ var Player = class extends Entity {
           this.activeEvent = event;
           scriptRunner.executeEvent(event, placedMap);
         }
+        return true;
+      }
+    }
+    return false;
+  }
+  shouldCancelBumpEffect(mapManager, currentGridX, currentGridY, targetGridX, targetGridY, direction) {
+    const bgEventHit = mapManager.getBgEventAt(targetGridX, targetGridY);
+    if (bgEventHit) {
+      const { event } = bgEventHit;
+      let isInteractingWithEvent = this.isCorrectFacingDir(
+        event.player_facing_dir
+      );
+      if (event.type === "sign" && (this.facingDir === "left" || this.facingDir === "right")) {
+        isInteractingWithEvent = false;
+      }
+      if (isInteractingWithEvent) {
+        return true;
+      }
+    }
+    const currentMap = mapManager.getCurrentPlayerMap();
+    const targetMap = mapManager.getMapAtGrid(targetGridX, targetGridY);
+    if (currentMap) {
+      const currentBehaviorId = mapManager.getMetatileBehavior(
+        currentMap,
+        currentGridX,
+        currentGridY
+      );
+      const stairDir = Physics.getStairWarpDirection(currentBehaviorId);
+      if (stairDir) {
+        if (stairDir.includes("right") && direction === "right") return true;
+        if (stairDir.includes("left") && direction === "left") return true;
+      }
+      const expectedExitDir = Physics.getArrowWarpDirection(currentBehaviorId);
+      if (expectedExitDir && expectedExitDir === direction) return true;
+    }
+    if (targetMap) {
+      const targetBehaviorId = mapManager.getMetatileBehavior(
+        targetMap,
+        targetGridX,
+        targetGridY
+      );
+      if (Physics.isDoorWarp(targetBehaviorId)) {
         return true;
       }
     }
@@ -4082,7 +4138,7 @@ var Game = class {
     }
     const isLockedBySpeech = this.dialogueManager.isActive && this.dialogueManager.dialogueType === "speech";
     if (!isLockedBySpeech && this.mapManager.currentWorld) {
-      this.player.handlePlayerInputAndMove(this.mapManager.currentWorld, this.entityManager);
+      this.player.handlePlayerInputAndMove(this.mapManager.currentWorld, this.entityManager, this.mapManager);
     }
   }
   draw() {

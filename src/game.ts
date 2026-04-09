@@ -262,7 +262,7 @@ export class Game {
 
     // Only allow player input and movement if we're not in a transition and not locked by a speech dialogue
     if (!isLockedBySpeech && this.mapManager.currentWorld) {
-      this.player.handlePlayerInputAndMove(this.mapManager.currentWorld, this.entityManager);
+      this.player.handlePlayerInputAndMove(this.mapManager.currentWorld, this.entityManager, this.mapManager);
     }
   }
 
