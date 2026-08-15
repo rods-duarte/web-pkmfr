@@ -4725,10 +4725,10 @@ var MenuManager = class {
       this.pop();
     }
   }
-  update() {
+  update(delta) {
     if (!this.isOpen) return;
     const activeMenu = this.menuStack[this.menuStack.length - 1];
-    activeMenu.update();
+    activeMenu.update(delta);
   }
 };
 var BagMenu = class {
@@ -4746,6 +4746,10 @@ var BagMenu = class {
     __publicField(this, "SCROLL_UP_THRESHOLD", 2);
     __publicField(this, "SCROLL_DOWN_THRESHOLD", 3);
     __publicField(this, "audioManager", AudioManager.getInstance());
+    __publicField(this, "repeatTimer", 0);
+    __publicField(this, "INITIAL_DELAY", 400);
+    __publicField(this, "REPEAT_RATE", 100);
+    __publicField(this, "lastAction", null);
     this.currentPocket = saveManager.uiState.bag.lastPocket;
     this.currentPocketIndex = POCKET_ORDER.indexOf(this.currentPocket);
     this.cursorIndex = saveManager.uiState.bag.lastIndices[this.currentPocket];
@@ -4760,7 +4764,7 @@ var BagMenu = class {
   close() {
     this.uiManager.toggleBagMenu(false);
   }
-  async update() {
+  async update(delta) {
     if (this.isAnimating) return;
     if (this.inputHandler.isActionJustPressed("B" /* B */)) {
       this.isAnimating = true;
@@ -4771,26 +4775,38 @@ var BagMenu = class {
     }
     const currentItems = this.saveManager.bag[this.currentPocket] || [];
     const maxIndex = currentItems.length;
-    const maxWindowIndex = Math.max(0, currentItems.length + 1 - this.MAX_VISIBLE_ITEMS);
+    const maxWindowIndex = Math.max(
+      0,
+      currentItems.length + 1 - this.MAX_VISIBLE_ITEMS
+    );
     let cursorMoved = false;
     if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
-      if (this.cursorIndex < maxIndex) {
-        this.cursorIndex++;
-        const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
-        if (relativeCursorIndex >= this.SCROLL_DOWN_THRESHOLD && this.windowStartIndex < maxWindowIndex) {
-          this.windowStartIndex++;
-        }
-        cursorMoved = true;
-      }
+      cursorMoved = this.moveCursorDown(currentItems);
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = "DOWN" /* DOWN */;
     } else if (this.inputHandler.isActionJustPressed("UP" /* UP */)) {
-      if (this.cursorIndex > 0) {
-        this.cursorIndex--;
-        const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
-        if (relativeCursorIndex < this.SCROLL_UP_THRESHOLD && this.windowStartIndex > 0) {
-          this.windowStartIndex--;
+      cursorMoved = this.moveCursorUp(currentItems);
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = "UP" /* UP */;
+    } else if (this.inputHandler.isActionJustPressed("LEFT" /* LEFT */)) {
+      await this.switchPocket("left");
+      this.lastAction = null;
+    } else if (this.inputHandler.isActionJustPressed("RIGHT" /* RIGHT */)) {
+      await this.switchPocket("right");
+      this.lastAction = null;
+    } else if (this.lastAction && this.inputHandler.isActionHeld(this.lastAction)) {
+      this.repeatTimer -= delta;
+      if (this.repeatTimer <= 0) {
+        if (this.lastAction === "DOWN" /* DOWN */) {
+          cursorMoved = this.moveCursorDown(currentItems);
         }
-        cursorMoved = true;
+        if (this.lastAction === "UP" /* UP */) {
+          cursorMoved = this.moveCursorUp(currentItems);
+        }
+        this.repeatTimer = this.REPEAT_RATE;
       }
+    } else {
+      this.lastAction = null;
     }
     if (this.inputHandler.isActionJustPressed("A" /* A */)) {
       if (this.cursorIndex === currentItems.length) {
@@ -4801,12 +4817,6 @@ var BagMenu = class {
         return;
       }
     }
-    if (this.inputHandler.isActionJustPressed("LEFT" /* LEFT */)) {
-      await this.switchPocket("left");
-    }
-    if (this.inputHandler.isActionJustPressed("RIGHT" /* RIGHT */)) {
-      await this.switchPocket("right");
-    }
     if (cursorMoved) {
       this.saveManager.uiState.bag.lastIndices[this.currentPocket] = this.cursorIndex;
       this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] = this.windowStartIndex;
@@ -4814,6 +4824,33 @@ var BagMenu = class {
       this.updateItems();
       this.uiManager.playBagWobbleAnimation();
     }
+  }
+  moveCursorDown(currentItems) {
+    const maxIndex = currentItems.length;
+    const maxWindowIndex = Math.max(
+      0,
+      currentItems.length + 1 - this.MAX_VISIBLE_ITEMS
+    );
+    if (this.cursorIndex < maxIndex) {
+      this.cursorIndex++;
+      const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
+      if (relativeCursorIndex >= this.SCROLL_DOWN_THRESHOLD && this.windowStartIndex < maxWindowIndex) {
+        this.windowStartIndex++;
+      }
+      return true;
+    }
+    return false;
+  }
+  moveCursorUp(currentItems) {
+    if (this.cursorIndex > 0) {
+      this.cursorIndex--;
+      const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
+      if (relativeCursorIndex < this.SCROLL_UP_THRESHOLD && this.windowStartIndex > 0) {
+        this.windowStartIndex--;
+      }
+      return true;
+    }
+    return false;
   }
   async switchPocket(direction) {
     if (direction === "left" && this.currentPocketIndex > 0) {
@@ -4829,10 +4866,13 @@ var BagMenu = class {
     this.windowStartIndex = this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] || 0;
     this.cursorIndex = this.saveManager.uiState.bag.lastIndices[this.currentPocket] || 0;
     this.audioManager.playSFX("bag_pocket");
-    await this.uiManager.playSwitchBagPocketAnimation(this.currentPocket, () => {
-      this.updateItems();
-      this.isAnimating = false;
-    });
+    await this.uiManager.playSwitchBagPocketAnimation(
+      this.currentPocket,
+      () => {
+        this.updateItems();
+        this.isAnimating = false;
+      }
+    );
   }
   updateItems() {
     const itemsToDisplay = this.saveManager.bag[this.currentPocket] || [];
@@ -4853,6 +4893,10 @@ var PartyMenu = class {
     __publicField(this, "cursorIndex", 0);
     __publicField(this, "isAnimating", false);
     __publicField(this, "audioManager", AudioManager.getInstance());
+    __publicField(this, "repeatTimer", 0);
+    __publicField(this, "INITIAL_DELAY", 400);
+    __publicField(this, "REPEAT_RATE", 100);
+    __publicField(this, "lastAction", null);
   }
   async open() {
     this.isAnimating = true;
@@ -4863,7 +4907,7 @@ var PartyMenu = class {
   close() {
     this.uiManager.togglePartyMenu(false);
   }
-  async update() {
+  async update(delta) {
     if (this.isAnimating) return;
     let cursorMoved = false;
     if (this.inputHandler.isActionJustPressed("B" /* B */)) {
@@ -4884,29 +4928,51 @@ var PartyMenu = class {
     }
     const party = this.saveManager.pokemonParty;
     if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
-      cursorMoved = true;
-      this.audioManager.playSFX("cursor_move");
-      if (this.cursorIndex < party.length) {
-        this.cursorIndex++;
-      } else {
-        this.cursorIndex = 0;
-      }
+      cursorMoved = this.moveCursorDown();
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = "DOWN" /* DOWN */;
     } else if (this.inputHandler.isActionJustPressed("UP" /* UP */)) {
-      cursorMoved = true;
-      this.audioManager.playSFX("cursor_move");
-      if (this.cursorIndex > 0) {
-        this.cursorIndex--;
-      } else {
-        this.cursorIndex = party.length;
+      cursorMoved = this.moveCursorUp();
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = "UP" /* UP */;
+    } else if (this.lastAction && this.inputHandler.isActionHeld(this.lastAction)) {
+      this.repeatTimer -= delta;
+      if (this.repeatTimer <= 0) {
+        if (this.lastAction === "DOWN" /* DOWN */)
+          cursorMoved = this.moveCursorDown();
+        if (this.lastAction === "UP" /* UP */)
+          cursorMoved = this.moveCursorUp();
+        this.repeatTimer = this.REPEAT_RATE;
       }
+    } else {
+      this.lastAction = null;
     }
     if (cursorMoved) {
+      this.audioManager.playSFX("cursor_move");
       this.updateParty();
     }
   }
   updateParty() {
     const party = this.saveManager.pokemonParty;
     this.uiManager.buildPartyMenu(party, this.cursorIndex);
+  }
+  moveCursorDown() {
+    const party = this.saveManager.pokemonParty;
+    if (this.cursorIndex < party.length) {
+      this.cursorIndex++;
+    } else {
+      this.cursorIndex = 0;
+    }
+    return true;
+  }
+  moveCursorUp() {
+    const party = this.saveManager.pokemonParty;
+    if (this.cursorIndex > 0) {
+      this.cursorIndex--;
+    } else {
+      this.cursorIndex = party.length;
+    }
+    return true;
   }
 };
 var StartMenu = class {
@@ -5151,7 +5217,7 @@ var Game = class _Game {
         return;
       }
     } else {
-      this.menuManager.update();
+      this.menuManager.update(delta);
       return;
     }
     this.processPlayerLogic(delta);

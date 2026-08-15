@@ -29,11 +29,11 @@ export class MenuManager {
     }
   }
 
-  public update() {
+  public update(delta: number) {
     if (!this.isOpen) return;
 
     const activeMenu = this.menuStack[this.menuStack.length - 1];
-    activeMenu.update();
+    activeMenu.update(delta);
   }
 }
 
@@ -48,6 +48,11 @@ export class BagMenu implements IMenuState {
   private readonly SCROLL_DOWN_THRESHOLD = 3;
   private audioManager: AudioManager = AudioManager.getInstance();
 
+  private repeatTimer = 0;
+  private readonly INITIAL_DELAY = 400;
+  private readonly REPEAT_RATE = 100;
+  private lastAction: GameAction | null = null;
+
   constructor(
     private menuManager: MenuManager,
     private inputHandler: InputHandler,
@@ -57,7 +62,8 @@ export class BagMenu implements IMenuState {
     this.currentPocket = saveManager.uiState.bag.lastPocket;
     this.currentPocketIndex = POCKET_ORDER.indexOf(this.currentPocket);
     this.cursorIndex = saveManager.uiState.bag.lastIndices[this.currentPocket];
-    this.windowStartIndex = saveManager.uiState.bag.lastWindowStarts[this.currentPocket];
+    this.windowStartIndex =
+      saveManager.uiState.bag.lastWindowStarts[this.currentPocket];
   }
 
   public async open() {
@@ -71,12 +77,12 @@ export class BagMenu implements IMenuState {
     this.uiManager.toggleBagMenu(false);
   }
 
-  public async update() {
+  public async update(delta: number) {
     if (this.isAnimating) return;
 
     if (this.inputHandler.isActionJustPressed(GameAction.B)) {
       this.isAnimating = true;
-      this.audioManager.playSFX("cursor_move"); 
+      this.audioManager.playSFX("cursor_move");
       await this.uiManager.playBagCloseAnimation();
       this.menuManager.pop();
       return;
@@ -84,60 +90,98 @@ export class BagMenu implements IMenuState {
 
     const currentItems = this.saveManager.bag[this.currentPocket] || [];
 
-    const maxIndex = currentItems.length;
-    const maxWindowIndex = Math.max(0, (currentItems.length + 1) - this.MAX_VISIBLE_ITEMS);
     let cursorMoved = false;
 
     if (this.inputHandler.isActionJustPressed(GameAction.DOWN)) {
-      if (this.cursorIndex < maxIndex) {
-        this.cursorIndex++;
-        
-        const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
-
-        if (relativeCursorIndex >= this.SCROLL_DOWN_THRESHOLD && this.windowStartIndex < maxWindowIndex) {
-          this.windowStartIndex++;
-        }
-
-        cursorMoved = true;
-      }
+      cursorMoved = this.moveCursorDown(currentItems);
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = GameAction.DOWN;
     } else if (this.inputHandler.isActionJustPressed(GameAction.UP)) {
-      if (this.cursorIndex > 0) {
-        this.cursorIndex--;
+      cursorMoved = this.moveCursorUp(currentItems);
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = GameAction.UP;
+    } else if (this.inputHandler.isActionJustPressed(GameAction.LEFT)) {
+      await this.switchPocket("left");
+      this.lastAction = null;
+    } else if (this.inputHandler.isActionJustPressed(GameAction.RIGHT)) {
+      await this.switchPocket("right");
+      this.lastAction = null;
+    } else if (
+      this.lastAction &&
+      this.inputHandler.isActionHeld(this.lastAction)
+    ) {
+      this.repeatTimer -= delta;
 
-        const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
-        
-        if (relativeCursorIndex < this.SCROLL_UP_THRESHOLD && this.windowStartIndex > 0) {
-          this.windowStartIndex--;
+      if (this.repeatTimer <= 0) {
+        if (this.lastAction === GameAction.DOWN) {
+          cursorMoved = this.moveCursorDown(currentItems);
         }
-        cursorMoved = true;
+        if (this.lastAction === GameAction.UP) {
+          cursorMoved = this.moveCursorUp(currentItems);
+        }
+        this.repeatTimer = this.REPEAT_RATE;
       }
+    } else {
+      this.lastAction = null;
     }
 
     if (this.inputHandler.isActionJustPressed(GameAction.A)) {
-       if (this.cursorIndex === currentItems.length) {
+      if (this.cursorIndex === currentItems.length) {
         this.isAnimating = true;
-        this.audioManager.playSFX("cursor_move"); 
+        this.audioManager.playSFX("cursor_move");
         await this.uiManager.playBagCloseAnimation();
         this.menuManager.pop(); // "Exit" option
         return;
-       }
-    }
-    
-    if (this.inputHandler.isActionJustPressed(GameAction.LEFT)) {
-      await this.switchPocket("left");
-    }
-
-    if (this.inputHandler.isActionJustPressed(GameAction.RIGHT)) {
-      await this.switchPocket("right");
+      }
     }
 
     if (cursorMoved) {
-      this.saveManager.uiState.bag.lastIndices[this.currentPocket] = this.cursorIndex;
-      this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] = this.windowStartIndex;
+      this.saveManager.uiState.bag.lastIndices[this.currentPocket] =
+        this.cursorIndex;
+      this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] =
+        this.windowStartIndex;
       this.audioManager.playSFX("bag_cursor");
       this.updateItems();
       this.uiManager.playBagWobbleAnimation();
     }
+  }
+
+  private moveCursorDown(currentItems: any[]): boolean {
+    const maxIndex = currentItems.length;
+    const maxWindowIndex = Math.max(
+      0,
+      currentItems.length + 1 - this.MAX_VISIBLE_ITEMS,
+    );
+
+    if (this.cursorIndex < maxIndex) {
+      this.cursorIndex++;
+      const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
+
+      if (
+        relativeCursorIndex >= this.SCROLL_DOWN_THRESHOLD &&
+        this.windowStartIndex < maxWindowIndex
+      ) {
+        this.windowStartIndex++;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private moveCursorUp(currentItems: any[]): boolean {
+    if (this.cursorIndex > 0) {
+      this.cursorIndex--;
+      const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
+
+      if (
+        relativeCursorIndex < this.SCROLL_UP_THRESHOLD &&
+        this.windowStartIndex > 0
+      ) {
+        this.windowStartIndex--;
+      }
+      return true;
+    }
+    return false;
   }
 
   private async switchPocket(direction: "left" | "right") {
@@ -155,15 +199,20 @@ export class BagMenu implements IMenuState {
     this.isAnimating = true;
     this.currentPocket = POCKET_ORDER[this.currentPocketIndex];
     this.saveManager.uiState.bag.lastPocket = this.currentPocket;
-    this.windowStartIndex = this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] || 0;
+    this.windowStartIndex =
+      this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] || 0;
 
-    this.cursorIndex = this.saveManager.uiState.bag.lastIndices[this.currentPocket] || 0;
+    this.cursorIndex =
+      this.saveManager.uiState.bag.lastIndices[this.currentPocket] || 0;
 
     this.audioManager.playSFX("bag_pocket");
-    await this.uiManager.playSwitchBagPocketAnimation(this.currentPocket, () => {
-      this.updateItems();
-      this.isAnimating = false;
-    });
+    await this.uiManager.playSwitchBagPocketAnimation(
+      this.currentPocket,
+      () => {
+        this.updateItems();
+        this.isAnimating = false;
+      },
+    );
   }
 
   private updateItems() {
@@ -172,7 +221,7 @@ export class BagMenu implements IMenuState {
       itemsToDisplay,
       this.currentPocket,
       this.cursorIndex,
-      this.windowStartIndex
+      this.windowStartIndex,
     );
   }
 }
@@ -182,13 +231,17 @@ export class PartyMenu implements IMenuState {
   private isAnimating = false;
   private audioManager: AudioManager = AudioManager.getInstance();
 
+  private repeatTimer = 0;
+  private readonly INITIAL_DELAY = 400;
+  private readonly REPEAT_RATE = 100;
+  private lastAction: GameAction | null = null;
+
   constructor(
     private menuManager: MenuManager,
     private inputHandler: InputHandler,
     private uiManager: UIManager,
     private saveManager: SaveManager,
-  ) {
-  }
+  ) {}
 
   public async open() {
     this.isAnimating = true;
@@ -201,14 +254,14 @@ export class PartyMenu implements IMenuState {
     this.uiManager.togglePartyMenu(false);
   }
 
-  public async update() {
+  public async update(delta: number) {
     if (this.isAnimating) return;
 
     let cursorMoved = false;
 
     if (this.inputHandler.isActionJustPressed(GameAction.B)) {
       this.isAnimating = true;
-      this.audioManager.playSFX("cursor_move"); 
+      this.audioManager.playSFX("cursor_move");
       await this.uiManager.playPartyCloseAnimation();
       this.menuManager.pop();
       return;
@@ -218,42 +271,67 @@ export class PartyMenu implements IMenuState {
       // "Exit" option
       if (this.cursorIndex === this.saveManager.pokemonParty.length) {
         this.isAnimating = true;
-        this.audioManager.playSFX("cursor_move"); 
+        this.audioManager.playSFX("cursor_move");
         await this.uiManager.playPartyCloseAnimation();
-        this.menuManager.pop(); 
+        this.menuManager.pop();
         return;
       }
     }
 
-    const party = this.saveManager.pokemonParty;
-
     if (this.inputHandler.isActionJustPressed(GameAction.DOWN)) {
-      cursorMoved = true;
-      this.audioManager.playSFX("cursor_move"); 
-      if (this.cursorIndex < party.length) { // count + 1 index for "Exit" option
-        this.cursorIndex++;
-      } else {
-        this.cursorIndex = 0; // wrap around to the top
-      }
+      cursorMoved = this.moveCursorDown();
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = GameAction.DOWN;
     } else if (this.inputHandler.isActionJustPressed(GameAction.UP)) {
-      cursorMoved = true;
-      this.audioManager.playSFX("cursor_move"); 
-      if (this.cursorIndex > 0) {
-        this.cursorIndex--;
-      } else {
-        this.cursorIndex = party.length; // wrap around to the bottom (Exit option)
+      cursorMoved = this.moveCursorUp();
+      this.repeatTimer = this.INITIAL_DELAY;
+      this.lastAction = GameAction.UP;
+    } else if (
+      this.lastAction &&
+      this.inputHandler.isActionHeld(this.lastAction)
+    ) {
+      this.repeatTimer -= delta;
+
+      if (this.repeatTimer <= 0) {
+        if (this.lastAction === GameAction.DOWN)
+          cursorMoved = this.moveCursorDown();
+        if (this.lastAction === GameAction.UP)
+          cursorMoved = this.moveCursorUp();
+        this.repeatTimer = this.REPEAT_RATE;
       }
+    } else {
+      this.lastAction = null;
     }
 
     if (cursorMoved) {
+      this.audioManager.playSFX("cursor_move");
       this.updateParty();
     }
-
   }
 
   private updateParty() {
     const party = this.saveManager.pokemonParty;
     this.uiManager.buildPartyMenu(party, this.cursorIndex);
+  }
+
+  private moveCursorDown(): boolean {
+    const party = this.saveManager.pokemonParty;
+    if (this.cursorIndex < party.length) {
+      this.cursorIndex++;
+    } else {
+      this.cursorIndex = 0; // wrap around to the top
+    }
+    return true;
+  }
+
+  private moveCursorUp(): boolean {
+    const party = this.saveManager.pokemonParty;
+    if (this.cursorIndex > 0) {
+      this.cursorIndex--;
+    } else {
+      this.cursorIndex = party.length; // wrap around to the bottom (Exit option)
+    }
+    return true;
   }
 }
 
@@ -324,7 +402,7 @@ export class StartMenu implements IMenuState {
 
   private selectCurrentOption() {
     const selected = this.options[this.cursorIndex];
-    console.log("🚀 ~ StartMenu ~ selectCurrentOption ~ selected:", selected)
+    console.log("🚀 ~ StartMenu ~ selectCurrentOption ~ selected:", selected);
     this.audioManager.playSFX("cursor_move"); // ou "menu_select"
 
     if (selected === "EXIT") {
@@ -344,9 +422,9 @@ export class StartMenu implements IMenuState {
           this.menuManager,
           this.inputHandler,
           this.uiManager,
-          this.saveManager
-        )
-      )
+          this.saveManager,
+        ),
+      );
     }
   }
 }

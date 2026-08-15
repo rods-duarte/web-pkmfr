@@ -1,5 +1,5 @@
 export interface IMenuState {
     open(): void;
     close(): void;
-    update(): void;
+    update(delta: number): void;
 }

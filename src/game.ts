@@ -218,7 +218,7 @@ export class Game {
         return;
       }
     } else {
-      this.menuManager.update();
+      this.menuManager.update(delta);
       return; // if menu is open, skip the rest of the game update logic
     }
 
