@@ -206,7 +206,6 @@
         display: none !important;
       }
 
-
       #bag-menu {
         background-image: url("./graphics/item_menu/background_male.png");
         width: 240px;
@@ -619,7 +618,7 @@
 
       #party-menu .cancel.active {
         background-position: 0 -24px;
-        top: 132px
+        top: 132px;
       }
 
       #party-menu .dialogue-box {
@@ -639,7 +638,11 @@
         background-size: cover;
         background-repeat: no-repeat;
         image-rendering: pixelated;
-        animation: pokemonIconAnim 300ms steps(2) infinite;
+        z-index: 10;
+
+        --bounce-y: 0px;
+
+        animation: pokemonIconAnim 300ms linear infinite;
       }
 
       #party-menu .main-slot .icon {
@@ -655,14 +658,33 @@
         left: -4px;
       }
 
+      #party-menu .slot.current .icon {
+        top: -10px;
+        left: 0;
+      }
+
+      #party-menu .slot.current .icon {
+        top: -10px;
+        left: 0;
+        --bounce-y: 4px; 
+      }
+
+      #party-menu .main-slot.current .icon {
+        --bounce-y: 4px; 
+      }
+
       @keyframes pokemonIconAnim {
         0%,
         49.99% {
           background-position: 0 0;
+          transform: translateY(0);
         }
         50%,
         100% {
           background-position: 0 -32px;
+          transform: translateY(
+            var(--bounce-y)
+          );
         }
       }
 
@@ -684,7 +706,8 @@
         left: 33px;
       }
 
-      #party-menu .main-slot.current .nickname, #party-menu .main-slot.active .nickname {
+      #party-menu .main-slot.current .nickname,
+      #party-menu .main-slot.active .nickname {
         top: 18px;
       }
 
@@ -693,7 +716,8 @@
         left: 46px;
       }
 
-      #party-menu .main-slot.active .level, #party-menu .main-slot.current .level {
+      #party-menu .main-slot.active .level,
+      #party-menu .main-slot.current .level {
         top: 28px;
       }
 
@@ -702,7 +726,8 @@
         left: 44px;
       }
 
-      #party-menu .main-slot.current .currentHP, #party-menu .main-slot.active .currentHP {
+      #party-menu .main-slot.current .currentHP,
+      #party-menu .main-slot.active .currentHP {
         top: 44.5px;
       }
 
@@ -711,7 +736,8 @@
         left: 65px;
       }
 
-      #party-menu .main-slot.current .maxHP, #party-menu .main-slot.active .maxHP {
+      #party-menu .main-slot.current .maxHP,
+      #party-menu .main-slot.active .maxHP {
         top: 44.5px;
       }
 
@@ -767,12 +793,12 @@
       */
       .health {
         position: absolute;
-        width: 48.15px; 
+        width: 48.15px;
         height: 2px;
         background-color: #70f8a8;
-        
+
         box-shadow: 0px -1px 0px #58d080;
-        image-rendering: pixelated; 
+        image-rendering: pixelated;
         transform-origin: left center;
         will-change: transform;
       }
@@ -782,7 +808,8 @@
         left: 29.9px;
       }
 
-      .main-slot.active .health, .main-slot.current .health {
+      .main-slot.active .health,
+      .main-slot.current .health {
         top: 42px;
         left: 29.9px;
       }
@@ -852,23 +879,17 @@
       <!-- PARTY MENU -->
       <div id="party-menu" class="hidden">
         <!-- SLOT 1 -->
-        <div class="main-slot">
-        </div>
+        <div class="main-slot"></div>
         <!-- SLOT 2 -->
-        <div class="slot">
-        </div>
+        <div class="slot"></div>
         <!-- SLOT 3 -->
-        <div class="slot">
-        </div>
+        <div class="slot"></div>
         <!-- SLOT 4 -->
-        <div class="slot">
-        </div>
+        <div class="slot"></div>
         <!-- SLOT 5 -->
-        <div class="slot">
-        </div>
+        <div class="slot"></div>
         <!-- SLOT 6 -->
-        <div class="slot">
-        </div>
+        <div class="slot"></div>
 
         <span class="dialogue-box"> Choose a POKéMON. </span>
 

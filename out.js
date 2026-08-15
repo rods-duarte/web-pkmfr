@@ -4774,11 +4774,6 @@ var BagMenu = class {
       return;
     }
     const currentItems = this.saveManager.bag[this.currentPocket] || [];
-    const maxIndex = currentItems.length;
-    const maxWindowIndex = Math.max(
-      0,
-      currentItems.length + 1 - this.MAX_VISIBLE_ITEMS
-    );
     let cursorMoved = false;
     if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
       cursorMoved = this.moveCursorDown(currentItems);
@@ -4897,6 +4892,7 @@ var PartyMenu = class {
     __publicField(this, "INITIAL_DELAY", 400);
     __publicField(this, "REPEAT_RATE", 100);
     __publicField(this, "lastAction", null);
+    __publicField(this, "lastRightSideIndex", 1);
   }
   async open() {
     this.isAnimating = true;
@@ -4910,6 +4906,7 @@ var PartyMenu = class {
   async update(delta) {
     if (this.isAnimating) return;
     let cursorMoved = false;
+    const partySize = this.saveManager.pokemonParty.length;
     if (this.inputHandler.isActionJustPressed("B" /* B */)) {
       this.isAnimating = true;
       this.audioManager.playSFX("cursor_move");
@@ -4926,7 +4923,6 @@ var PartyMenu = class {
         return;
       }
     }
-    const party = this.saveManager.pokemonParty;
     if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
       cursorMoved = this.moveCursorDown();
       this.repeatTimer = this.INITIAL_DELAY;
@@ -4935,6 +4931,12 @@ var PartyMenu = class {
       cursorMoved = this.moveCursorUp();
       this.repeatTimer = this.INITIAL_DELAY;
       this.lastAction = "UP" /* UP */;
+    } else if (this.inputHandler.isActionJustPressed("LEFT" /* LEFT */)) {
+      cursorMoved = this.moveCursorLeft();
+      this.lastAction = null;
+    } else if (this.inputHandler.isActionJustPressed("RIGHT" /* RIGHT */)) {
+      cursorMoved = this.moveCursorRight();
+      this.lastAction = null;
     } else if (this.lastAction && this.inputHandler.isActionHeld(this.lastAction)) {
       this.repeatTimer -= delta;
       if (this.repeatTimer <= 0) {
@@ -4948,6 +4950,9 @@ var PartyMenu = class {
       this.lastAction = null;
     }
     if (cursorMoved) {
+      if (this.cursorIndex >= 1 && this.cursorIndex <= partySize) {
+        this.lastRightSideIndex = this.cursorIndex;
+      }
       this.audioManager.playSFX("cursor_move");
       this.updateParty();
     }
@@ -4973,6 +4978,22 @@ var PartyMenu = class {
       this.cursorIndex = party.length;
     }
     return true;
+  }
+  moveCursorLeft() {
+    const party = this.saveManager.pokemonParty;
+    if (this.cursorIndex >= 1 && this.cursorIndex < party.length) {
+      this.cursorIndex = 0;
+      return true;
+    }
+    return false;
+  }
+  moveCursorRight() {
+    const party = this.saveManager.pokemonParty;
+    if (this.cursorIndex === 0 && party.length > 0) {
+      this.cursorIndex = this.lastRightSideIndex;
+      return true;
+    }
+    return false;
   }
 };
 var StartMenu = class {

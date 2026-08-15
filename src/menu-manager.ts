@@ -235,6 +235,7 @@ export class PartyMenu implements IMenuState {
   private readonly INITIAL_DELAY = 400;
   private readonly REPEAT_RATE = 100;
   private lastAction: GameAction | null = null;
+  private lastRightSideIndex = 1;
 
   constructor(
     private menuManager: MenuManager,
@@ -258,6 +259,7 @@ export class PartyMenu implements IMenuState {
     if (this.isAnimating) return;
 
     let cursorMoved = false;
+    const partySize = this.saveManager.pokemonParty.length;
 
     if (this.inputHandler.isActionJustPressed(GameAction.B)) {
       this.isAnimating = true;
@@ -286,6 +288,12 @@ export class PartyMenu implements IMenuState {
       cursorMoved = this.moveCursorUp();
       this.repeatTimer = this.INITIAL_DELAY;
       this.lastAction = GameAction.UP;
+    } else if (this.inputHandler.isActionJustPressed(GameAction.LEFT)) {
+      cursorMoved = this.moveCursorLeft();
+      this.lastAction = null;
+    } else if (this.inputHandler.isActionJustPressed(GameAction.RIGHT)) {
+      cursorMoved = this.moveCursorRight();
+      this.lastAction = null;
     } else if (
       this.lastAction &&
       this.inputHandler.isActionHeld(this.lastAction)
@@ -304,6 +312,11 @@ export class PartyMenu implements IMenuState {
     }
 
     if (cursorMoved) {
+
+      if (this.cursorIndex >= 1 && this.cursorIndex <= partySize) {
+        this.lastRightSideIndex = this.cursorIndex;
+      }
+
       this.audioManager.playSFX("cursor_move");
       this.updateParty();
     }
@@ -332,6 +345,26 @@ export class PartyMenu implements IMenuState {
       this.cursorIndex = party.length; // wrap around to the bottom (Exit option)
     }
     return true;
+  }
+
+  private moveCursorLeft(): boolean {
+    const party = this.saveManager.pokemonParty;
+    // only moves to the left if the cursor is on the right side (1,2,3,4,5)
+    if (this.cursorIndex >= 1 && this.cursorIndex < party.length) {
+      this.cursorIndex = 0; // Move to the first slot
+      return true;
+    }
+    return false;
+  }
+
+  private moveCursorRight(): boolean {
+    const party = this.saveManager.pokemonParty;
+    // only moves to the right if the cursor is on the left side (0)
+    if (this.cursorIndex === 0 && party.length > 0) {
+      this.cursorIndex = this.lastRightSideIndex; // Move to the last right side index
+      return true;
+    }
+    return false;
   }
 }
 
