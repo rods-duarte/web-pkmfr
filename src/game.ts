@@ -25,71 +25,76 @@ import EntityManager from "./entity-manager";
 import ScriptRunner from "./script-runner";
 import { UIManager } from "./ui-manager";
 import { SaveManager } from "./save-manager";
-import { MenuManager } from "./menu-manager";
+import { MenuManager, StartMenu } from "./menu-manager";
 import { AudioManager } from "./audio-manager";
 
 export class Game {
-  private renderer: Renderer;
-  private input: InputHandler;
-  private camera: Camera;
-  private player: Player;
-  private mapManager: MapManager;
-  private uiManager: UIManager;
-  private transitionManager: TransitionManager;
-  private menuManager: MenuManager;
-  private dialogueManager: DialogueManager;
-  private entityManager: EntityManager;
-  private scriptRunner: ScriptRunner;
-  private saveManager: SaveManager;
-  private audioManager: AudioManager;
+  private renderer!: Renderer;
+  private input!: InputHandler;
+  private camera!: Camera;
+  private player!: Player;
+  private mapManager!: MapManager;
+  private uiManager!: UIManager;
+  private transitionManager!: TransitionManager;
+  private menuManager!: MenuManager;
+  private dialogueManager!: DialogueManager;
+  private entityManager!: EntityManager;
+  private scriptRunner!: ScriptRunner;
+  private saveManager!: SaveManager;
+  private audioManager!: AudioManager;
   private lastUpdateTime = 0;
 
   effectManager = new EffectManager();
 
-  constructor() {
-    this.audioManager = AudioManager.getInstance();
-    this.uiManager = new UIManager();
-    this.saveManager = new SaveManager();
-    this.input = new InputHandler();
-    this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
-    this.player = new Player(this.input, this.saveManager);
-    this.dialogueManager = new DialogueManager(this.input);
-    this.menuManager = new MenuManager(this.input, this.uiManager);
-    this.entityManager = new EntityManager(
+  private constructor() {}
+
+  public static async createInstance(): Promise<Game> {
+    const game = new Game();
+    game.audioManager = AudioManager.getInstance();
+    game.uiManager = new UIManager();
+    game.saveManager = await SaveManager.initialize();
+    game.input = new InputHandler();
+    game.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
+    game.player = new Player(game.input, game.saveManager);
+    game.dialogueManager = new DialogueManager(game.input);
+    game.menuManager = new MenuManager();
+    game.entityManager = new EntityManager(
       assetLoader,
-      this.player,
-      this.saveManager,
+      game.player,
+      game.saveManager,
     );
-    this.renderer = new Renderer(
+    game.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,
       SCREEN_HEIGHT,
-      this.entityManager,
+      game.entityManager,
     );
-    this.mapManager = new MapManager(this.renderer, this.player);
-    this.scriptRunner = new ScriptRunner(
+    game.mapManager = new MapManager(game.renderer, game.player);
+    game.scriptRunner = new ScriptRunner(
       assetLoader,
-      this.entityManager,
-      this.dialogueManager,
-      this.effectManager,
-      this.saveManager,
+      game.entityManager,
+      game.dialogueManager,
+      game.effectManager,
+      game.saveManager,
     );
-    this.transitionManager = new TransitionManager(
-      this.renderer,
-      this.effectManager,
-      this.player,
-      this.camera,
-      this.mapManager,
-      this.entityManager,
-      this.scriptRunner,
-      this.uiManager,
+    game.transitionManager = new TransitionManager(
+      game.renderer,
+      game.effectManager,
+      game.player,
+      game.camera,
+      game.mapManager,
+      game.entityManager,
+      game.scriptRunner,
+      game.uiManager,
     );
-    this.player.onStepComplete = (gridX, gridY) => {
-      this.onPlayerStep(gridX, gridY);
+    game.player.onStepComplete = (gridX, gridY) => {
+      game.onPlayerStep(gridX, gridY);
     };
-    this.player.onBump = (targetGridX, targetGridY, direction) => {
-      this.handlePlayerBump(targetGridX, targetGridY, direction);
+    game.player.onBump = (targetGridX, targetGridY, direction) => {
+      game.handlePlayerBump(targetGridX, targetGridY, direction);
     };
+
+    return game;
   }
 
   public async start() {
@@ -196,7 +201,7 @@ export class Game {
       if (this.input.isActionJustPressed(GameAction.START)) {
         if (this.dialogueManager.dialogueType === "signpost") {
           this.dialogueManager.abortDialogue();
-          this.menuManager.toggle();
+          this.menuManager.push(new StartMenu(this.menuManager, this.input, this.uiManager, this.saveManager));
           return;
         }
       }
@@ -209,7 +214,7 @@ export class Game {
     if (!this.menuManager.isOpen) {
       // if start menu button is pressed, toggle the menu and skip the rest of the update logic
       if (this.input.isActionJustPressed(GameAction.START) && !this.player.isMoving) {
-        this.menuManager.toggle();
+        this.menuManager.push(new StartMenu(this.menuManager, this.input, this.uiManager, this.saveManager));
         return;
       }
     } else {
@@ -388,6 +393,8 @@ export class Game {
       { key: "player_bump", path: "./sound/SE/Player bump.ogg"},
       { key: "door_open", path: "./sound/SE/door_open.wav"},
       { key: "exit_building", path: "./sound/SE/exit_building.wav"},
+      { key: "bag_cursor", path: "./sound/SE/bag_cursor.wav" },
+      { key: "bag_pocket", path: "./sound/SE/bag_pocket.wav" }
     ])
   }
 

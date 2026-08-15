@@ -6,3 +6,6 @@ export * from './metatile-types';
 export * from './tileset-asset-types';
 export * from './world-cluster-types';
 export * from './effect-types';
+export * from './menu-types';
+export * from './item-types';
+export * from './pokemon-types';

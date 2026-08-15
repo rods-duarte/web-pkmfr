@@ -1,4 +1,8 @@
 import { Game } from './game';
 
-const game = new Game();
-game.start();
+async function main() {
+    const game = await Game.createInstance();
+    game.start()
+};
+
+main();

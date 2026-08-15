@@ -509,6 +509,11 @@ var DOOR_ANIM_MAP = {
   675: { id: "pallet" },
   684: { id: "oaks_lab" }
 };
+var POCKET_ORDER = [
+  "POCKET_ITEMS" /* POCKET_ITEMS */,
+  "POCKET_KEY_ITEMS" /* POCKET_KEY_ITEMS */,
+  "POCKET_POKE_BALLS" /* POCKET_POKE_BALLS */
+];
 
 // src/audio-manager.ts
 var _AudioManager = class _AudioManager {
@@ -3777,75 +3782,449 @@ var ScriptRunner = class {
   }
 };
 
-// src/ui-manager.ts
-var UIManager = class {
-  constructor() {
-    __publicField(this, "mapSignpostElement");
-    __publicField(this, "mapSignpostTextElement");
-    __publicField(this, "mapSignpostTimeout", null);
-    __publicField(this, "startMenuElement", null);
-    __publicField(this, "cursorElements", null);
-    __publicField(this, "ANIMATION_DURATION_MS", 200);
-    this.mapSignpostElement = document.getElementById("map-signpost");
-    this.mapSignpostTextElement = this.mapSignpostElement.querySelector("span");
-    this.startMenuElement = document.getElementById("start-menu");
-  }
-  buildStartMenu(options) {
-    if (!this.startMenuElement) return;
-    this.startMenuElement.innerHTML = "";
-    options.forEach((option) => {
-      const optionElement = document.createElement("div");
-      optionElement.classList.add("start-menu-option");
-      const cursor = document.createElement("span");
-      cursor.textContent = "\u25B6";
-      cursor.classList.add("start-menu-cursor");
-      const text = document.createElement("span");
-      text.textContent = option;
-      optionElement.appendChild(cursor);
-      optionElement.appendChild(text);
-      this.startMenuElement.appendChild(optionElement);
-    });
-    this.cursorElements = this.startMenuElement.querySelectorAll(".start-menu-cursor");
-  }
-  async showMapSignpost(text) {
-    if (this.mapSignpostTimeout) {
-      window.clearTimeout(this.mapSignpostTimeout);
-      this.mapSignpostTimeout = null;
-    }
-    if (!this.mapSignpostElement.classList.contains("hidden")) {
-      this.mapSignpostElement.classList.add("hidden");
-      await new Promise((resolve) => setTimeout(resolve, this.ANIMATION_DURATION_MS));
-    }
-    this.mapSignpostTextElement.textContent = text;
-    void this.mapSignpostElement.offsetWidth;
-    this.mapSignpostElement.classList.remove("hidden");
-    this.mapSignpostTimeout = window.setTimeout(() => {
-      this.mapSignpostElement.classList.add("hidden");
-      this.mapSignpostTimeout = null;
-    }, 2500);
-  }
-  toggleStartMenu(isOpen) {
-    if (!this.startMenuElement) return;
-    if (isOpen) {
-      this.startMenuElement.classList.remove("hidden");
-    } else {
-      this.startMenuElement.classList.add("hidden");
-    }
-  }
-  updateStartMenuCursor(positionIndex) {
-    this.cursorElements?.forEach((el) => el.classList.remove("active"));
-    if (this.cursorElements && this.cursorElements[positionIndex]) {
-      this.cursorElements[positionIndex].classList.add("active");
-    }
-  }
+// src/config/item-icons-table.ts
+var itemIconsTable = {
+  "ITEM_NONE": "-5448px 0px",
+  "ITEM_CANCEL": "-5424px 0px ",
+  "ITEM_MASTER_BALL": "-0px 0px",
+  "ITEM_ULTRA_BALL": "-24px 0px",
+  "ITEM_GREAT_BALL": "-48px 0px",
+  "ITEM_POKE_BALL": "-72px 0px",
+  "ITEM_SAFARI_BALL": "-96px 0px",
+  "ITEM_NET_BALL": "-120px 0px",
+  "ITEM_DIVE_BALL": "-144px 0px",
+  "ITEM_NEST_BALL": "-168px 0px",
+  "ITEM_REPEAT_BALL": "-192px 0px",
+  "ITEM_TIMER_BALL": "-216px 0px",
+  "ITEM_LUXURY_BALL": "-240px 0px",
+  "ITEM_PREMIER_BALL": "-264px 0px",
+  "ITEM_POTION": "-288px 0px",
+  "ITEM_SUPER_POTION": "-312px 0px",
+  "ITEM_HYPER_POTION": "-336px 0px",
+  "ITEM_MAX_POTION": "-360px 0px",
+  "ITEM_FULL_RESTORE": "-384px 0px",
+  "ITEM_ANTIDOTE": "-408px 0px",
+  "ITEM_BURN_HEAL": "-432px 0px",
+  "ITEM_ICE_HEAL": "-456px 0px",
+  "ITEM_AWAKENING": "-480px 0px",
+  "ITEM_PARALYZE_HEAL": "-504px 0px",
+  "ITEM_FULL_HEAL": "-528px 0px",
+  "ITEM_REVIVE": "-552px 0px",
+  "ITEM_MAX_REVIVE": "-576px 0px",
+  "ITEM_FRESH_WATER": "-600px 0px",
+  "ITEM_SODA_POP": "-624px 0px",
+  "ITEM_LEMONADE": "-648px 0px",
+  "ITEM_MOOMOO_MILK": "-672px 0px",
+  "ITEM_ENERGY_POWDER": "-696px 0px",
+  "ITEM_ENERGY_ROOT": "-720px 0px",
+  "ITEM_HEAL_POWDER": "-744px 0px",
+  "ITEM_REVIVAL_HERB": "-768px 0px",
+  "ITEM_ETHER": "-792px 0px",
+  "ITEM_MAX_ETHER": "-816px 0px",
+  "ITEM_ELIXIR": "-840px 0px",
+  "ITEM_MAX_ELIXIR": "-864px 0px",
+  "ITEM_LAVA_COOKIE": "-1944px 0px",
+  "ITEM_BLUE_FLUTE": "-2112px 0px",
+  "ITEM_YELLOW_FLUTE": "-2136px 0px",
+  "ITEM_RED_FLUTE": "-2160px 0px",
+  "ITEM_BLACK_FLUTE": "-2184px 0px",
+  "ITEM_WHITE_FLUTE": "-2208px 0px",
+  "ITEM_BERRY_JUICE": "-6000px 0px",
+  "ITEM_SACRED_ASH": "-1968px 0px",
+  // #region MISSING ICONS
+  //todo - the rest of these item icons need to be filled in, but for now this is enough to get the bag menu working
+  "ITEM_SHOAL_SALT": "-5448px 0px",
+  "ITEM_SHOAL_SHELL": "-5448px 0px",
+  "ITEM_RED_SHARD": "-5448px 0px",
+  "ITEM_BLUE_SHARD": "-5448px 0px",
+  "ITEM_YELLOW_SHARD": "-5448px 0px",
+  "ITEM_GREEN_SHARD": "-5448px 0px",
+  "ITEM_HP_UP": "-5448px 0px",
+  "ITEM_PROTEIN": "-5448px 0px",
+  "ITEM_IRON": "-5448px 0px",
+  "ITEM_CARBOS": "-5448px 0px",
+  "ITEM_CALCIUM": "-5448px 0px",
+  "ITEM_RARE_CANDY": "-5448px 0px",
+  "ITEM_PP_UP": "-5448px 0px",
+  "ITEM_ZINC": "-5448px 0px",
+  "ITEM_PP_MAX": "-5448px 0px",
+  "ITEM_GUARD_SPEC": "-5448px 0px",
+  "ITEM_DIRE_HIT": "-5448px 0px",
+  "ITEM_X_ATTACK": "-5448px 0px",
+  "ITEM_X_DEFEND": "-5448px 0px",
+  "ITEM_X_SPEED": "-5448px 0px",
+  "ITEM_X_ACCURACY": "-5448px 0px",
+  "ITEM_X_SPECIAL": "-5448px 0px",
+  "ITEM_POKE_DOLL": "-5448px 0px",
+  "ITEM_FLUFFY_TAIL": "-5448px 0px",
+  "ITEM_SUPER_REPEL": "-5448px 0px",
+  "ITEM_MAX_REPEL": "-5448px 0px",
+  "ITEM_ESCAPE_ROPE": "-5448px 0px",
+  "ITEM_REPEL": "-5448px 0px",
+  "ITEM_SUN_STONE": "-5448px 0px",
+  "ITEM_MOON_STONE": "-5448px 0px",
+  "ITEM_FIRE_STONE": "-5448px 0px",
+  "ITEM_THUNDER_STONE": "-5448px 0px",
+  "ITEM_WATER_STONE": "-5448px 0px",
+  "ITEM_LEAF_STONE": "-5448px 0px",
+  "ITEM_TINY_MUSHROOM": "-5448px 0px",
+  "ITEM_BIG_MUSHROOM": "-5448px 0px",
+  "ITEM_PEARL": "-5448px 0px",
+  "ITEM_BIG_PEARL": "-5448px 0px",
+  "ITEM_STARDUST": "-5448px 0px",
+  "ITEM_STAR_PIECE": "-5448px 0px",
+  "ITEM_NUGGET": "-5448px 0px",
+  "ITEM_HEART_SCALE": "-5448px 0px",
+  "ITEM_ORANGE_MAIL": "-5448px 0px",
+  "ITEM_HARBOR_MAIL": "-5448px 0px",
+  "ITEM_GLITTER_MAIL": "-5448px 0px",
+  "ITEM_MECH_MAIL": "-5448px 0px",
+  "ITEM_WOOD_MAIL": "-5448px 0px",
+  "ITEM_WAVE_MAIL": "-5448px 0px",
+  "ITEM_BEAD_MAIL": "-5448px 0px",
+  "ITEM_SHADOW_MAIL": "-5448px 0px",
+  "ITEM_TROPIC_MAIL": "-5448px 0px",
+  "ITEM_DREAM_MAIL": "-5448px 0px",
+  "ITEM_FAB_MAIL": "-5448px 0px",
+  "ITEM_RETRO_MAIL": "-5448px 0px",
+  "ITEM_CHERI_BERRY": "-5448px 0px",
+  "ITEM_CHESTO_BERRY": "-5448px 0px",
+  "ITEM_PECHA_BERRY": "-5448px 0px",
+  "ITEM_RAWST_BERRY": "-5448px 0px",
+  "ITEM_ASPEAR_BERRY": "-5448px 0px",
+  "ITEM_LEPPA_BERRY": "-5448px 0px",
+  "ITEM_ORAN_BERRY": "-5448px 0px",
+  "ITEM_PERSIM_BERRY": "-5448px 0px",
+  "ITEM_LUM_BERRY": "-5448px 0px",
+  "ITEM_SITRUS_BERRY": "-5448px 0px",
+  "ITEM_FIGY_BERRY": "-5448px 0px",
+  "ITEM_WIKI_BERRY": "-5448px 0px",
+  "ITEM_MAGO_BERRY": "-5448px 0px",
+  "ITEM_AGUAV_BERRY": "-5448px 0px",
+  "ITEM_IAPAPA_BERRY": "-5448px 0px",
+  "ITEM_RAZZ_BERRY": "-5448px 0px",
+  "ITEM_BLUK_BERRY": "-5448px 0px",
+  "ITEM_NANAB_BERRY": "-5448px 0px",
+  "ITEM_WEPEAR_BERRY": "-5448px 0px",
+  "ITEM_PINAP_BERRY": "-5448px 0px",
+  "ITEM_POMEG_BERRY": "-5448px 0px",
+  "ITEM_KELPSY_BERRY": "-5448px 0px",
+  "ITEM_QUALOT_BERRY": "-5448px 0px",
+  "ITEM_HONDEW_BERRY": "-5448px 0px",
+  "ITEM_GREPA_BERRY": "-5448px 0px",
+  "ITEM_TAMATO_BERRY": "-5448px 0px",
+  "ITEM_CORNN_BERRY": "-5448px 0px",
+  "ITEM_MAGOST_BERRY": "-5448px 0px",
+  "ITEM_RABUTA_BERRY": "-5448px 0px",
+  "ITEM_NOMEL_BERRY": "-5448px 0px",
+  "ITEM_SPELON_BERRY": "-5448px 0px",
+  "ITEM_PAMTRE_BERRY": "-5448px 0px",
+  "ITEM_WATMEL_BERRY": "-5448px 0px",
+  "ITEM_DURIN_BERRY": "-5448px 0px",
+  "ITEM_BELUE_BERRY": "-5448px 0px",
+  "ITEM_LIECHI_BERRY": "-5448px 0px",
+  "ITEM_GANLON_BERRY": "-5448px 0px",
+  "ITEM_SALAC_BERRY": "-5448px 0px",
+  "ITEM_PETAYA_BERRY": "-5448px 0px",
+  "ITEM_APICOT_BERRY": "-5448px 0px",
+  "ITEM_LANSAT_BERRY": "-5448px 0px",
+  "ITEM_STARF_BERRY": "-5448px 0px",
+  "ITEM_ENIGMA_BERRY": "-5448px 0px",
+  "ITEM_BRIGHT_POWDER": "-5448px 0px",
+  "ITEM_WHITE_HERB": "-5448px 0px",
+  "ITEM_MACHO_BRACE": "-5448px 0px",
+  "ITEM_EXP_SHARE": "-5448px 0px",
+  "ITEM_QUICK_CLAW": "-5448px 0px",
+  "ITEM_SOOTHE_BELL": "-5448px 0px",
+  "ITEM_MENTAL_HERB": "-5448px 0px",
+  "ITEM_CHOICE_BAND": "-5448px 0px",
+  "ITEM_KINGS_ROCK": "-5448px 0px",
+  "ITEM_SILVER_POWDER": "-5448px 0px",
+  "ITEM_AMULET_COIN": "-5448px 0px",
+  "ITEM_CLEANSE_TAG": "-5448px 0px",
+  "ITEM_SOUL_DEW": "-5448px 0px",
+  "ITEM_DEEP_SEA_TOOTH": "-5448px 0px",
+  "ITEM_DEEP_SEA_SCALE": "-5448px 0px",
+  "ITEM_SMOKE_BALL": "-5448px 0px",
+  "ITEM_EVERSTONE": "-5448px 0px",
+  "ITEM_FOCUS_BAND": "-5448px 0px",
+  "ITEM_LUCKY_EGG": "-5448px 0px",
+  "ITEM_SCOPE_LENS": "-5448px 0px",
+  "ITEM_METAL_COAT": "-5448px 0px",
+  "ITEM_LEFTOVERS": "-5448px 0px",
+  "ITEM_DRAGON_SCALE": "-5448px 0px",
+  "ITEM_LIGHT_BALL": "-5448px 0px",
+  "ITEM_SOFT_SAND": "-5448px 0px",
+  "ITEM_HARD_STONE": "-5448px 0px",
+  "ITEM_MIRACLE_SEED": "-5448px 0px",
+  "ITEM_BLACK_GLASSES": "-5448px 0px",
+  "ITEM_BLACK_BELT": "-5448px 0px",
+  "ITEM_MAGNET": "-5448px 0px",
+  "ITEM_MYSTIC_WATER": "-5448px 0px",
+  "ITEM_SHARP_BEAK": "-5448px 0px",
+  "ITEM_POISON_BARB": "-5448px 0px",
+  "ITEM_NEVER_MELT_ICE": "-5448px 0px",
+  "ITEM_SPELL_TAG": "-5448px 0px",
+  "ITEM_TWISTED_SPOON": "-5448px 0px",
+  "ITEM_CHARCOAL": "-5448px 0px",
+  "ITEM_DRAGON_FANG": "-5448px 0px",
+  "ITEM_SILK_SCARF": "-5448px 0px",
+  "ITEM_UP_GRADE": "-5448px 0px",
+  "ITEM_SHELL_BELL": "-5448px 0px",
+  "ITEM_SEA_INCENSE": "-5448px 0px",
+  "ITEM_LAX_INCENSE": "-5448px 0px",
+  "ITEM_LUCKY_PUNCH": "-5448px 0px",
+  "ITEM_METAL_POWDER": "-5448px 0px",
+  "ITEM_THICK_CLUB": "-5448px 0px",
+  "ITEM_STICK": "-5448px 0px",
+  "ITEM_RED_SCARF": "-5448px 0px",
+  "ITEM_BLUE_SCARF": "-5448px 0px",
+  "ITEM_PINK_SCARF": "-5448px 0px",
+  "ITEM_GREEN_SCARF": "-5448px 0px",
+  "ITEM_YELLOW_SCARF": "-5448px 0px",
+  "ITEM_MACH_BIKE": "-5448px 0px",
+  "ITEM_COIN_CASE": "-5448px 0px",
+  "ITEM_ITEMFINDER": "-5448px 0px",
+  "ITEM_OLD_ROD": "-5448px 0px",
+  "ITEM_GOOD_ROD": "-5448px 0px",
+  "ITEM_SUPER_ROD": "-5448px 0px",
+  "ITEM_SS_TICKET": "-5448px 0px",
+  "ITEM_CONTEST_PASS": "-5448px 0px",
+  "ITEM_WAILMER_PAIL": "-5448px 0px",
+  "ITEM_DEVON_GOODS": "-5448px 0px",
+  "ITEM_SOOT_SACK": "-5448px 0px",
+  "ITEM_BASEMENT_KEY": "-5448px 0px",
+  "ITEM_ACRO_BIKE": "-5448px 0px",
+  "ITEM_POKEBLOCK_CASE": "-5448px 0px",
+  "ITEM_LETTER": "-5448px 0px",
+  "ITEM_EON_TICKET": "-5448px 0px",
+  "ITEM_RED_ORB": "-5448px 0px",
+  "ITEM_BLUE_ORB": "-5448px 0px",
+  "ITEM_SCANNER": "-5448px 0px",
+  "ITEM_GO_GOGGLES": "-5448px 0px",
+  "ITEM_METEORITE": "-5448px 0px",
+  "ITEM_ROOM_1_KEY": "-5448px 0px",
+  "ITEM_ROOM_2_KEY": "-5448px 0px",
+  "ITEM_ROOM_4_KEY": "-5448px 0px",
+  "ITEM_ROOM_6_KEY": "-5448px 0px",
+  "ITEM_STORAGE_KEY": "-5448px 0px",
+  "ITEM_ROOT_FOSSIL": "-5448px 0px",
+  "ITEM_CLAW_FOSSIL": "-5448px 0px",
+  "ITEM_DEVON_SCOPE": "-5448px 0px",
+  "ITEM_TM01": "-5448px 0px",
+  "ITEM_TM02": "-5448px 0px",
+  "ITEM_TM03": "-5448px 0px",
+  "ITEM_TM04": "-5448px 0px",
+  "ITEM_TM05": "-5448px 0px",
+  "ITEM_TM06": "-5448px 0px",
+  "ITEM_TM07": "-5448px 0px",
+  "ITEM_TM08": "-5448px 0px",
+  "ITEM_TM09": "-5448px 0px",
+  "ITEM_TM10": "-5448px 0px",
+  "ITEM_TM11": "-5448px 0px",
+  "ITEM_TM12": "-5448px 0px",
+  "ITEM_TM13": "-5448px 0px",
+  "ITEM_TM14": "-5448px 0px",
+  "ITEM_TM15": "-5448px 0px",
+  "ITEM_TM16": "-5448px 0px",
+  "ITEM_TM17": "-5448px 0px",
+  "ITEM_TM18": "-5448px 0px",
+  "ITEM_TM19": "-5448px 0px",
+  "ITEM_TM20": "-5448px 0px",
+  "ITEM_TM21": "-5448px 0px",
+  "ITEM_TM22": "-5448px 0px",
+  "ITEM_TM23": "-5448px 0px",
+  "ITEM_TM24": "-5448px 0px",
+  "ITEM_TM25": "-5448px 0px",
+  "ITEM_TM26": "-5448px 0px",
+  "ITEM_TM27": "-5448px 0px",
+  "ITEM_TM28": "-5448px 0px",
+  "ITEM_TM29": "-5448px 0px",
+  "ITEM_TM30": "-5448px 0px",
+  "ITEM_TM31": "-5448px 0px",
+  "ITEM_TM32": "-5448px 0px",
+  "ITEM_TM33": "-5448px 0px",
+  "ITEM_TM34": "-5448px 0px",
+  "ITEM_TM35": "-5448px 0px",
+  "ITEM_TM36": "-5448px 0px",
+  "ITEM_TM37": "-5448px 0px",
+  "ITEM_TM38": "-5448px 0px",
+  "ITEM_TM39": "-5448px 0px",
+  "ITEM_TM40": "-5448px 0px",
+  "ITEM_TM41": "-5448px 0px",
+  "ITEM_TM42": "-5448px 0px",
+  "ITEM_TM43": "-5448px 0px",
+  "ITEM_TM44": "-5448px 0px",
+  "ITEM_TM45": "-5448px 0px",
+  "ITEM_TM46": "-5448px 0px",
+  "ITEM_TM47": "-5448px 0px",
+  "ITEM_TM48": "-5448px 0px",
+  "ITEM_TM49": "-5448px 0px",
+  "ITEM_TM50": "-5448px 0px",
+  "ITEM_HM01": "-5448px 0px",
+  "ITEM_HM02": "-5448px 0px",
+  "ITEM_HM03": "-5448px 0px",
+  "ITEM_HM04": "-5448px 0px",
+  "ITEM_HM05": "-5448px 0px",
+  "ITEM_HM06": "-5448px 0px",
+  "ITEM_HM07": "-5448px 0px",
+  "ITEM_HM08": "-5448px 0px",
+  "ITEM_OAKS_PARCEL": "-5448px 0px",
+  "ITEM_POKE_FLUTE": "-5448px 0px",
+  "ITEM_SECRET_KEY": "-5448px 0px",
+  "ITEM_BIKE_VOUCHER": "-5448px 0px",
+  "ITEM_GOLD_TEETH": "-5448px 0px",
+  "ITEM_OLD_AMBER": "-5448px 0px",
+  "ITEM_CARD_KEY": "-5448px 0px",
+  "ITEM_LIFT_KEY": "-5448px 0px",
+  "ITEM_HELIX_FOSSIL": "-5448px 0px",
+  "ITEM_DOME_FOSSIL": "-5448px 0px",
+  "ITEM_SILPH_SCOPE": "-5448px 0px",
+  "ITEM_BICYCLE": "-5448px 0px",
+  "ITEM_TOWN_MAP": "-5448px 0px",
+  "ITEM_VS_SEEKER": "-5448px 0px",
+  "ITEM_FAME_CHECKER": "-5448px 0px",
+  "ITEM_TM_CASE": "-5448px 0px",
+  "ITEM_BERRY_POUCH": "-5448px 0px",
+  "ITEM_TEACHY_TV": "-5448px 0px",
+  "ITEM_TRI_PASS": "-5448px 0px",
+  "ITEM_RAINBOW_PASS": "-5448px 0px",
+  "ITEM_TEA": "-5448px 0px",
+  "ITEM_MYSTIC_TICKET": "-5448px 0px",
+  "ITEM_AURORA_TICKET": "-5448px 0px",
+  "ITEM_POWDER_JAR": "-5448px 0px",
+  "ITEM_RUBY": "-5448px 0px",
+  "ITEM_SAPPHIRE": "-5448px 0px"
 };
 
 // src/save-manager.ts
-var SaveManager = class {
+var _SaveManager = class _SaveManager {
   constructor() {
     __publicField(this, "flags", /* @__PURE__ */ new Map());
     __publicField(this, "variables", /* @__PURE__ */ new Map());
+    __publicField(this, "bag", {
+      ["POCKET_POKE_BALLS" /* POCKET_POKE_BALLS */]: [],
+      ["POCKET_ITEMS" /* POCKET_ITEMS */]: [],
+      ["POCKET_KEY_ITEMS" /* POCKET_KEY_ITEMS */]: [],
+      ["POCKET_BERRY_POUCH" /* POCKET_BERRY_POUCH */]: [],
+      ["POCKET_TM_CASE" /* POCKET_TM_CASE */]: []
+    });
+    __publicField(this, "pokemonParty", [
+      {
+        id: "random-uuid-1",
+        speciesId: "SPECIES_BULBASAUR",
+        nickname: "Bulby",
+        gender: "male",
+        originalTrainer: "Player",
+        personality: 123456789,
+        nature: "NATURE_ADAMANT",
+        level: 5,
+        experience: 0,
+        friendship: 70,
+        heldItem: "ITEM_NONE",
+        status: "STATUS_NONE",
+        moves: ["MOVE_TACKLE", "MOVE_GROWL", "MOVE_NONE", "MOVE_NONE"],
+        pp: [35, 40, 0, 0],
+        ppMax: [35, 40, 0, 0],
+        ivs: { hp: 10, attack: 10, defense: 10, spAttack: 10, spDefense: 10, speed: 10 },
+        evs: { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 },
+        currentHP: 20,
+        stats: { hp: 20, attack: 11, defense: 11, spAttack: 11, spDefense: 11, speed: 11 }
+      },
+      {
+        id: "random-uuid-2",
+        speciesId: "SPECIES_CHARIZARD",
+        nickname: "Charry",
+        gender: "female",
+        originalTrainer: "Player",
+        personality: 987654321,
+        nature: "NATURE_MODEST",
+        level: 36,
+        experience: 5e3,
+        friendship: 70,
+        heldItem: "ITEM_NONE",
+        status: "STATUS_NONE",
+        moves: ["MOVE_FLAMETHROWER", "MOVE_FLY", "MOVE_DRAGON_CLAW", "MOVE_NONE"],
+        pp: [15, 15, 15, 0],
+        ppMax: [15, 15, 15, 0],
+        ivs: { hp: 20, attack: 20, defense: 20, spAttack: 20, spDefense: 20, speed: 20 },
+        evs: { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 },
+        currentHP: 80,
+        stats: { hp: 80, attack: 30, defense: 30, spAttack: 30, spDefense: 30, speed: 30 }
+      },
+      {
+        id: "random-uuid-3",
+        speciesId: "SPECIES_SCEPTILE",
+        nickname: "Scepty",
+        gender: "male",
+        originalTrainer: "Player",
+        personality: 192837465,
+        nature: "NATURE_JOLLY",
+        level: 50,
+        experience: 1e4,
+        friendship: 70,
+        heldItem: "ITEM_NONE",
+        status: "STATUS_NONE",
+        moves: ["MOVE_LEAF_BLADE", "MOVE_DRAGON_CLAW", "MOVE_EARTHQUAKE", "MOVE_NONE"],
+        pp: [15, 15, 15, 0],
+        ppMax: [15, 15, 15, 0],
+        ivs: { hp: 25, attack: 25, defense: 25, spAttack: 25, spDefense: 25, speed: 25 },
+        evs: { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 },
+        currentHP: 100,
+        stats: { hp: 100, attack: 40, defense: 40, spAttack: 40, spDefense: 40, speed: 40 }
+      },
+      {
+        id: "random-uuid-4",
+        speciesId: "SPECIES_LUGIA",
+        nickname: "Luggy",
+        gender: "female",
+        originalTrainer: "Player",
+        personality: 564738291,
+        nature: "NATURE_CALM",
+        level: 70,
+        experience: 2e4,
+        friendship: 70,
+        heldItem: "ITEM_NONE",
+        status: "STATUS_NONE",
+        moves: ["MOVE_AEROBLAST", "MOVE_PSYCHIC", "MOVE_SURF", "MOVE_NONE"],
+        pp: [5, 10, 15, 0],
+        ppMax: [5, 10, 15, 0],
+        ivs: { hp: 30, attack: 30, defense: 30, spAttack: 30, spDefense: 30, speed: 30 },
+        evs: { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 },
+        currentHP: 150,
+        stats: { hp: 150, attack: 50, defense: 50, spAttack: 50, spDefense: 50, speed: 50 }
+      }
+    ]);
+    __publicField(this, "uiState", {
+      bag: {
+        lastPocket: "POCKET_ITEMS" /* POCKET_ITEMS */,
+        lastIndices: {
+          ["POCKET_POKE_BALLS" /* POCKET_POKE_BALLS */]: 0,
+          ["POCKET_ITEMS" /* POCKET_ITEMS */]: 0,
+          ["POCKET_KEY_ITEMS" /* POCKET_KEY_ITEMS */]: 0,
+          ["POCKET_BERRY_POUCH" /* POCKET_BERRY_POUCH */]: 0,
+          ["POCKET_TM_CASE" /* POCKET_TM_CASE */]: 0
+        },
+        lastWindowStarts: {
+          ["POCKET_POKE_BALLS" /* POCKET_POKE_BALLS */]: 0,
+          ["POCKET_ITEMS" /* POCKET_ITEMS */]: 0,
+          ["POCKET_KEY_ITEMS" /* POCKET_KEY_ITEMS */]: 0,
+          ["POCKET_BERRY_POUCH" /* POCKET_BERRY_POUCH */]: 0,
+          ["POCKET_TM_CASE" /* POCKET_TM_CASE */]: 0
+        }
+      }
+    });
     window["saveManager"] = this;
+  }
+  static async initialize() {
+    const saveManager = new _SaveManager();
+    _SaveManager.itemsJson = await assetLoader.loadJSON("/data/items.json");
+    _SaveManager.speciesJson = await assetLoader.loadJSON("/data/species.json");
+    for (const item of _SaveManager.itemsJson?.items) {
+      const { itemId } = item;
+      saveManager.giveItem(itemId, 1);
+    }
+    return saveManager;
   }
   setFlag(flagName, value) {
     this.flags.set(flagName, value);
@@ -3883,14 +4262,659 @@ var SaveManager = class {
       variables: Object.fromEntries(this.variables)
     };
   }
+  giveItem(itemId, amount = 1) {
+    if (!_SaveManager.itemsJson) {
+      console.error("Items data not loaded yet!");
+      return;
+    }
+    const item = _SaveManager.itemsJson.items.find((i) => i.itemId === itemId);
+    if (!item) {
+      console.error(`Item with ID ${itemId} not found!`);
+      return;
+    }
+    const pocket = item.pocket;
+    const existingSlot = this.bag[pocket].find((slot) => slot.itemId === itemId);
+    if (existingSlot) {
+      existingSlot.quantity += amount;
+    } else {
+      this.bag[pocket].push({ itemId, quantity: amount });
+    }
+  }
+  takeItem(itemId, amount = 1) {
+    if (!_SaveManager.itemsJson) {
+      console.error("Items data not loaded yet!");
+      return;
+    }
+    const item = _SaveManager.itemsJson.items.find((i) => i.itemId === itemId);
+    if (!item) {
+      console.error(`Item with ID ${itemId} not found!`);
+      return;
+    }
+    const pocket = item.pocket;
+    const existingSlot = this.bag[pocket].find((slot) => slot.itemId === itemId);
+    if (existingSlot) {
+      existingSlot.quantity -= amount;
+      if (existingSlot.quantity <= 0) {
+        this.bag[pocket] = this.bag[pocket].filter((slot) => slot.itemId !== itemId);
+      }
+    } else {
+      console.warn(`Trying to take item ${itemId} that player doesn't have!`);
+    }
+  }
+};
+__publicField(_SaveManager, "itemsJson", null);
+__publicField(_SaveManager, "speciesJson", null);
+var SaveManager = _SaveManager;
+
+// src/ui-manager.ts
+var UIManager = class {
+  constructor() {
+    __publicField(this, "mapSignpostElement");
+    __publicField(this, "mapSignpostTextElement");
+    __publicField(this, "mapSignpostTimeout", null);
+    __publicField(this, "ANIMATION_DURATION_MS", 200);
+    __publicField(this, "startMenu", {
+      element: null,
+      cursorElements: null
+    });
+    __publicField(this, "bagMenu", null);
+    __publicField(this, "partyMenu", null);
+    this.mapSignpostElement = document.getElementById("map-signpost");
+    this.mapSignpostTextElement = this.mapSignpostElement.querySelector("span");
+    this.startMenu.element = document.getElementById("start-menu");
+    this.setupBagMenu();
+    this.setupPartyMenu();
+  }
+  async showMapSignpost(text) {
+    if (this.mapSignpostTimeout) {
+      window.clearTimeout(this.mapSignpostTimeout);
+      this.mapSignpostTimeout = null;
+    }
+    if (!this.mapSignpostElement.classList.contains("hidden")) {
+      this.mapSignpostElement.classList.add("hidden");
+      await new Promise(
+        (resolve) => setTimeout(resolve, this.ANIMATION_DURATION_MS)
+      );
+    }
+    this.mapSignpostTextElement.textContent = text;
+    void this.mapSignpostElement.offsetWidth;
+    this.mapSignpostElement.classList.remove("hidden");
+    this.mapSignpostTimeout = window.setTimeout(() => {
+      this.mapSignpostElement.classList.add("hidden");
+      this.mapSignpostTimeout = null;
+    }, 2500);
+  }
+  buildStartMenu(options) {
+    if (!this.startMenu.element) return;
+    this.startMenu.element.innerHTML = "";
+    options.forEach((option) => {
+      const optionElement = document.createElement("div");
+      optionElement.classList.add("start-menu-option");
+      const cursor = document.createElement("span");
+      cursor.textContent = "\u25B6";
+      cursor.classList.add("start-menu-cursor");
+      const text = document.createElement("span");
+      text.textContent = option;
+      optionElement.appendChild(cursor);
+      optionElement.appendChild(text);
+      this.startMenu.element.appendChild(optionElement);
+    });
+    this.startMenu.cursorElements = this.startMenu.element.querySelectorAll(".start-menu-cursor");
+  }
+  toggleStartMenu(isOpen) {
+    if (!this.startMenu.element) return;
+    if (isOpen) {
+      this.startMenu.element.classList.remove("hidden");
+    } else {
+      this.startMenu.element.classList.add("hidden");
+    }
+  }
+  toggleBagMenu(isOpen) {
+    if (!this.bagMenu || !this.bagMenu.element) return;
+    if (isOpen) {
+      this.bagMenu.element.classList.remove("hidden");
+    } else {
+      this.bagMenu.element.classList.add("hidden");
+    }
+  }
+  togglePartyMenu(isOpen) {
+    if (!this.partyMenu || !this.partyMenu.element) return;
+    if (isOpen) {
+      this.partyMenu.element.classList.remove("hidden");
+    } else {
+      this.partyMenu.element.classList.add("hidden");
+    }
+  }
+  updateStartMenuCursor(positionIndex) {
+    this.startMenu.cursorElements?.forEach(
+      (el) => el.classList.remove("active")
+    );
+    if (this.startMenu.cursorElements && this.startMenu.cursorElements[positionIndex]) {
+      this.startMenu.cursorElements[positionIndex].classList.add("active");
+    }
+  }
+  setupBagMenu() {
+    this.bagMenu = {
+      element: document.getElementById("bag-menu"),
+      titleElement: document.getElementById("bag-menu-title"),
+      bagElement: document.getElementById("bag"),
+      bagCurtainElement: document.getElementById("bag-curtain"),
+      leftArrowElement: document.getElementById("bag-left-arrow"),
+      rightArrowElement: document.getElementById("bag-right-arrow"),
+      upArrowElement: document.getElementById("bag-up-arrow"),
+      downArrowElement: document.getElementById("bag-down-arrow"),
+      itemsListElement: document.getElementById("bag-items-list"),
+      itemDetailsElement: document.getElementById("bag-item-details"),
+      itemDetailsIconElement: document.querySelector("#bag-item-icon"),
+      itemDetailsSummaryLinesElements: document.querySelectorAll(
+        "#bag-item-summary span"
+      ),
+      cursorElements: null
+    };
+  }
+  buildBagMenu(itemSlots, selectedPocket, selectedItemIndex, windowStartIndex) {
+    if (!this.bagMenu || !this.bagMenu.element || !this.bagMenu.itemsListElement)
+      return;
+    if (!SaveManager.itemsJson) {
+      console.error("Items data not loaded yet!");
+      return;
+    }
+    const pocketNameMap = {
+      ["POCKET_POKE_BALLS" /* POCKET_POKE_BALLS */]: "poke-balls",
+      ["POCKET_ITEMS" /* POCKET_ITEMS */]: "items",
+      ["POCKET_KEY_ITEMS" /* POCKET_KEY_ITEMS */]: "key-items",
+      ["POCKET_BERRY_POUCH" /* POCKET_BERRY_POUCH */]: "berry-pouch",
+      ["POCKET_TM_CASE" /* POCKET_TM_CASE */]: "tm-case"
+    };
+    if (this.bagMenu.titleElement) {
+      this.bagMenu.titleElement.classList.remove(
+        ...Object.values(pocketNameMap),
+        "hidden"
+      );
+      this.bagMenu.titleElement.classList.add(pocketNameMap[selectedPocket]);
+      this.bagMenu.bagElement?.classList.remove(
+        ...Object.values(pocketNameMap),
+        "closed"
+      );
+      this.bagMenu.bagElement?.classList.add(pocketNameMap[selectedPocket]);
+    }
+    const MAX_VISIBLE_ITEMS = 6;
+    const totalItemsCount = itemSlots.length + 1;
+    const startIndex = Math.max(
+      0,
+      Math.min(
+        windowStartIndex,
+        Math.max(0, totalItemsCount - MAX_VISIBLE_ITEMS)
+      )
+    );
+    this.bagMenu.itemsListElement.innerHTML = "";
+    for (let i = 0; i < MAX_VISIBLE_ITEMS; i++) {
+      const realIndex = startIndex + i;
+      if (realIndex >= totalItemsCount) break;
+      const itemElement = document.createElement("div");
+      itemElement.classList.add("bag-item");
+      const cursor = document.createElement("span");
+      cursor.textContent = "\u25B6";
+      cursor.classList.add("bag-menu-cursor");
+      if (realIndex === selectedItemIndex) {
+        cursor.classList.add("active");
+      }
+      const text = document.createElement("span");
+      const quantity = document.createElement("span");
+      quantity.classList.add("bag-item-quantity");
+      if (realIndex === itemSlots.length) {
+        text.textContent = "CANCEL";
+      } else {
+        const itemSlot = itemSlots[realIndex];
+        const item = SaveManager.itemsJson?.items.find(
+          (i2) => i2.itemId === itemSlot.itemId
+        );
+        if (!item) {
+          console.error(
+            `Item with ID ${itemSlot.itemId} not found in items data!`
+          );
+          text.textContent = "???";
+        } else {
+          text.textContent = `${item.english}`;
+          quantity.textContent = itemSlot.quantity > 1 ? `x ${itemSlot.quantity}` : "";
+        }
+      }
+      itemElement.appendChild(cursor);
+      itemElement.appendChild(text);
+      itemElement.appendChild(quantity);
+      this.bagMenu.itemsListElement.appendChild(itemElement);
+    }
+    this.bagMenu.itemDetailsIconElement?.setAttribute("hidden", "true");
+    this.bagMenu.itemDetailsSummaryLinesElements?.forEach(
+      (el) => el.textContent = ""
+    );
+    if (selectedItemIndex === itemSlots.length) {
+      if (this.bagMenu.itemDetailsIconElement) {
+        this.bagMenu.itemDetailsIconElement.style.backgroundPosition = itemIconsTable["ITEM_CANCEL"];
+        this.bagMenu.itemDetailsIconElement.removeAttribute("hidden");
+      }
+      if (this.bagMenu.itemDetailsSummaryLinesElements) {
+        this.bagMenu.itemDetailsSummaryLinesElements[0].textContent = "Close the BAG.";
+      }
+    } else {
+      const selectedItem = SaveManager.itemsJson?.items.find(
+        (i) => i.itemId === itemSlots[selectedItemIndex]?.itemId
+      );
+      if (selectedItem) {
+        if (this.bagMenu.itemDetailsIconElement) {
+          this.bagMenu.itemDetailsIconElement.style.backgroundPosition = itemIconsTable?.[selectedItem.itemId] || itemIconsTable["ITEM_NONE"];
+          this.bagMenu.itemDetailsIconElement.removeAttribute("hidden");
+        }
+        if (this.bagMenu.itemDetailsSummaryLinesElements) {
+          const summaryLines = selectedItem.description_english.replaceAll("\\n", "\n").split("\n");
+          this.bagMenu.itemDetailsSummaryLinesElements[0].textContent = summaryLines[0] || "";
+          this.bagMenu.itemDetailsSummaryLinesElements[1].textContent = summaryLines[1] || "";
+          this.bagMenu.itemDetailsSummaryLinesElements[2].textContent = summaryLines[2] || "";
+        }
+      }
+    }
+    if (this.bagMenu.upArrowElement && this.bagMenu.downArrowElement) {
+      this.bagMenu.upArrowElement.style.visibility = startIndex > 0 ? "visible" : "hidden";
+      this.bagMenu.downArrowElement.style.visibility = startIndex + MAX_VISIBLE_ITEMS < totalItemsCount ? "visible" : "hidden";
+    }
+    if (this.bagMenu.leftArrowElement && this.bagMenu.rightArrowElement) {
+      const currentPocketIndex = POCKET_ORDER.indexOf(selectedPocket);
+      this.bagMenu.leftArrowElement.style.visibility = currentPocketIndex > 0 ? "visible" : "hidden";
+      this.bagMenu.rightArrowElement.style.visibility = currentPocketIndex < POCKET_ORDER.length - 1 ? "visible" : "hidden";
+    }
+  }
+  clearBagMenuData() {
+    if (!this.bagMenu) return;
+    if (this.bagMenu.titleElement)
+      this.bagMenu.titleElement.className = "hidden";
+    if (this.bagMenu.itemsListElement)
+      this.bagMenu.itemsListElement.innerHTML = "";
+    if (this.bagMenu.itemDetailsIconElement) {
+      this.bagMenu.itemDetailsIconElement.style.backgroundPosition = "";
+      this.bagMenu.itemDetailsIconElement.setAttribute("hidden", "true");
+    }
+    if (this.bagMenu.itemDetailsSummaryLinesElements) {
+      this.bagMenu.itemDetailsSummaryLinesElements.forEach(
+        (el) => el.textContent = ""
+      );
+    }
+    if (this.bagMenu.upArrowElement)
+      this.bagMenu.upArrowElement.style.visibility = "hidden";
+    if (this.bagMenu.downArrowElement)
+      this.bagMenu.downArrowElement.style.visibility = "hidden";
+    if (this.bagMenu.leftArrowElement)
+      this.bagMenu.leftArrowElement.style.visibility = "hidden";
+    if (this.bagMenu.rightArrowElement)
+      this.bagMenu.rightArrowElement.style.visibility = "hidden";
+  }
+  async playSwitchBagPocketAnimation(targetPocket, onComplete) {
+    if (!this.bagMenu || !this.bagMenu.element || !this.bagMenu.bagCurtainElement || !this.bagMenu.bagElement)
+      return;
+    const targetPocketClassMap = {
+      ["POCKET_POKE_BALLS" /* POCKET_POKE_BALLS */]: "poke-balls",
+      ["POCKET_ITEMS" /* POCKET_ITEMS */]: "items",
+      ["POCKET_KEY_ITEMS" /* POCKET_KEY_ITEMS */]: "key-items",
+      ["POCKET_BERRY_POUCH" /* POCKET_BERRY_POUCH */]: "berry-pouch",
+      ["POCKET_TM_CASE" /* POCKET_TM_CASE */]: "tm-case"
+    };
+    const targetPocketClass = targetPocketClassMap[targetPocket];
+    const curtain = this.bagMenu.bagCurtainElement;
+    const bag = this.bagMenu.bagElement;
+    this.clearBagMenuData();
+    bag.style.transition = "none";
+    bag.classList.remove("items", "key-items", "poke-balls");
+    bag.classList.add("closed", "bag-up");
+    curtain.style.transition = "none";
+    curtain.classList.add("closed");
+    void curtain.offsetWidth;
+    bag.style.transition = "transform 83ms linear";
+    curtain.style.transition = "height 200ms linear";
+    bag.classList.remove("bag-up");
+    curtain.classList.remove("closed");
+    await this.waitFrames(5);
+    bag.classList.remove("closed");
+    bag.classList.add(targetPocketClass);
+    await this.waitFrames(7);
+    await this.waitFrames(11);
+    onComplete();
+  }
+  waitFrames(frames) {
+    const msPerFrame = 1e3 / 60;
+    return new Promise((resolve) => setTimeout(resolve, frames * msPerFrame));
+  }
+  async playBagOpenAnimation() {
+    await this.playSlideOpenAnimation(() => {
+      this.toggleBagMenu(true);
+    });
+  }
+  async playPartyOpenAnimation() {
+    await this.playFadeAnimation(() => {
+      this.togglePartyMenu(true);
+    });
+  }
+  async playSlideOpenAnimation(action) {
+    const transitionElement = document.getElementById("screen-transition");
+    if (!transitionElement) return;
+    transitionElement.style.transition = `opacity ${10 * 1e3 / 60}ms steps(10, end)`;
+    transitionElement.style.transform = "translateY(0)";
+    transitionElement.style.opacity = "1";
+    await this.waitFrames(10);
+    action();
+    await this.waitFrames(18);
+    transitionElement.style.transition = `transform ${10 * 1e3 / 60}ms steps(10, end), opacity ${16 * 1e3 / 60}ms steps(16, end)`;
+    transitionElement.style.transform = "translateY(-100%)";
+    await this.waitFrames(16);
+  }
+  async playBagCloseAnimation() {
+    await this.playSlideCloseAnimation(() => {
+      this.toggleBagMenu(false);
+    });
+  }
+  async playPartyCloseAnimation() {
+    await this.playFadeAnimation(() => {
+      this.togglePartyMenu(false);
+    });
+  }
+  async playSlideCloseAnimation(action) {
+    const transitionElement = document.getElementById("screen-transition");
+    if (!transitionElement) return;
+    transitionElement.style.transition = `transform ${10 * 1e3 / 60}ms steps(10, end), opacity ${16 * 1e3 / 60}ms steps(16, end)`;
+    transitionElement.style.transform = "translateY(0)";
+    transitionElement.style.opacity = "1";
+    await this.waitFrames(16);
+    action();
+    await this.waitFrames(18);
+    transitionElement.style.transition = `opacity ${10 * 1e3 / 60}ms steps(10, end)`;
+    transitionElement.style.opacity = "0";
+    await this.waitFrames(10);
+  }
+  async playFadeAnimation(action) {
+    const transitionElement = document.getElementById("screen-transition");
+    if (!transitionElement) return;
+    transitionElement.style.transform = "translateY(0)";
+    transitionElement.style.transition = `opacity ${10 * 1e3 / 60}ms steps(10, end)`;
+    transitionElement.style.opacity = "1";
+    await this.waitFrames(10);
+    action();
+    await this.waitFrames(5);
+    transitionElement.style.opacity = "0";
+    await this.waitFrames(10);
+  }
+  async playBagWobbleAnimation() {
+    if (!this.bagMenu || !this.bagMenu.bagElement) return;
+    const bag = this.bagMenu.bagElement;
+    bag.classList.remove("bag-wobbling");
+    void bag.offsetWidth;
+    bag.classList.add("bag-wobbling");
+  }
+  setupPartyMenu() {
+    this.partyMenu = {
+      element: document.getElementById("party-menu"),
+      slots: document.querySelectorAll(
+        "#party-menu .slot, #party-menu .main-slot"
+      ),
+      cancel: document.querySelector("#party-menu .cancel")
+    };
+  }
+  buildPartyMenu(party, currentIndex) {
+    if (!this.partyMenu || !this.partyMenu.slots || !this.partyMenu.cancel) return;
+    for (let i = 0; i < 6; i++) {
+      const slotElement = this.partyMenu.slots[i];
+      const pkmn = party[i];
+      if (!pkmn) {
+        slotElement.classList.add("empty");
+        continue;
+      }
+      let icon = slotElement.querySelector(".icon");
+      if (!icon) {
+        slotElement.innerHTML = `
+          <div class="icon"></div>
+          <div class="item"></div>
+          <span class="nickname"></span>
+          <span class="level"></span>
+          <div class="gender"></div>
+          <span class="currentHP"></span>
+          <span class="maxHP"></span>
+          <div class="health"></div>
+        `;
+        icon = slotElement.querySelector(".icon");
+      }
+      const speciesName = pkmn.speciesId.replace("SPECIES_", "").toLowerCase();
+      icon.style.backgroundImage = `url('./graphics/pokemon/${speciesName}/icon.png')`;
+      slotElement.querySelector(".nickname").textContent = pkmn.nickname;
+      slotElement.querySelector(".level").textContent = pkmn.level.toString();
+      slotElement.querySelector(".currentHP").textContent = pkmn.currentHP.toString();
+      slotElement.querySelector(".maxHP").textContent = pkmn.stats.hp.toString();
+      const genderEl = slotElement.querySelector(".gender");
+      genderEl.className = `gender ${pkmn.gender === "male" ? "gender-male" : "gender-female"}`;
+      if (currentIndex === i) {
+        slotElement.classList.add("current");
+      } else {
+        slotElement.classList.remove("current");
+      }
+      slotElement.classList.remove("empty");
+    }
+    if (currentIndex === party.length) {
+      this.partyMenu.cancel.classList.add("active");
+    } else {
+      this.partyMenu.cancel.classList.remove("active");
+    }
+  }
 };
 
 // src/menu-manager.ts
 var MenuManager = class {
-  constructor(inputHandler, uiManager) {
+  constructor() {
+    __publicField(this, "menuStack", []);
+  }
+  get isOpen() {
+    return this.menuStack.length > 0;
+  }
+  push(menu) {
+    this.menuStack.push(menu);
+    menu.open();
+  }
+  pop() {
+    const menu = this.menuStack.pop();
+    if (menu) {
+      menu.close();
+    }
+  }
+  closeAll() {
+    while (this.menuStack.length > 0) {
+      this.pop();
+    }
+  }
+  update() {
+    if (!this.isOpen) return;
+    const activeMenu = this.menuStack[this.menuStack.length - 1];
+    activeMenu.update();
+  }
+};
+var BagMenu = class {
+  constructor(menuManager, inputHandler, uiManager, saveManager) {
+    this.menuManager = menuManager;
     this.inputHandler = inputHandler;
     this.uiManager = uiManager;
-    __publicField(this, "isOpen", false);
+    this.saveManager = saveManager;
+    __publicField(this, "currentPocket", "POCKET_ITEMS" /* POCKET_ITEMS */);
+    __publicField(this, "currentPocketIndex", 0);
+    __publicField(this, "cursorIndex", 0);
+    __publicField(this, "windowStartIndex", 0);
+    __publicField(this, "isAnimating", false);
+    __publicField(this, "MAX_VISIBLE_ITEMS", 6);
+    __publicField(this, "SCROLL_UP_THRESHOLD", 2);
+    __publicField(this, "SCROLL_DOWN_THRESHOLD", 3);
+    __publicField(this, "audioManager", AudioManager.getInstance());
+    this.currentPocket = saveManager.uiState.bag.lastPocket;
+    this.currentPocketIndex = POCKET_ORDER.indexOf(this.currentPocket);
+    this.cursorIndex = saveManager.uiState.bag.lastIndices[this.currentPocket];
+    this.windowStartIndex = saveManager.uiState.bag.lastWindowStarts[this.currentPocket];
+  }
+  async open() {
+    this.isAnimating = true;
+    this.updateItems();
+    await this.uiManager.playBagOpenAnimation();
+    this.isAnimating = false;
+  }
+  close() {
+    this.uiManager.toggleBagMenu(false);
+  }
+  async update() {
+    if (this.isAnimating) return;
+    if (this.inputHandler.isActionJustPressed("B" /* B */)) {
+      this.isAnimating = true;
+      this.audioManager.playSFX("cursor_move");
+      await this.uiManager.playBagCloseAnimation();
+      this.menuManager.pop();
+      return;
+    }
+    const currentItems = this.saveManager.bag[this.currentPocket] || [];
+    const maxIndex = currentItems.length;
+    const maxWindowIndex = Math.max(0, currentItems.length + 1 - this.MAX_VISIBLE_ITEMS);
+    let cursorMoved = false;
+    if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
+      if (this.cursorIndex < maxIndex) {
+        this.cursorIndex++;
+        const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
+        if (relativeCursorIndex >= this.SCROLL_DOWN_THRESHOLD && this.windowStartIndex < maxWindowIndex) {
+          this.windowStartIndex++;
+        }
+        cursorMoved = true;
+      }
+    } else if (this.inputHandler.isActionJustPressed("UP" /* UP */)) {
+      if (this.cursorIndex > 0) {
+        this.cursorIndex--;
+        const relativeCursorIndex = this.cursorIndex - this.windowStartIndex;
+        if (relativeCursorIndex < this.SCROLL_UP_THRESHOLD && this.windowStartIndex > 0) {
+          this.windowStartIndex--;
+        }
+        cursorMoved = true;
+      }
+    }
+    if (this.inputHandler.isActionJustPressed("A" /* A */)) {
+      if (this.cursorIndex === currentItems.length) {
+        this.isAnimating = true;
+        this.audioManager.playSFX("cursor_move");
+        await this.uiManager.playBagCloseAnimation();
+        this.menuManager.pop();
+        return;
+      }
+    }
+    if (this.inputHandler.isActionJustPressed("LEFT" /* LEFT */)) {
+      await this.switchPocket("left");
+    }
+    if (this.inputHandler.isActionJustPressed("RIGHT" /* RIGHT */)) {
+      await this.switchPocket("right");
+    }
+    if (cursorMoved) {
+      this.saveManager.uiState.bag.lastIndices[this.currentPocket] = this.cursorIndex;
+      this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] = this.windowStartIndex;
+      this.audioManager.playSFX("bag_cursor");
+      this.updateItems();
+      this.uiManager.playBagWobbleAnimation();
+    }
+  }
+  async switchPocket(direction) {
+    if (direction === "left" && this.currentPocketIndex > 0) {
+      this.currentPocketIndex--;
+    } else if (direction === "right" && this.currentPocketIndex < POCKET_ORDER.length - 1) {
+      this.currentPocketIndex++;
+    } else {
+      return;
+    }
+    this.isAnimating = true;
+    this.currentPocket = POCKET_ORDER[this.currentPocketIndex];
+    this.saveManager.uiState.bag.lastPocket = this.currentPocket;
+    this.windowStartIndex = this.saveManager.uiState.bag.lastWindowStarts[this.currentPocket] || 0;
+    this.cursorIndex = this.saveManager.uiState.bag.lastIndices[this.currentPocket] || 0;
+    this.audioManager.playSFX("bag_pocket");
+    await this.uiManager.playSwitchBagPocketAnimation(this.currentPocket, () => {
+      this.updateItems();
+      this.isAnimating = false;
+    });
+  }
+  updateItems() {
+    const itemsToDisplay = this.saveManager.bag[this.currentPocket] || [];
+    this.uiManager.buildBagMenu(
+      itemsToDisplay,
+      this.currentPocket,
+      this.cursorIndex,
+      this.windowStartIndex
+    );
+  }
+};
+var PartyMenu = class {
+  constructor(menuManager, inputHandler, uiManager, saveManager) {
+    this.menuManager = menuManager;
+    this.inputHandler = inputHandler;
+    this.uiManager = uiManager;
+    this.saveManager = saveManager;
+    __publicField(this, "cursorIndex", 0);
+    __publicField(this, "isAnimating", false);
+    __publicField(this, "audioManager", AudioManager.getInstance());
+  }
+  async open() {
+    this.isAnimating = true;
+    this.updateParty();
+    await this.uiManager.playPartyOpenAnimation();
+    this.isAnimating = false;
+  }
+  close() {
+    this.uiManager.togglePartyMenu(false);
+  }
+  async update() {
+    if (this.isAnimating) return;
+    let cursorMoved = false;
+    if (this.inputHandler.isActionJustPressed("B" /* B */)) {
+      this.isAnimating = true;
+      this.audioManager.playSFX("cursor_move");
+      await this.uiManager.playPartyCloseAnimation();
+      this.menuManager.pop();
+      return;
+    }
+    if (this.inputHandler.isActionJustPressed("A" /* A */)) {
+      if (this.cursorIndex === this.saveManager.pokemonParty.length) {
+        this.isAnimating = true;
+        this.audioManager.playSFX("cursor_move");
+        await this.uiManager.playPartyCloseAnimation();
+        this.menuManager.pop();
+        return;
+      }
+    }
+    const party = this.saveManager.pokemonParty;
+    if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
+      cursorMoved = true;
+      this.audioManager.playSFX("cursor_move");
+      if (this.cursorIndex < party.length) {
+        this.cursorIndex++;
+      } else {
+        this.cursorIndex = 0;
+      }
+    } else if (this.inputHandler.isActionJustPressed("UP" /* UP */)) {
+      cursorMoved = true;
+      this.audioManager.playSFX("cursor_move");
+      if (this.cursorIndex > 0) {
+        this.cursorIndex--;
+      } else {
+        this.cursorIndex = party.length;
+      }
+    }
+    if (cursorMoved) {
+      this.updateParty();
+    }
+  }
+  updateParty() {
+    const party = this.saveManager.pokemonParty;
+    this.uiManager.buildPartyMenu(party, this.cursorIndex);
+  }
+};
+var StartMenu = class {
+  constructor(menuManager, inputHandler, uiManager, saveManager) {
+    this.menuManager = menuManager;
+    this.inputHandler = inputHandler;
+    this.uiManager = uiManager;
+    this.saveManager = saveManager;
     __publicField(this, "cursorIndex", 0);
     __publicField(this, "options", [
       "POK\xE9DEX",
@@ -3904,25 +4928,16 @@ var MenuManager = class {
     __publicField(this, "audioManager", AudioManager.getInstance());
     this.uiManager.buildStartMenu(this.options);
   }
-  toggle() {
-    this.isOpen = !this.isOpen;
-    if (this.isOpen) {
-      this.audioManager.playSFX("menu_open");
-    } else {
-      this.audioManager.playSFX("cursor_move");
-    }
+  open() {
     this.cursorIndex = 0;
-    this.uiManager.toggleStartMenu(this.isOpen);
+    this.audioManager.playSFX("menu_open");
+    this.uiManager.toggleStartMenu(true);
     this.uiManager.updateStartMenuCursor(this.cursorIndex);
   }
   close() {
-    this.isOpen = false;
-    this.cursorIndex = 0;
     this.uiManager.toggleStartMenu(false);
-    this.uiManager.updateStartMenuCursor(this.cursorIndex);
   }
   update() {
-    if (!this.isOpen) return;
     let moved = false;
     if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
       this.cursorIndex = (this.cursorIndex + 1) % this.options.length;
@@ -3936,7 +4951,7 @@ var MenuManager = class {
       this.selectCurrentOption();
     }
     if (this.inputHandler.isActionJustPressed("B" /* B */) || this.inputHandler.isActionJustPressed("START" /* START */)) {
-      this.close();
+      this.menuManager.closeAll();
     }
     if (moved) {
       this.audioManager.playSFX("cursor_move");
@@ -3945,16 +4960,34 @@ var MenuManager = class {
   }
   selectCurrentOption() {
     const selected = this.options[this.cursorIndex];
-    console.log(`[MenuManager] Selected option: ${selected}`);
+    console.log("\u{1F680} ~ StartMenu ~ selectCurrentOption ~ selected:", selected);
     this.audioManager.playSFX("cursor_move");
     if (selected === "EXIT") {
-      this.close();
+      this.menuManager.closeAll();
+    } else if (selected === "BAG") {
+      this.menuManager.push(
+        new BagMenu(
+          this.menuManager,
+          this.inputHandler,
+          this.uiManager,
+          this.saveManager
+        )
+      );
+    } else if (selected === "POK\xE9MON") {
+      this.menuManager.push(
+        new PartyMenu(
+          this.menuManager,
+          this.inputHandler,
+          this.uiManager,
+          this.saveManager
+        )
+      );
     }
   }
 };
 
 // src/game.ts
-var Game = class {
+var Game = class _Game {
   constructor() {
     __publicField(this, "renderer");
     __publicField(this, "input");
@@ -3971,49 +5004,53 @@ var Game = class {
     __publicField(this, "audioManager");
     __publicField(this, "lastUpdateTime", 0);
     __publicField(this, "effectManager", new EffectManager());
-    this.audioManager = AudioManager.getInstance();
-    this.uiManager = new UIManager();
-    this.saveManager = new SaveManager();
-    this.input = new InputHandler();
-    this.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
-    this.player = new Player(this.input, this.saveManager);
-    this.dialogueManager = new DialogueManager(this.input);
-    this.menuManager = new MenuManager(this.input, this.uiManager);
-    this.entityManager = new EntityManager(
+  }
+  static async createInstance() {
+    const game = new _Game();
+    game.audioManager = AudioManager.getInstance();
+    game.uiManager = new UIManager();
+    game.saveManager = await SaveManager.initialize();
+    game.input = new InputHandler();
+    game.camera = new Camera(SCREEN_WIDTH, SCREEN_HEIGHT);
+    game.player = new Player(game.input, game.saveManager);
+    game.dialogueManager = new DialogueManager(game.input);
+    game.menuManager = new MenuManager();
+    game.entityManager = new EntityManager(
       assetLoader,
-      this.player,
-      this.saveManager
+      game.player,
+      game.saveManager
     );
-    this.renderer = new Renderer(
+    game.renderer = new Renderer(
       "game-canvas",
       SCREEN_WIDTH,
       SCREEN_HEIGHT,
-      this.entityManager
+      game.entityManager
     );
-    this.mapManager = new MapManager(this.renderer, this.player);
-    this.scriptRunner = new ScriptRunner(
+    game.mapManager = new MapManager(game.renderer, game.player);
+    game.scriptRunner = new ScriptRunner(
       assetLoader,
-      this.entityManager,
-      this.dialogueManager,
-      this.effectManager,
-      this.saveManager
+      game.entityManager,
+      game.dialogueManager,
+      game.effectManager,
+      game.saveManager
     );
-    this.transitionManager = new TransitionManager(
-      this.renderer,
-      this.effectManager,
-      this.player,
-      this.camera,
-      this.mapManager,
-      this.entityManager,
-      this.scriptRunner,
-      this.uiManager
+    game.transitionManager = new TransitionManager(
+      game.renderer,
+      game.effectManager,
+      game.player,
+      game.camera,
+      game.mapManager,
+      game.entityManager,
+      game.scriptRunner,
+      game.uiManager
     );
-    this.player.onStepComplete = (gridX, gridY) => {
-      this.onPlayerStep(gridX, gridY);
+    game.player.onStepComplete = (gridX, gridY) => {
+      game.onPlayerStep(gridX, gridY);
     };
-    this.player.onBump = (targetGridX, targetGridY, direction) => {
-      this.handlePlayerBump(targetGridX, targetGridY, direction);
+    game.player.onBump = (targetGridX, targetGridY, direction) => {
+      game.handlePlayerBump(targetGridX, targetGridY, direction);
     };
+    return game;
   }
   async start() {
     await this.scriptRunner.executeScript("EventScript_ResetAllMapFlags");
@@ -4101,7 +5138,7 @@ var Game = class {
       if (this.input.isActionJustPressed("START" /* START */)) {
         if (this.dialogueManager.dialogueType === "signpost") {
           this.dialogueManager.abortDialogue();
-          this.menuManager.toggle();
+          this.menuManager.push(new StartMenu(this.menuManager, this.input, this.uiManager, this.saveManager));
           return;
         }
       }
@@ -4110,7 +5147,7 @@ var Game = class {
     }
     if (!this.menuManager.isOpen) {
       if (this.input.isActionJustPressed("START" /* START */) && !this.player.isMoving) {
-        this.menuManager.toggle();
+        this.menuManager.push(new StartMenu(this.menuManager, this.input, this.uiManager, this.saveManager));
         return;
       }
     } else {
@@ -4248,7 +5285,9 @@ var Game = class {
       { key: "player_jump", path: "./sound/SE/player_jump.wav" },
       { key: "player_bump", path: "./sound/SE/Player bump.ogg" },
       { key: "door_open", path: "./sound/SE/door_open.wav" },
-      { key: "exit_building", path: "./sound/SE/exit_building.wav" }
+      { key: "exit_building", path: "./sound/SE/exit_building.wav" },
+      { key: "bag_cursor", path: "./sound/SE/bag_cursor.wav" },
+      { key: "bag_pocket", path: "./sound/SE/bag_pocket.wav" }
     ]);
   }
   async handlePlayerBump(targetGridX, targetGridY, direction) {
@@ -4408,8 +5447,12 @@ var Game = class {
 };
 
 // src/index.ts
-var game = new Game();
-game.start();
+async function main() {
+  const game = await Game.createInstance();
+  game.start();
+}
+main();
 //! Control flow exception to signal a return from the current script
 //! Control flow exception to signal the end of the current script
 //! Control flow exception to prevent executing further commands in the current script after a jump
+//! gives 1 of each item for testing

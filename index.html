@@ -10,6 +10,17 @@
         src: url("./fonts/pokemon-frlg.ttf") format("truetype");
       }
 
+      span,
+      div,
+      p {
+        font-family: "PokemonFireRed", sans-serif;
+        text-shadow:
+          1px 0px 0px #d0d0c8,
+          1px 1px 0px #d0d0c8,
+          0px 1px 0px #d0d0c8;
+        color: rgb(96, 96, 96);
+      }
+
       body {
         background: #202020;
         display: flex;
@@ -65,11 +76,15 @@
 
       #map-signpost.hidden {
         transform: translateY(-100%);
+        display: flex;
       }
 
       #map-signpost span {
         font-family: "PokemonFireRed";
-        text-shadow: 1px 0px 0px #d0d0c8, 1px 1px 0px #d0d0c8, 0px 1px 0px #d0d0c8;
+        text-shadow:
+          1px 0px 0px #d0d0c8,
+          1px 1px 0px #d0d0c8,
+          0px 1px 0px #d0d0c8;
         text-align: center;
         font-size: 14px;
         color: rgb(96, 96, 96);
@@ -103,7 +118,10 @@
       .dialogue-line {
         font-family: "PokemonFireRed";
         font-size: 13px;
-        text-shadow: 1px 0px 0px #d0d0c8, 1px 1px 0px #d0d0c8, 0px 1px 0px #d0d0c8;
+        text-shadow:
+          1px 0px 0px #d0d0c8,
+          1px 1px 0px #d0d0c8,
+          0px 1px 0px #d0d0c8;
         word-spacing: 4px;
         height: 16px;
         display: flex;
@@ -154,7 +172,8 @@
         right: 0;
         width: 60px;
         border: 8px solid #0000;
-        border-image: url("./graphics/text_window/no_bg_type1.png") 8 fill stretch;
+        border-image: url("./graphics/text_window/no_bg_type1.png") 8 fill
+          stretch;
         image-rendering: pixelated;
         display: flex;
         flex-direction: column;
@@ -162,7 +181,10 @@
         font-family: "PokemonFireRed";
         font-size: 14px;
         color: rgb(96, 96, 96);
-        text-shadow: 1px 0px 0px #d0d0c8, 1px 1px 0px #d0d0c8, 0px 1px 0px #d0d0c8;
+        text-shadow:
+          1px 0px 0px #d0d0c8,
+          1px 1px 0px #d0d0c8,
+          0px 1px 0px #d0d0c8;
       }
 
       .start-menu-option {
@@ -180,15 +202,610 @@
         opacity: 1;
       }
 
-      #start-menu.hidden {
+      .hidden {
+        display: none !important;
+      }
+
+
+      #bag-menu {
+        background-image: url("./graphics/item_menu/background_male.png");
+        width: 240px;
+        height: 160px;
+        position: absolute;
+        top: 0;
+        left: 0;
+        image-rendering: pixelated;
+        z-index: 50;
+        display: block;
+      }
+
+      #bag {
+        background-image: url("./graphics/item_menu/bag_male.png");
+        width: 64px;
+        height: 64px;
+        position: absolute;
+        top: 36px;
+        left: 8px;
+        image-rendering: pixelated;
+        z-index: 51;
+        transition: transform 83ms linear;
+        transform-origin: bottom center;
+        backface-visibility: hidden;
+      }
+
+      #bag.items {
+        background-position: 64px 64px;
+      }
+
+      #bag.key-items {
+        background-position: 0 64px;
+      }
+
+      #bag.poke-balls {
+        background-position: 64px 0;
+      }
+
+      #bag.closed {
+        background-position: 0 0;
+      }
+
+      #bag.bag-up {
+        transform: translateY(-5px);
+      }
+
+      @keyframes bagWobble {
+        0% {
+          transform: rotate(0);
+        }
+        17% {
+          transform: rotate(5deg);
+        }
+        33% {
+          transform: rotate(0);
+        }
+        50% {
+          transform: rotate(-5deg);
+        }
+        68% {
+          transform: rotate(0);
+        }
+        85% {
+          transform: rotate(5deg);
+        }
+        100% {
+          transform: rotate(0);
+        }
+      }
+
+      #bag.bag-wobbling {
+        animation: bagWobble 150ms steps(7, end);
+      }
+
+      #bag-menu-title {
+        position: absolute;
+        /* crop image */
+        background-position: 0 0; /* 0 0 -> items, 0, -32 -> key items, 0, -64 -> pokeballs */
+        background-image: url("./graphics/item_menu/bag_menu_titles.png");
+        width: 80px;
+        height: 31px;
+        background-size: cover;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+        top: 0px;
+        left: 0px;
+        z-index: 52;
+      }
+
+      #bag-menu-title.items {
+        background-position: 0 0;
+      }
+
+      #bag-menu-title.key-items {
+        background-position: 0 -32px;
+      }
+
+      #bag-menu-title.poke-balls {
+        background-position: 0 -64px;
+      }
+
+      #bag-items-list {
+        position: absolute;
+        top: 10px;
+        left: 97px;
+        right: 17px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .bag-item {
+        font-family: "PokemonFireRed";
+        font-size: 14px;
+        color: rgb(96, 96, 96);
+        text-shadow:
+          1px 0px 0px #d0d0c8,
+          1px 1px 0px #d0d0c8,
+          0px 1px 0px #d0d0c8;
+      }
+
+      .bag-item-quantity {
+        font-size: 11px;
+        position: absolute;
+        right: 0;
+        transform: translateY(2px);
+        word-spacing: -3px;
+      }
+
+      .bag-menu-cursor {
+        width: 8px;
+        opacity: 0;
+        position: absolute;
+        left: -8px;
+      }
+
+      .bag-menu-cursor.active {
+        opacity: 1;
+      }
+
+      .arrow {
+        background-image: url("./graphics/item_menu/bag_red_arrows.png");
+        width: 16px;
+        height: 16px;
+        image-rendering: pixelated;
+        position: absolute;
+        z-index: 52;
+      }
+
+      @keyframes leftArrowAnim {
+        0% {
+          transform: translateX(0);
+        }
+
+        50% {
+          transform: translateX(-4px);
+        }
+
+        100% {
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes rightArrowAnim {
+        0% {
+          transform: translateX(0);
+        }
+
+        50% {
+          transform: translateX(4px);
+        }
+
+        100% {
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes upArrowAnim {
+        0% {
+          transform: translateY(0);
+        }
+
+        50% {
+          transform: translateY(-4px);
+        }
+
+        100% {
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes downArrowAnim {
+        0% {
+          transform: translateY(0);
+        }
+
+        50% {
+          transform: translateY(4px);
+        }
+
+        100% {
+          transform: translateY(0);
+        }
+      }
+
+      #bag-left-arrow {
+        top: 64px;
+        left: 1px;
+        background-position: 0 16px;
+        animation: leftArrowAnim 0.6s steps(3) infinite;
+      }
+
+      #bag-right-arrow {
+        top: 64px;
+        left: 63px;
+        background-position: 16px 16px;
+        animation: rightArrowAnim 0.6s steps(3) infinite;
+      }
+
+      #bag-up-arrow {
+        top: 1px;
+        left: 152px;
+        background-position: 0 0;
+        animation: upArrowAnim 0.6s steps(3) infinite;
+      }
+
+      #bag-down-arrow {
+        top: 96px;
+        left: 152px;
+        background-position: 16px 0;
+        animation: downArrowAnim 0.6s steps(3) infinite;
+      }
+
+      #bag-item-details {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 48px;
+      }
+
+      #bag-item-icon {
+        position: absolute;
+        top: 12px;
+        left: 8px;
+        width: 24px;
+        height: 24px;
+        background-image: url("graphics/item_menu/items-sheet.png");
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+
+      #bag-item-summary {
+        position: absolute;
+        top: 8px;
+        left: 44px;
+        right: 8px;
+        bottom: 8px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        font-family: "PokemonFireRed";
+        font-size: 13px;
+        line-height: 11px;
+        color: #fff;
+        text-shadow:
+          1px 0px 0px rgb(99, 99, 99),
+          1px 1px 0px rgb(99, 99, 99),
+          0px 1px 0px rgb(99, 99, 99);
+      }
+
+      #bag-item-summary .line1,
+      #bag-item-summary .line2,
+      #bag-item-summary .line3 {
+        display: block;
+        min-height: 11px;
+      }
+
+      #bag-curtain {
+        background: rgb(214, 181, 82);
+        position: absolute;
+        top: 8px;
+        left: 88px;
+        width: 144px;
+        height: 0px;
+        z-index: 53;
+        transition: height 200ms ease-out;
+      }
+
+      #bag-curtain.closed {
+        height: 95px;
+      }
+
+      #screen-transition {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: #000;
+        opacity: 0;
+        z-index: 100;
+        pointer-events: none;
+        transform: translateY(0);
+      }
+
+      #party-menu {
+        background-image: url("./graphics/party_menu/background.png");
+        width: 240px;
+        height: 160px;
+        position: absolute;
+        top: 0;
+        left: 0;
+        image-rendering: pixelated;
+        z-index: 50;
+        display: block;
+      }
+
+      #party-menu .main-slot {
+        position: relative;
+        top: 20px;
+        left: 2px;
+        width: 84px;
+        height: 57px;
+        background-image: url("./graphics/party_menu/party_main_slot.png");
+        background-size: cover;
+        background-position: 0 0;
+        image-rendering: pixelated;
+      }
+
+      #party-menu .main-slot.current {
+        background-position: 0 -57px;
+        top: 18px;
+      }
+
+      #party-menu .main-slot.selected {
+        background-position: 0 -114px;
+      }
+
+      #party-menu .main-slot.selected.current {
+        background-position: 0 -171px;
+      }
+
+      #party-menu .main-slot.active {
+        background-position: 0 -228px;
+        top: 18px;
+      }
+
+      #party-menu .slot {
+        position: absolute;
+        width: 150px;
+        height: 24px;
+        background-image: url("./graphics/party_menu/party_slot.png");
+        background-size: cover;
+        background-position: 0 0;
+        image-rendering: pixelated;
+        left: 88px;
+      }
+
+      #party-menu .slot.current {
+        background-position: 0 -24px;
+      }
+
+      #party-menu .slot.selected {
+        background-position: 0 -48px;
+      }
+
+      #party-menu .slot.selected.current {
+        background-position: 0 -72px;
+      }
+
+      #party-menu .slot.active {
+        background-position: 0 -96px;
+      }
+
+      #party-menu .slot.empty {
+        background-position: 0 -120px;
+      }
+
+      #party-menu .slot:nth-child(2) {
+        top: 9px;
+      }
+
+      #party-menu .slot:nth-child(3) {
+        top: 33px;
+      }
+
+      #party-menu .slot:nth-child(4) {
+        top: 57px;
+      }
+
+      #party-menu .slot:nth-child(5) {
+        top: 81px;
+      }
+
+      #party-menu .slot:nth-child(6) {
+        top: 105px;
+      }
+
+      #party-menu .cancel {
+        background-image: url("./graphics/party_menu/cancel.png");
+        width: 54px;
+        height: 24px;
+        image-rendering: pixelated;
+        position: absolute;
+        left: 184px;
+        top: 131px;
+      }
+
+      #party-menu .cancel.active {
+        background-position: 0 -24px;
+        top: 132px
+      }
+
+      #party-menu .dialogue-box {
+        position: absolute;
+        bottom: 7px;
+        left: 9px;
+        z-index: 100;
+        color: rgb(96, 96, 96);
+      }
+
+      #party-menu .icon {
+        width: 32px;
+        height: 32px;
+        position: absolute;
+        top: 0px;
+        left: -2px;
+        background-size: cover;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+        animation: pokemonIconAnim 300ms steps(2) infinite;
+      }
+
+      #party-menu .main-slot .icon {
+        background-image: url("./graphics/pokemon/hariyama/icon.png");
+      }
+
+      #party-menu .slot:nth-child(2) .icon {
+        background-image: url("./graphics/pokemon/graveler/icon.png");
+      }
+
+      #party-menu .slot .icon {
+        top: -7px;
+        left: -4px;
+      }
+
+      @keyframes pokemonIconAnim {
+        0%,
+        49.99% {
+          background-position: 0 0;
+        }
+        50%,
+        100% {
+          background-position: 0 -32px;
+        }
+      }
+
+      #party-menu .nickname,
+      #party-menu .level,
+      #party-menu .currentHP,
+      #party-menu .maxHP {
+        color: #f8f8f8;
+        text-shadow:
+          1px 0px 0px #707070,
+          1px 1px 0px #707070,
+          0px 1px 0px #707070;
+        font-size: 11px;
+        position: absolute;
+      }
+
+      #party-menu .main-slot .nickname {
+        top: 16px;
+        left: 33px;
+      }
+
+      #party-menu .main-slot.current .nickname, #party-menu .main-slot.active .nickname {
+        top: 18px;
+      }
+
+      #party-menu .main-slot .level {
+        top: 26px;
+        left: 46px;
+      }
+
+      #party-menu .main-slot.active .level, #party-menu .main-slot.current .level {
+        top: 28px;
+      }
+
+      #party-menu .main-slot .currentHP {
+        top: 42.5px;
+        left: 44px;
+      }
+
+      #party-menu .main-slot.current .currentHP, #party-menu .main-slot.active .currentHP {
+        top: 44.5px;
+      }
+
+      #party-menu .main-slot .maxHP {
+        top: 42.5px;
+        left: 65px;
+      }
+
+      #party-menu .main-slot.current .maxHP, #party-menu .main-slot.active .maxHP {
+        top: 44.5px;
+      }
+
+      #party-menu .slot .nickname {
+        top: 4px;
+        left: 30px;
+      }
+
+      #party-menu .slot .level {
+        top: 13px;
+        left: 48px;
+      }
+
+      #party-menu .slot .currentHP {
+        top: 13px;
+        left: 110px;
+      }
+
+      #party-menu .slot .maxHP {
+        top: 13px;
+        left: 130px;
+      }
+
+      .gender {
+        width: 5px;
+        height: 8px;
+      }
+
+      .main-slot .gender {
+        left: 70px;
+        top: 28px;
+        position: absolute;
+      }
+
+      .slot .gender {
+        left: 72px;
+        top: 15px;
+        position: absolute;
+      }
+
+      .gender-male {
+        background-image: url("./graphics/party_menu/gender_male.png");
+      }
+
+      .gender-female {
+        background-image: url("./graphics/party_menu/gender_female.png");
+      }
+
+      /* NOTE: I had to make the health bar slightly wider and slightly to the left 
+        because the background image was leaking a pixel on the left side, 
+        and the health bar was not fully covering it. (even though the health bar was 48px wide
+        and the background image is 48px wide)
+      */
+      .health {
+        position: absolute;
+        width: 48.15px; 
+        height: 2px;
+        background-color: #70f8a8;
+        
+        box-shadow: 0px -1px 0px #58d080;
+        image-rendering: pixelated; 
+        transform-origin: left center;
+        will-change: transform;
+      }
+
+      .main-slot .health {
+        top: 40px;
+        left: 29.9px;
+      }
+
+      .main-slot.active .health, .main-slot.current .health {
+        top: 42px;
+        left: 29.9px;
+      }
+
+      .slot .health {
+        top: 10px;
+        left: 95.9px;
+      }
+
+      .slot.empty .health {
         display: none;
       }
     </style>
   </head>
   <body>
     <div id="game-container">
+      <!-- MAP SIGNPOST -->
       <div id="map-signpost" class="hidden"><span></span></div>
+
+      <!-- GAME CANVAS -->
       <canvas id="game-canvas"></canvas>
+
+      <!-- DIALOGUE UI -->
       <div id="dialogue-ui" style="display: none">
         <div id="dialogue-box">
           <div class="text-container">
@@ -198,8 +815,64 @@
           <span id="dialogue-arrow"></span>
         </div>
       </div>
-      <div id="start-menu" class="hidden">
-        <div class="start-menu-option">
+
+      <!-- For UI Transition -->
+      <div id="screen-transition"></div>
+
+      <!-- START MENU -->
+      <div id="start-menu" class="hidden"></div>
+
+      <!-- BAG MENU -->
+      <div id="bag-menu" class="hidden">
+        <!-- Visual ELements -->
+        <div id="bag-menu-title"></div>
+        <div id="bag"></div>
+        <div id="bag-left-arrow" class="arrow"></div>
+        <div id="bag-right-arrow" class="arrow"></div>
+        <div id="bag-up-arrow" class="arrow"></div>
+        <div id="bag-down-arrow" class="arrow"></div>
+        <div id="bag-curtain"></div>
+
+        <!-- Bag Items -->
+        <div id="bag-items-list">
+          <!-- Items are displayed here (ui-manager.ts) -->
+        </div>
+
+        <!-- Item Details -->
+        <div id="bag-item-details">
+          <div id="bag-item-icon"></div>
+          <div id="bag-item-summary">
+            <span class="line1"></span>
+            <span class="line2"></span>
+            <span class="line3"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PARTY MENU -->
+      <div id="party-menu" class="hidden">
+        <!-- SLOT 1 -->
+        <div class="main-slot">
+        </div>
+        <!-- SLOT 2 -->
+        <div class="slot">
+        </div>
+        <!-- SLOT 3 -->
+        <div class="slot">
+        </div>
+        <!-- SLOT 4 -->
+        <div class="slot">
+        </div>
+        <!-- SLOT 5 -->
+        <div class="slot">
+        </div>
+        <!-- SLOT 6 -->
+        <div class="slot">
+        </div>
+
+        <span class="dialogue-box"> Choose a POKéMON. </span>
+
+        <div class="cancel"></div>
       </div>
     </div>
     <script type="module" src="./out.js"></script>
