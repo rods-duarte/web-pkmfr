@@ -6,8 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "esbuild src/index.ts --bundle --format=esm --target=es2020 --outfile=out.js --platform=node",
-    "extract": "esbuild tools/index.ts --bundle --format=esm --target=es2020 --outfile=extract.js --platform=node && node extract.js",
-    "start": "node out.js"
+    "dev": "esbuild src/index.ts --bundle --format=esm --target=es2020 --outfile=out.js --platform=node --watch",
+    "extract": "esbuild tools/index.ts --bundle --format=esm --target=es2020 --outfile=extract.js --platform=node && node extract.js"
   },
   "keywords": [],
   "author": "",
