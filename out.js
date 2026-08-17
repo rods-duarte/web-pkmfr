@@ -4317,6 +4317,10 @@ var UIManager = class {
       element: null,
       cursorElements: null
     });
+    __publicField(this, "partyActionMenuElements", {
+      element: document.getElementById("party-action-menu"),
+      cursorElements: null
+    });
     __publicField(this, "bagMenu", null);
     __publicField(this, "partyMenu", null);
     this.mapSignpostElement = document.getElementById("map-signpost");
@@ -4349,17 +4353,34 @@ var UIManager = class {
     this.startMenu.element.innerHTML = "";
     options.forEach((option) => {
       const optionElement = document.createElement("div");
-      optionElement.classList.add("start-menu-option");
+      optionElement.classList.add("menu-option");
       const cursor = document.createElement("span");
       cursor.textContent = "\u25B6";
-      cursor.classList.add("start-menu-cursor");
+      cursor.classList.add("menu-cursor");
       const text = document.createElement("span");
       text.textContent = option;
       optionElement.appendChild(cursor);
       optionElement.appendChild(text);
       this.startMenu.element.appendChild(optionElement);
     });
-    this.startMenu.cursorElements = this.startMenu.element.querySelectorAll(".start-menu-cursor");
+    this.startMenu.cursorElements = this.startMenu.element.querySelectorAll(".menu-cursor");
+  }
+  buildPartyActionMenu(options) {
+    if (!this.partyActionMenuElements.element) return;
+    this.partyActionMenuElements.element.innerHTML = "";
+    options.forEach((option) => {
+      const optionElement = document.createElement("div");
+      optionElement.classList.add("menu-option");
+      const cursor = document.createElement("span");
+      cursor.textContent = "\u25B6";
+      cursor.classList.add("menu-cursor");
+      const text = document.createElement("span");
+      text.textContent = option;
+      optionElement.appendChild(cursor);
+      optionElement.appendChild(text);
+      this.partyActionMenuElements.element.appendChild(optionElement);
+    });
+    this.partyActionMenuElements.cursorElements = this.partyActionMenuElements.element.querySelectorAll(".menu-cursor");
   }
   toggleStartMenu(isOpen) {
     if (!this.startMenu.element) return;
@@ -4367,6 +4388,14 @@ var UIManager = class {
       this.startMenu.element.classList.remove("hidden");
     } else {
       this.startMenu.element.classList.add("hidden");
+    }
+  }
+  togglePartyActionMenu(isOpen) {
+    if (!this.partyActionMenuElements.element) return;
+    if (isOpen) {
+      this.partyActionMenuElements.element.classList.remove("hidden");
+    } else {
+      this.partyActionMenuElements.element.classList.add("hidden");
     }
   }
   toggleBagMenu(isOpen) {
@@ -4391,6 +4420,12 @@ var UIManager = class {
     );
     if (this.startMenu.cursorElements && this.startMenu.cursorElements[positionIndex]) {
       this.startMenu.cursorElements[positionIndex].classList.add("active");
+    }
+  }
+  updatePartyActionMenuCursor(positionIndex) {
+    this.partyActionMenuElements.cursorElements?.forEach((el) => el.classList.remove("active"));
+    if (this.partyActionMenuElements.cursorElements?.[positionIndex]) {
+      this.partyActionMenuElements.cursorElements[positionIndex].classList.add("active");
     }
   }
   setupBagMenu() {
@@ -4657,7 +4692,8 @@ var UIManager = class {
     };
   }
   buildPartyMenu(party, currentIndex) {
-    if (!this.partyMenu || !this.partyMenu.slots || !this.partyMenu.cancel) return;
+    if (!this.partyMenu || !this.partyMenu.slots || !this.partyMenu.cancel)
+      return;
     for (let i = 0; i < 6; i++) {
       const slotElement = this.partyMenu.slots[i];
       const pkmn = party[i];
@@ -4922,6 +4958,7 @@ var PartyMenu = class {
         this.menuManager.pop();
         return;
       }
+      this.menuManager.push(new PartyActionMenu(this.menuManager, this.inputHandler, this.uiManager, this.saveManager, this.cursorIndex));
     }
     if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
       cursorMoved = this.moveCursorDown();
@@ -5038,6 +5075,7 @@ var StartMenu = class {
       this.selectCurrentOption();
     }
     if (this.inputHandler.isActionJustPressed("B" /* B */) || this.inputHandler.isActionJustPressed("START" /* START */)) {
+      this.audioManager.playSFX("cursor_move");
       this.menuManager.closeAll();
     }
     if (moved) {
@@ -5069,6 +5107,59 @@ var StartMenu = class {
           this.saveManager
         )
       );
+    }
+  }
+};
+var PartyActionMenu = class {
+  constructor(menuManager, inputHandler, uiManager, saveManager, selectedPokemonIndex) {
+    this.menuManager = menuManager;
+    this.inputHandler = inputHandler;
+    this.uiManager = uiManager;
+    this.saveManager = saveManager;
+    this.selectedPokemonIndex = selectedPokemonIndex;
+    __publicField(this, "cursorIndex", 0);
+    __publicField(this, "options", ["SUMMARY", "SWITCH", "ITEM", "CANCEL"]);
+    __publicField(this, "audioManager", AudioManager.getInstance());
+    this.uiManager.buildPartyActionMenu(this.options);
+  }
+  open() {
+    this.cursorIndex = 0;
+    this.audioManager.playSFX("cursor_move");
+    this.uiManager.togglePartyActionMenu(true);
+    this.uiManager.updatePartyActionMenuCursor(this.cursorIndex);
+  }
+  close() {
+    this.uiManager.togglePartyActionMenu(false);
+  }
+  update(delta) {
+    let moved = false;
+    if (this.inputHandler.isActionJustPressed("DOWN" /* DOWN */)) {
+      this.cursorIndex = (this.cursorIndex + 1) % this.options.length;
+      moved = true;
+    }
+    if (this.inputHandler.isActionJustPressed("UP" /* UP */)) {
+      this.cursorIndex = (this.cursorIndex - 1 + this.options.length) % this.options.length;
+      moved = true;
+    }
+    if (this.inputHandler.isActionJustPressed("A" /* A */)) {
+      this.selectCurrentOption();
+    }
+    if (this.inputHandler.isActionJustPressed("B" /* B */)) {
+      this.audioManager.playSFX("cursor_move");
+      this.menuManager.pop();
+    }
+    if (moved) {
+      this.audioManager.playSFX("cursor_move");
+      this.uiManager.updatePartyActionMenuCursor(this.cursorIndex);
+    }
+  }
+  selectCurrentOption() {
+    const selected = this.options[this.cursorIndex];
+    this.audioManager.playSFX("cursor_move");
+    if (selected === "CANCEL") {
+      this.menuManager.pop();
+    } else if (selected === "SUMMARY") {
+      console.log(`Abrindo Summary do Pok\xE9mon no slot ${this.selectedPokemonIndex}`);
     }
   }
 };

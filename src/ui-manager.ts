@@ -43,6 +43,11 @@ export class UIManager {
     cursorElements: null,
   };
 
+  private partyActionMenuElements: StartMenuElements = {
+    element: document.getElementById("party-action-menu"),
+    cursorElements: null as NodeListOf<HTMLElement> | null,
+  };
+
   private bagMenu: BagMenuElements | null = null;
   private partyMenu: PartyMenuElements | null = null;
 
@@ -89,11 +94,11 @@ export class UIManager {
 
     options.forEach((option) => {
       const optionElement = document.createElement("div");
-      optionElement.classList.add("start-menu-option");
+      optionElement.classList.add("menu-option");
 
       const cursor = document.createElement("span");
       cursor.textContent = "▶"; // in unicode
-      cursor.classList.add("start-menu-cursor");
+      cursor.classList.add("menu-cursor");
 
       const text = document.createElement("span");
       text.textContent = option;
@@ -105,7 +110,31 @@ export class UIManager {
     });
 
     this.startMenu.cursorElements =
-      this.startMenu.element.querySelectorAll(".start-menu-cursor");
+      this.startMenu.element.querySelectorAll(".menu-cursor");
+  }
+
+  public buildPartyActionMenu(options: string[]) {
+    if (!this.partyActionMenuElements.element) return;
+    this.partyActionMenuElements.element.innerHTML = "";
+
+    options.forEach((option) => {
+      const optionElement = document.createElement("div");
+      optionElement.classList.add("menu-option");
+
+      const cursor = document.createElement("span");
+      cursor.textContent = "▶";
+      cursor.classList.add("menu-cursor");
+
+      const text = document.createElement("span");
+      text.textContent = option;
+
+      optionElement.appendChild(cursor);
+      optionElement.appendChild(text);
+      this.partyActionMenuElements.element!.appendChild(optionElement);
+    });
+
+    this.partyActionMenuElements.cursorElements =
+      this.partyActionMenuElements.element.querySelectorAll(".menu-cursor");
   }
 
   public toggleStartMenu(isOpen: boolean) {
@@ -115,6 +144,15 @@ export class UIManager {
       this.startMenu.element.classList.remove("hidden");
     } else {
       this.startMenu.element.classList.add("hidden");
+    }
+  }
+
+  public togglePartyActionMenu(isOpen: boolean) {
+    if (!this.partyActionMenuElements.element) return;
+    if (isOpen) {
+      this.partyActionMenuElements.element.classList.remove("hidden");
+    } else {
+      this.partyActionMenuElements.element.classList.add("hidden");
     }
   }
 
@@ -148,6 +186,13 @@ export class UIManager {
       this.startMenu.cursorElements[positionIndex]
     ) {
       this.startMenu.cursorElements[positionIndex].classList.add("active");
+    }
+  }
+
+  public updatePartyActionMenuCursor(positionIndex: number) {
+    this.partyActionMenuElements.cursorElements?.forEach((el) => el.classList.remove("active"));
+    if (this.partyActionMenuElements.cursorElements?.[positionIndex]) {
+      this.partyActionMenuElements.cursorElements[positionIndex].classList.add("active");
     }
   }
 
@@ -523,7 +568,8 @@ export class UIManager {
   }
 
   public buildPartyMenu(party: PartyPokemon[], currentIndex: number) {
-    if (!this.partyMenu || !this.partyMenu.slots || !this.partyMenu.cancel) return;
+    if (!this.partyMenu || !this.partyMenu.slots || !this.partyMenu.cancel)
+      return;
 
     for (let i = 0; i < 6; i++) {
       // 6 slots for party
@@ -553,15 +599,16 @@ export class UIManager {
       const speciesName = pkmn.speciesId.replace("SPECIES_", "").toLowerCase();
       icon.style.backgroundImage = `url('./graphics/pokemon/${speciesName}/icon.png')`;
 
-      slotElement.querySelector('.nickname')!.textContent = pkmn.nickname;
-      slotElement.querySelector('.level')!.textContent = pkmn.level.toString();
-      slotElement.querySelector('.currentHP')!.textContent = pkmn.currentHP.toString();
-      slotElement.querySelector('.maxHP')!.textContent = pkmn.stats.hp.toString();
+      slotElement.querySelector(".nickname")!.textContent = pkmn.nickname;
+      slotElement.querySelector(".level")!.textContent = pkmn.level.toString();
+      slotElement.querySelector(".currentHP")!.textContent =
+        pkmn.currentHP.toString();
+      slotElement.querySelector(".maxHP")!.textContent =
+        pkmn.stats.hp.toString();
 
-      const genderEl = slotElement.querySelector('.gender') as HTMLElement;
+      const genderEl = slotElement.querySelector(".gender") as HTMLElement;
       genderEl.className = `gender ${pkmn.gender === "male" ? "gender-male" : "gender-female"}`;
 
-      
       if (currentIndex === i) {
         slotElement.classList.add("current");
       } else {

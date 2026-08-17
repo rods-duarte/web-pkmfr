@@ -166,10 +166,8 @@
         }
       }
 
-      #start-menu {
+      #start-menu, #party-action-menu {
         position: absolute;
-        top: 0;
-        right: 0;
         width: 60px;
         border: 8px solid #0000;
         border-image: url("./graphics/text_window/no_bg_type1.png") 8 fill
@@ -187,18 +185,30 @@
           0px 1px 0px #d0d0c8;
       }
 
-      .start-menu-option {
+      #start-menu {
+        top: 0;
+        right: 0;
+      }
+
+      #party-action-menu {
+        bottom: 24px;
+        right: 8px;
+        width: 80px;
+        z-index: 100;
+      }
+
+      .menu-option {
         display: flex;
         align-items: center;
         gap: 3px;
       }
 
-      .start-menu-cursor {
+      .menu-cursor {
         width: 8px;
         opacity: 0;
       }
 
-      .start-menu-cursor.active {
+      .menu-cursor.active {
         opacity: 1;
       }
 
@@ -894,6 +904,8 @@
         <span class="dialogue-box"> Choose a POKéMON. </span>
 
         <div class="cancel"></div>
+
+        <div id="party-action-menu" class="hidden"></div>
       </div>
     </div>
     <script type="module" src="./out.js"></script>

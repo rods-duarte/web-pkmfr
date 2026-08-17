@@ -278,6 +278,8 @@ export class PartyMenu implements IMenuState {
         this.menuManager.pop();
         return;
       }
+
+      this.menuManager.push(new PartyActionMenu(this.menuManager, this.inputHandler, this.uiManager, this.saveManager, this.cursorIndex))
     }
 
     if (this.inputHandler.isActionJustPressed(GameAction.DOWN)) {
@@ -424,6 +426,7 @@ export class StartMenu implements IMenuState {
       this.inputHandler.isActionJustPressed(GameAction.B) ||
       this.inputHandler.isActionJustPressed(GameAction.START)
     ) {
+      this.audioManager.playSFX("cursor_move");
       this.menuManager.closeAll();
     }
 
@@ -459,5 +462,74 @@ export class StartMenu implements IMenuState {
         ),
       );
     }
+  }
+}
+
+export class PartyActionMenu implements IMenuState {
+  private cursorIndex = 0;
+  public readonly options = ["SUMMARY", "SWITCH", "ITEM", "CANCEL"];
+  private audioManager: AudioManager = AudioManager.getInstance();
+
+  constructor(
+    private menuManager: MenuManager,
+    private inputHandler: InputHandler,
+    private uiManager: UIManager,
+    private saveManager: SaveManager,
+    private selectedPokemonIndex: number // Guarda em qual Pokémon apertamos A
+  ) {
+    this.uiManager.buildPartyActionMenu(this.options);
+  }
+
+  public open() {
+    this.cursorIndex = 0;
+    this.audioManager.playSFX("cursor_move");
+    this.uiManager.togglePartyActionMenu(true);
+    this.uiManager.updatePartyActionMenuCursor(this.cursorIndex);
+  }
+
+  public close() {
+    this.uiManager.togglePartyActionMenu(false);
+  }
+
+  public update(delta: number) {
+    let moved = false;
+
+    if (this.inputHandler.isActionJustPressed(GameAction.DOWN)) {
+      this.cursorIndex = (this.cursorIndex + 1) % this.options.length;
+      moved = true;
+    }
+
+    if (this.inputHandler.isActionJustPressed(GameAction.UP)) {
+      this.cursorIndex = (this.cursorIndex - 1 + this.options.length) % this.options.length;
+      moved = true;
+    }
+
+    if (this.inputHandler.isActionJustPressed(GameAction.A)) {
+      this.selectCurrentOption();
+    }
+
+    // Apertar B cancela e fecha só a caixinha
+    if (this.inputHandler.isActionJustPressed(GameAction.B)) {
+      this.audioManager.playSFX("cursor_move");
+      this.menuManager.pop();
+    }
+
+    if (moved) {
+      this.audioManager.playSFX("cursor_move");
+      this.uiManager.updatePartyActionMenuCursor(this.cursorIndex);
+    }
+  }
+
+  private selectCurrentOption() {
+    const selected = this.options[this.cursorIndex];
+    this.audioManager.playSFX("cursor_move");
+
+    if (selected === "CANCEL") {
+      this.menuManager.pop();
+    } else if (selected === "SUMMARY") {
+      console.log(`Abrindo Summary do Pokémon no slot ${this.selectedPokemonIndex}`);
+      // this.menuManager.push(new SummaryMenu(...));
+    }
+    // Lógica futura de SWITCH e ITEM aqui
   }
 }
